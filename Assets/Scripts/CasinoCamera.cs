@@ -1,0 +1,198 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Caméra du casino.
+// Dehors (le hub) : 3 cubes "Meilleurs", "Jouer", "Pires", gauche/droite pour passer de l'un à l'autre.
+// Dedans (la salle) : 3 machines, gauche/droite pour changer, valider pour lancer le jeu.
+// Entre les deux, la caméra fait un trajet en passant par la "Vue Porte".
+// À mettre sur la Main Camera de la scène Casino.
+public class CasinoCamera : MonoBehaviour
+{
+    [Header("Hub (de gauche à droite : Meilleurs, Jouer, Pires)")]
+    public Transform[] vuesHub;
+    public int indexJouer = 1;          // la vue de départ, celle du cube "Jouer"
+
+    [Header("Salle du casino")]
+    public Transform vuePorte;          // point de passage pour entrer / sortir
+    public Transform[] vuesMachines;    // Slot, Roulette, Blackjack
+    public string[] scenesMachines = { "Slot", "Roulette", "Blackjack" };
+
+    [Header("Durées (secondes)")]
+    public float dureeHub = 1.2f;       // entre deux cubes du hub (ils sont loin l'un de l'autre)
+    public float dureeRapide = 0.6f;    // entre deux machines
+    public float dureeTrajet = 1.8f;    // entrer dans le casino / en sortir
+
+    [Header("Entrées (ancien Input Manager)")]
+    public string axeHorizontal = "P1_Horizontal";
+    public string boutonValider = "P1_B1";
+    public string boutonRetour = "P1_B2";
+    public float deadZone = 0.5f;
+
+    // Où on se trouve
+    bool dansCasino = false;
+    int indexHub;
+    int indexMachine = 0;
+    bool enChargement = false;
+
+    // Trajet en cours : une suite de points que la caméra suit
+    bool enTransition = false;
+    float tempsTransition;
+    float dureeTransition;
+    Vector3[] positions;
+    Quaternion[] rotations;
+    float[] distances;                  // distance cumulée depuis le départ, pour chaque point
+
+    // Pour ne faire qu'un déplacement par poussée de joystick
+    bool horizontalRelache = true;
+
+    void Start()
+    {
+        // On démarre devant le cube "Jouer", sans animation
+        indexHub = indexJouer;
+        Transform depart = vuesHub[indexHub];
+        transform.SetPositionAndRotation(depart.position, depart.rotation);
+    }
+
+    void Update()
+    {
+        if (enChargement) return;
+
+        if (enTransition)
+        {
+            AnimerTransition();
+            return; // entrées ignorées pendant que la caméra bouge
+        }
+
+        LireEntrees();
+    }
+
+    void LireEntrees()
+    {
+        // Gauche/droite : -1, 0 ou +1, une seule fois par poussée
+        float x = Input.GetAxisRaw(axeHorizontal);
+        int dirX = 0;
+        if (Mathf.Abs(x) > deadZone)
+        {
+            if (horizontalRelache) dirX = x > 0 ? 1 : -1;
+            horizontalRelache = false;
+        }
+        else horizontalRelache = true;
+
+        bool valider = Input.GetButtonDown(boutonValider);
+        bool retour = Input.GetButtonDown(boutonRetour);
+
+        if (dansCasino) EntreesCasino(dirX, valider, retour);
+        else EntreesHub(dirX, valider, retour);
+    }
+
+    // --- Dehors : les 3 cubes du hub ---
+    void EntreesHub(int dirX, bool valider, bool retour)
+    {
+        if (dirX != 0)
+        {
+            int cible = Mathf.Clamp(indexHub + dirX, 0, vuesHub.Length - 1); // pas de boucle
+            if (cible != indexHub)
+            {
+                indexHub = cible;
+                LancerTrajet(dureeHub, vuesHub[indexHub]);
+            }
+            return;
+        }
+
+        bool surJouer = indexHub == indexJouer;
+
+        if (valider && surJouer)
+        {
+            // Entrée dans le casino : porte, puis 1re machine
+            dansCasino = true;
+            indexMachine = 0;
+            LancerTrajet(dureeTrajet, vuePorte, vuesMachines[0]);
+        }
+        else if (retour && !surJouer)
+        {
+            // Sur un panneau classement : retour au cube "Jouer"
+            indexHub = indexJouer;
+            LancerTrajet(dureeHub, vuesHub[indexHub]);
+        }
+    }
+
+    // --- Dedans : les 3 machines ---
+    void EntreesCasino(int dirX, bool valider, bool retour)
+    {
+        if (retour)
+        {
+            // Sortie : porte, puis cube "Jouer"
+            dansCasino = false;
+            indexHub = indexJouer;
+            LancerTrajet(dureeTrajet, vuePorte, vuesHub[indexHub]);
+            return;
+        }
+
+        if (dirX != 0)
+        {
+            int cible = Mathf.Clamp(indexMachine + dirX, 0, vuesMachines.Length - 1); // pas de boucle
+            if (cible != indexMachine)
+            {
+                indexMachine = cible;
+                LancerTrajet(dureeRapide, vuesMachines[indexMachine]);
+            }
+            return;
+        }
+
+        if (valider)
+        {
+            enChargement = true;
+            SceneManager.LoadScene(scenesMachines[indexMachine]);
+        }
+    }
+
+    // Prépare un trajet : depuis la position actuelle, en passant par chaque étape dans l'ordre
+    void LancerTrajet(float duree, params Transform[] etapes)
+    {
+        int nb = etapes.Length + 1;
+        positions = new Vector3[nb];
+        rotations = new Quaternion[nb];
+        distances = new float[nb];
+
+        positions[0] = transform.position;
+        rotations[0] = transform.rotation;
+        for (int i = 1; i < nb; i++)
+        {
+            positions[i] = etapes[i - 1].position;
+            rotations[i] = etapes[i - 1].rotation;
+            distances[i] = distances[i - 1] + Vector3.Distance(positions[i - 1], positions[i]);
+        }
+
+        dureeTransition = duree;
+        tempsTransition = 0f;
+        enTransition = true;
+    }
+
+    void AnimerTransition()
+    {
+        tempsTransition += Time.deltaTime;
+        float t = Mathf.Clamp01(tempsTransition / dureeTransition);
+        t = Mathf.SmoothStep(0f, 1f, t); // départ et arrivée en douceur
+
+        // Distance parcourue sur le trajet complet (vitesse régulière d'un segment à l'autre)
+        float total = distances[distances.Length - 1];
+        float parcouru = t * total;
+
+        // On cherche dans quel segment on se trouve
+        int i = 1;
+        while (i < distances.Length - 1 && parcouru > distances[i]) i++;
+
+        float longueur = distances[i] - distances[i - 1];
+        float k = longueur > 0f ? (parcouru - distances[i - 1]) / longueur : 1f;
+
+        transform.position = Vector3.Lerp(positions[i - 1], positions[i], k);
+        transform.rotation = Quaternion.Slerp(rotations[i - 1], rotations[i], k);
+
+        if (tempsTransition >= dureeTransition)
+        {
+            // On se cale exactement sur la dernière étape
+            transform.SetPositionAndRotation(positions[positions.Length - 1], rotations[rotations.Length - 1]);
+            enTransition = false;
+        }
+    }
+}

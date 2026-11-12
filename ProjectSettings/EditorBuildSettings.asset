@@ -5,6 +5,18 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Casino.unity
+    guid: d1543423a219f79449b7f7b378ba9492
+  - enabled: 1
+    path: Assets/Scenes/Slot.unity
+    guid: f215df277bb587348a8ab191283a20d5
+  - enabled: 1
+    path: Assets/Scenes/Roulette.unity
+    guid: 838f40857a02e39469df5b556baf3801
+  - enabled: 1
+    path: Assets/Scenes/Blackjack.unity
+    guid: d4731403a8a698c4dbb7a0bfb5428958
   - enabled: 0
     path: Assets/Anatidae/Anatidae Welcome.unity
     guid: 9fc0d4010bbf28b4594072e72b8655ab
@@ -12,3 +24,4 @@ EditorBuildSettings:
     path: Assets/Scenes/InputTester.unity
     guid: d006b734cd6e72b4cb3ee94f4598919c
   m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0
