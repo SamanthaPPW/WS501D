@@ -28,6 +28,10 @@ public class Gomme : MonoBehaviour
     public Color couleurAlerte = new Color(1f, 0.1f, 0.1f);
     public TextMeshPro bulle;                   // bulle de dialogue au-dessus (optionnelle)
 
+    [Header("Paroles hors attaque (Parler)")]
+    public float delaiMinEntrePhrases = 0f;     // 0 = pas de limite ; les attaques parlent toujours
+    float derniereParole = -999f;
+
     [Header("Sprites des créas (optionnel, style FNF : une pose par état)")]
     public SpriteRenderer sprite;               // si rempli, remplace le cube
     public Sprite poseNormale;                  // au repos, elle nargue
@@ -59,15 +63,16 @@ public class Gomme : MonoBehaviour
     }
 
     // annonce : ce qu'elle dit en se préparant ; facteurAlerte > 1 = alerte plus longue (grosses attaques)
-    public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f)
+    // lectureAvant : la phrase s'affiche seule avant l'alerte, le temps de la lire (attaque du score)
+    public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f, bool lectureAvant = false)
     {
         GameSession s = GameSession.Get();
         if (Occupee || !s.EnCours || !s.GommePresente()) return;
         if (s.EffetTour == GameSession.Effet.Museliere) return;   // bonus de la roue
-        StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte));
+        StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte, lectureAvant));
     }
 
-    IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte)
+    IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte, bool lectureAvant)
     {
         Occupee = true;
         GameSession session = GameSession.Get();
@@ -76,18 +81,19 @@ public class Gomme : MonoBehaviour
         float duree = dureeAlerteBase * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
                       * Mathf.Pow(0.88f, session.ColereGomme);   // chaque pichenette reçue la rend 12 % plus rapide
         duree = Mathf.Max(dureeAlerteMin, duree) * facteurAlerte;   // plancher : reste humainement contrable
-        if (annonce != null) duree = Mathf.Max(dureeAlerteGrosseMin, duree);
+        if (lectureAvant) duree = Mathf.Max(dureeAlerteGrosseMin, duree);
         float t = 0f;
         bool contree = false, tropTot = false;
 
-        if (annonce != null)
+        if (lectureAvant && annonce != null)
         {
             // Grosse attaque : elle annonce d'abord (le joueur a le temps de lire), puis l'alerte commence
             Dire(annonce);
             Pose(poseNormale);
             yield return new WaitForSeconds(dureeLectureAnnonce);
+            Dire("...");
         }
-        Dire("...");
+        else Dire(annonce ?? "...");   // ex. explosion du blackjack : la phrase s'affiche pendant l'alerte
         Pose(poseAlerte);
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
         while (t < duree)
@@ -191,11 +197,20 @@ public class Gomme : MonoBehaviour
         }
     }
 
-    IEnumerator Annonce(string texte)
+    IEnumerator Annonce(string texte, float duree = 2f)
     {
         Dire(texte);
-        yield return new WaitForSeconds(2f);
-        if (!Occupee) Dire("");
+        yield return new WaitForSeconds(duree);
+        if (!Occupee && bulle != null && bulle.text == texte) Dire("");
+    }
+
+    // Petite réplique hors attaque (ex. quand elle aide au blackjack). Ignorée pendant une attaque,
+    // et si elle a parlé il y a moins de delaiMinEntrePhrases (sauf forcer = true : intro, aide...).
+    public void Parler(string texte, float duree = 2f, bool forcer = false)
+    {
+        if (Occupee) return;
+        if (!forcer && Time.time - derniereParole < delaiMinEntrePhrases) return;
+        StartCoroutine(Annonce(texte, duree));
     }
 
     // k = 0 : normale, k = 1 : rouge de colère
@@ -210,7 +225,11 @@ public class Gomme : MonoBehaviour
 
     void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }
 
-    void Dire(string texte) { if (bulle != null) bulle.text = texte; }
+    void Dire(string texte)
+    {
+        if (!string.IsNullOrEmpty(texte)) derniereParole = Time.time;
+        if (bulle != null) bulle.text = texte;
+    }
 
     static string Hasard(string[] t) => t[UnityEngine.Random.Range(0, t.Length)];
 }

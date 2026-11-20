@@ -85,6 +85,28 @@ public class GameSession : MonoBehaviour
     public bool Miser(int mise)
     {
         if (!PeutMiser(mise)) return false;
+        DebuterTour(mise);
+        return true;
+    }
+
+    // Comme Miser, mais accepte de passer sous zéro (dette). Utilisé par le blackjack.
+    public bool MiserADette(int mise)
+    {
+        if (!EnCours || mise <= 0) return false;
+        DebuterTour(mise);
+        return true;
+    }
+
+    // Petit coût hors mise qui peut endetter (ex. options du blackjack)
+    public bool PayerADette(int montant)
+    {
+        if (!EnCours || montant < 0) return false;
+        Jetons -= montant;
+        return true;
+    }
+
+    void DebuterTour(int mise)
+    {
         Jetons -= mise;
         ToursJoues++;
         // Un tour commence : il profite (ou souffre) de l'effet de la roue, s'il en reste
@@ -95,7 +117,6 @@ public class GameSession : MonoBehaviour
             if (ToursEffet == 0) EffetEnAttente = Effet.Aucun;
         }
         else EffetTour = Effet.Aucun;
-        return true;
     }
 
     // Petit coût hors mise (ex. décaler un rouleau)
@@ -139,7 +160,7 @@ public class GameSession : MonoBehaviour
         if (g == null || g.Occupee || !GommePresente()) return;
 
         scoreDejaAttaque = true;
-        g.Attaquer(EffacerUnChiffre, null, "Il est joli, ton score...", facteurAlerteScore);
+        g.Attaquer(EffacerUnChiffre, null, "Il est joli, ton score...", facteurAlerteScore, true);
     }
 
     void EffacerUnChiffre()
@@ -158,10 +179,11 @@ public class GameSession : MonoBehaviour
     {
         if (EffetTour != Effet.SerieProtegee) Serie = 0;
         if (EffetTour == Effet.Assurance) Jetons += misePerdue / 2;
-        if (EffetTour == Effet.DoublePeine) Jetons -= Mathf.Min(Jetons, misePerdue);
+        // La dette est permise : la double peine peut faire passer sous zéro
+        // (avant : Mathf.Min(Jetons, ...) qui, avec un solde négatif, aurait AJOUTÉ des jetons)
+        if (EffetTour == Effet.DoublePeine) Jetons -= misePerdue;
         Sons.Jouer(Son.Perte);
-        // Plus de quoi miser la plus petite somme : ruiné, partie finie
-        if (Jetons <= 0) Terminer();
+        // Plus de fin de partie à 0 jeton : seul le chrono arrête la partie
     }
 
     // --- Effets de la roue des bonus ---
@@ -309,7 +331,17 @@ public class GameSession : MonoBehaviour
             Anatidae.HighscoreManager.ShowHighscoreInput(scoreFinal);
     }
 
+    // --- Première visite (ex. intro d'un mini-jeu, une seule fois par joueur) ---
+
+    readonly System.Collections.Generic.HashSet<string> visites = new System.Collections.Generic.HashSet<string>();
+
+    // Vrai la première fois seulement (pour ce joueur / cette partie)
+    public bool PremiereVisite(string cle) => visites.Add(cle);
+
     // --- HUD provisoire (à remplacer par l'UI des créas) ---
+
+    // Vrai quand le mini-jeu affiche lui-même chrono, solde et multiplicateur (le blackjack). Faux par défaut.
+    [System.NonSerialized] public bool masquerHUD;
 
     void OnGUI()
     {
@@ -320,7 +352,17 @@ public class GameSession : MonoBehaviour
             styleGros = new GUIStyle(style) { fontSize = 64, alignment = TextAnchor.MiddleCenter };
         }
 
-        if (EnCours)
+        if (EnCours && masquerHUD)
+        {
+            // Le mini-jeu dessine son propre HUD : on ne garde que le flash du score effacé
+            if (Time.time < finFlash)
+            {
+                styleGros.normal.textColor = Color.red;
+                GUI.Label(new Rect(0, 100, Screen.width, 100), "SCORE EFFACÉ !  " + flash, styleGros);
+                styleGros.normal.textColor = Color.white;
+            }
+        }
+        else if (EnCours)
         {
             int s = Mathf.CeilToInt(TempsRestant);
             Color creme = new Color(0.95f, 0.91f, 0.85f), dore = new Color(0.95f, 0.80f, 0.30f);
@@ -336,7 +378,7 @@ public class GameSession : MonoBehaviour
                 string tours = ToursEffet > 0 ? $"  ({ToursEffet} tour{(ToursEffet > 1 ? "s" : "")})" : "  (ce tour)";
                 GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
-            style.normal.textColor = dore;
+            style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté
             GUI.Label(new Rect(Screen.width / 2f - 150, 10, 300, 40), $"{Jetons} jetons", style);
             style.normal.textColor = Multiplicateur > 1 ? new Color(1f, 0.5f, 0f) : creme;
             GUI.Label(new Rect(Screen.width - 160, 10, 150, 40), $"x{Multiplicateur}", style);
@@ -351,7 +393,7 @@ public class GameSession : MonoBehaviour
         else if (finAffichee >= 0f && !(Anatidae.HighscoreManager.IsHighscoreInputScreenShown))
         {
             GUI.Label(new Rect(0, Screen.height / 2f - 80, Screen.width, 160),
-                      Jetons <= 0 ? $"RUINÉ !\nScore : {scoreFinal}" : $"TEMPS ÉCOULÉ\nScore : {scoreFinal}", styleGros);
+                      scoreFinal < 0 ? $"TEMPS ÉCOULÉ... ENDETTÉ !\nScore : {scoreFinal}" : $"TEMPS ÉCOULÉ\nScore : {scoreFinal}", styleGros);
         }
     }
 }
