@@ -18,6 +18,8 @@ public class Gomme : MonoBehaviour
     [Header("Réglages")]
     public float dureeAlerteBase = 0.9f;        // temps de réaction quand elle est neuve
     public float dureeAlerteMin = 0.3f;         // jamais plus rapide que ça
+    public float dureeLectureAnnonce = 1.8f;    // grosses attaques : temps pour lire sa phrase AVANT l'alerte
+    public float dureeAlerteGrosseMin = 1.2f;   // grosses attaques : alerte jamais plus courte que ça
     [Range(0f, 0.9f)] public float partieTropTot = 0.35f; // appuyer avant ce % de l'alerte = trop tôt
     public float tremblement = 0.06f;
 
@@ -74,10 +76,18 @@ public class Gomme : MonoBehaviour
         float duree = dureeAlerteBase * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
                       * Mathf.Pow(0.88f, session.ColereGomme);   // chaque pichenette reçue la rend 12 % plus rapide
         duree = Mathf.Max(dureeAlerteMin, duree) * facteurAlerte;   // plancher : reste humainement contrable
+        if (annonce != null) duree = Mathf.Max(dureeAlerteGrosseMin, duree);
         float t = 0f;
         bool contree = false, tropTot = false;
 
-        Dire(annonce ?? "...");
+        if (annonce != null)
+        {
+            // Grosse attaque : elle annonce d'abord (le joueur a le temps de lire), puis l'alerte commence
+            Dire(annonce);
+            Pose(poseNormale);
+            yield return new WaitForSeconds(dureeLectureAnnonce);
+        }
+        Dire("...");
         Pose(poseAlerte);
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
         while (t < duree)

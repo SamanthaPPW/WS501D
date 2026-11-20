@@ -30,7 +30,7 @@ public class Blackjack : MonoBehaviour
 
     [Header("Équilibrage")]
     public int[] mises = { 1, 5, 10, 25 };
-    public float chanceGommeBase = 0.25f;  // par carte tirée, + 0.1 par cran de mise
+    public float chanceGommeBase = 0.35f;  // par carte tirée, + 0.1 par cran de mise
     public float delaiCroupier = 0.7f;
     public bool retourAuCasinoApresTour = false; // la chauffe remplace l'interdiction de rester
 
