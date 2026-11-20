@@ -26,6 +26,10 @@ public class Gomme : MonoBehaviour
     public Color couleurAlerte = new Color(1f, 0.1f, 0.1f);
     public TextMeshPro bulle;                   // bulle de dialogue au-dessus (optionnelle)
 
+    [Header("Paroles hors attaque (Parler)")]
+    public float delaiMinEntrePhrases = 0f;     // 0 = pas de limite ; les attaques parlent toujours
+    float derniereParole = -999f;
+
     [Header("Sprites des créas (optionnel, style FNF : une pose par état)")]
     public SpriteRenderer sprite;               // si rempli, remplace le cube
     public Sprite poseNormale;                  // au repos, elle nargue
@@ -181,11 +185,20 @@ public class Gomme : MonoBehaviour
         }
     }
 
-    IEnumerator Annonce(string texte)
+    IEnumerator Annonce(string texte, float duree = 2f)
     {
         Dire(texte);
-        yield return new WaitForSeconds(2f);
-        if (!Occupee) Dire("");
+        yield return new WaitForSeconds(duree);
+        if (!Occupee && bulle != null && bulle.text == texte) Dire("");
+    }
+
+    // Petite réplique hors attaque (ex. quand elle aide au blackjack). Ignorée pendant une attaque,
+    // et si elle a parlé il y a moins de delaiMinEntrePhrases (sauf forcer = true : intro, aide...).
+    public void Parler(string texte, float duree = 2f, bool forcer = false)
+    {
+        if (Occupee) return;
+        if (!forcer && Time.time - derniereParole < delaiMinEntrePhrases) return;
+        StartCoroutine(Annonce(texte, duree));
     }
 
     // k = 0 : normale, k = 1 : rouge de colère
@@ -200,7 +213,11 @@ public class Gomme : MonoBehaviour
 
     void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }
 
-    void Dire(string texte) { if (bulle != null) bulle.text = texte; }
+    void Dire(string texte)
+    {
+        if (!string.IsNullOrEmpty(texte)) derniereParole = Time.time;
+        if (bulle != null) bulle.text = texte;
+    }
 
     static string Hasard(string[] t) => t[UnityEngine.Random.Range(0, t.Length)];
 }
