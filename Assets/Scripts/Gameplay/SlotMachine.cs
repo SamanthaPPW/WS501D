@@ -39,8 +39,19 @@ public class SlotMachine : MonoBehaviour
     public float vitesseBase = 5f;             // symboles par seconde
     public float accelParChauffe = 1f;         // + vitesse par cran de chauffe
     public float vitesseMax = 16f;
-    public float chanceGommeBase = 0.45f;      // + 0.12 par cran de mise (moins de hasard = plus de gomme)
-    public float chanceMangerDecalage = 0.5f;  // chance qu'elle tente de manger un décalage
+    public float chanceGommeBase = 0.45f;      // chance d'attaque une fois la cadence au maximum
+    public float chanceMangerDecalage = 0.5f;  // idem pour manger un décalage
+
+    [Header("Cadence de la gomme : douce au début, de plus en plus serrée")]
+    public int toursDeGrace = 2;               // premiers tours sur la machine (dans la partie) sans aucune attaque
+    public float rampeSecondes = 90f;          // temps de partie pour passer de la cadence débutant à la cadence max
+    public float chanceDebut = 0.15f;          // chance d'attaque au début (monte jusqu'à chanceGommeBase)
+    public float chanceMangerDebut = 0.15f;    // idem pour manger un décalage (monte jusqu'à chanceMangerDecalage)
+    public float delaiEntreAttaquesDebut = 12f;  // secondes minimum entre deux attaques au début
+    public float delaiEntreAttaquesFin = 6f;     // ... et à la fin
+    public float chanceMax = 0.6f;             // plafond : jamais plus de 60 % de chances d'attaque, quoi qu'il arrive
+    public float alerteMinMachine = 0.6f;      // l'alerte ne descend jamais sous 0,6 s ici (même gomme usée et furieuse)
+    public float alerteDebut = 1.5f;           // alerte 1.5x plus longue au début (temps de réaction), puis normale
     public bool activerFrenesie = false;       // testée et jugée trop confuse : un triple mène directement au quitte ou double
     public int lancersFrenesie = 5;
     public float accelFrenesie = 1.5f;         // vitesse des rouleaux x ça pendant la Frénésie
@@ -74,6 +85,12 @@ public class SlotMachine : MonoBehaviour
     void Start()
     {
         session = GameSession.Get();
+        if (sessionMemo != session)   // nouvelle partie : la cadence repart du niveau débutant
+        {
+            sessionMemo = session;
+            toursSurMachine = 0;
+            derniereAttaque = -999f;
+        }
         indexMise = Mathf.Clamp(session.IndexMise, 0, mises.Length - 1);
 
         for (int r = 0; r < 3; r++)
@@ -156,9 +173,42 @@ public class SlotMachine : MonoBehaviour
         info.text = "B1 : arrêter le rouleau\n<size=60%>B3 : pichenette quand la gomme tremble</size>";
         Surbrillance(0);
 
-        float chance = chanceGommeBase + 0.12f * indexMise + 0.05f * chaleur + session.BonusChanceGomme;
-        if (gomme != null && Random.value < chance)
+        attaqueCeTour = false;
+        toursSurMachine++;
+        float chance = Mathf.Lerp(chanceDebut, chanceGommeBase, Progression)
+                       + (0.08f * indexMise + 0.04f * chaleur) * Progression   // mise et chauffe ne pèsent qu'avec le temps
+                       + session.BonusChanceGomme;
+        chance = Mathf.Min(chance, chanceMax);
+        if (PeutAttaquer() && Random.value < chance)
             StartCoroutine(GommeEnEmbuscade());
+    }
+
+    // ---------- CADENCE DE LA GOMME ----------
+
+    // Compteurs propres à la partie en cours (remis à zéro quand un nouveau joueur commence)
+    static GameSession sessionMemo;
+    static int toursSurMachine;
+    static float derniereAttaque = -999f;
+    bool attaqueCeTour;
+
+    // 0 au début de la partie, 1 au bout de rampeSecondes
+    float Progression => Mathf.Clamp01((session.dureePartie - session.TempsRestant) / Mathf.Max(1f, rampeSecondes));
+
+    // Une seule attaque par tour, un délai minimum entre deux attaques, et rien pendant les tours de grâce
+    bool PeutAttaquer(bool ignorerLimiteParTour = false)
+    {
+        if (gomme == null || gomme.Occupee) return false;
+        if (toursSurMachine <= toursDeGrace) return false;
+        if (attaqueCeTour && !ignorerLimiteParTour) return false;
+        float delai = Mathf.Lerp(delaiEntreAttaquesDebut, delaiEntreAttaquesFin, Progression);
+        return Time.time - derniereAttaque >= delai;
+    }
+
+    void LancerAttaque(System.Action sabotage)
+    {
+        attaqueCeTour = true;
+        derniereAttaque = Time.time;
+        gomme.Attaquer(sabotage, null, null, Mathf.Lerp(alerteDebut, 1f, Progression), false, alerteMinMachine);
     }
 
     IEnumerator GommeEnEmbuscade()
@@ -172,7 +222,7 @@ public class SlotMachine : MonoBehaviour
         if (libres.Count == 0) yield break;
         int cible = libres[Random.Range(0, libres.Count)];
 
-        gomme.Attaquer(() =>
+        LancerAttaque(() =>
         {
             // Efface le 7 de ce rouleau pour ce tour (même s'il s'est arrêté pendant l'alerte : c'est la gomme)
             int i = bandes[cible].IndexOf("7");
@@ -212,7 +262,8 @@ public class SlotMachine : MonoBehaviour
         Surbrillance(0);
         AfficherConsigneDecalage();
 
-        if (gomme != null && Random.value < chanceMangerDecalage + session.BonusChanceGomme)
+        float chanceManger = Mathf.Min(chanceMax, Mathf.Lerp(chanceMangerDebut, chanceMangerDecalage, Progression) + session.BonusChanceGomme);
+        if (PeutAttaquer() && Random.value < chanceManger)
             StartCoroutine(GommeMangeUnDecalage());
     }
 
@@ -220,8 +271,8 @@ public class SlotMachine : MonoBehaviour
     IEnumerator GommeMangeUnDecalage()
     {
         yield return new WaitForSeconds(Random.Range(0.3f, 1f));
-        if (etat != Etat.Decalage || decalagesDispo <= decalagesFaits) yield break;
-        gomme.Attaquer(() =>
+        if (etat != Etat.Decalage || decalagesDispo <= decalagesFaits || !PeutAttaquer()) yield break;
+        LancerAttaque(() =>
         {
             if (etat != Etat.Decalage) return;
             decalagesDispo = Mathf.Max(decalagesFaits, decalagesDispo - 1);
@@ -432,8 +483,8 @@ public class SlotMachine : MonoBehaviour
         info.text = "B1 dans le vert !";
 
         // La gomme adore ce moment
-        if (gomme != null && Random.value < 0.5f + session.BonusChanceGomme)
-            gomme.Attaquer(() =>
+        if (PeutAttaquer(true) && Random.value < Mathf.Min(chanceMax, Mathf.Lerp(0.2f, 0.5f, Progression) + session.BonusChanceGomme))
+            LancerAttaque(() =>
             {
                 largeur *= 0.5f; // elle efface la moitié de la zone verte
                 PlacerZone(centre, largeur);

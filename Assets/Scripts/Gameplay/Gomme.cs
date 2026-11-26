@@ -64,15 +64,16 @@ public class Gomme : MonoBehaviour
 
     // annonce : ce qu'elle dit en se préparant ; facteurAlerte > 1 = alerte plus longue (grosses attaques)
     // lectureAvant : la phrase s'affiche seule avant l'alerte, le temps de la lire (attaque du score)
-    public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f, bool lectureAvant = false)
+    // alerteMin > 0 : durée d'alerte jamais plus courte que ça pour CETTE attaque (ex. machine à sous)
+    public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f, bool lectureAvant = false, float alerteMin = 0f)
     {
         GameSession s = GameSession.Get();
         if (Occupee || !s.EnCours || !s.GommePresente()) return;
         if (s.EffetTour == GameSession.Effet.Museliere) return;   // bonus de la roue
-        StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte, lectureAvant));
+        StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte, lectureAvant, alerteMin));
     }
 
-    IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte, bool lectureAvant)
+    IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte, bool lectureAvant, float alerteMin)
     {
         Occupee = true;
         GameSession session = GameSession.Get();
@@ -81,6 +82,7 @@ public class Gomme : MonoBehaviour
         float duree = dureeAlerteBase * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
                       * Mathf.Pow(0.88f, session.ColereGomme);   // chaque pichenette reçue la rend 12 % plus rapide
         duree = Mathf.Max(dureeAlerteMin, duree) * facteurAlerte;   // plancher : reste humainement contrable
+        if (alerteMin > 0f) duree = Mathf.Max(alerteMin, duree);
         if (lectureAvant) duree = Mathf.Max(dureeAlerteGrosseMin, duree);
         float t = 0f;
         bool contree = false, tropTot = false;
@@ -91,16 +93,34 @@ public class Gomme : MonoBehaviour
             Dire(annonce);
             Pose(poseNormale);
             yield return new WaitForSeconds(dureeLectureAnnonce);
-            Dire("...");
+            Dire("!");
         }
-        else Dire(annonce ?? "...");   // ex. explosion du blackjack : la phrase s'affiche pendant l'alerte
+        else Dire(annonce ?? "!");   // ex. explosion du blackjack : la phrase s'affiche pendant l'alerte
         Pose(poseAlerte);
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
+        // Alerte en 2 temps NETS (lisible sans sprites) :
+        //   1. préparation : mi-rouge, petit bond, "!" et 1er bip — appuyer ici = trop tôt ;
+        //   2. fenêtre de pichenette : rouge vif, gros tremblement, "!!!" et 2e bip — c'est le moment.
+        bool fenetreOuverte = false;
+        Vector3 echelleAlerte = transform.localScale;
         while (t < duree)
         {
             t += Time.deltaTime;
-            transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * (t / duree + 0.3f);
-            Colorer(t / duree);
+            bool fenetre = t >= duree * partieTropTot;
+            if (fenetre && !fenetreOuverte)
+            {
+                fenetreOuverte = true;
+                Sons.Jouer(Son.Alerte);
+                if (annonce == null || lectureAvant) Dire("!!!");   // pas pendant la phrase de l'explosion du blackjack
+            }
+
+            // Petit bond au début de l'alerte pour attirer l'oeil
+            float bond = t < 0.15f ? Mathf.Sin(t / 0.15f * Mathf.PI) * 0.25f : 0f;
+            transform.localScale = echelleAlerte * (1f + bond);
+
+            float force = fenetre ? 2.2f : 0.6f;
+            transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * force;
+            Colorer(fenetre ? 1f : 0.45f);
 
             if (Input.GetButtonDown(boutonPichenette))
             {
@@ -111,6 +131,7 @@ public class Gomme : MonoBehaviour
             yield return null;
         }
         transform.localPosition = positionRepos;
+        transform.localScale = echelleAlerte;
 
         if (contree)
         {
