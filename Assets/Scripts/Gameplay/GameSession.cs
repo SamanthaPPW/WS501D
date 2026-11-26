@@ -156,11 +156,22 @@ public class GameSession : MonoBehaviour
     void TenterAttaqueScore()
     {
         if (scoreDejaAttaque || Jetons < seuilAttaqueScore || Random.value > chanceAttaqueScore) return;
-        Gomme g = FindAnyObjectByType<Gomme>();
-        if (g == null || g.Occupee || !GommePresente()) return;
+        if (!GommePresente()) return;
+        const string annonce = "Il est joli, ton score...";
 
+        // Machine à sous / roue : Gomme ; blackjack : GommeBlackjack (muette, l'annonce n'est pas affichée)
+        Gomme g = FindAnyObjectByType<Gomme>();
+        if (g != null)
+        {
+            if (g.Occupee) return;
+            scoreDejaAttaque = true;
+            g.Attaquer(EffacerUnChiffre, null, annonce, facteurAlerteScore);
+            return;
+        }
+        GommeBlackjack gb = FindAnyObjectByType<GommeBlackjack>();
+        if (gb == null || gb.Occupee) return;
         scoreDejaAttaque = true;
-        g.Attaquer(EffacerUnChiffre, null, "Il est joli, ton score...", facteurAlerteScore);
+        gb.Attaquer(EffacerUnChiffre, null, annonce, facteurAlerteScore);
     }
 
     void EffacerUnChiffre()

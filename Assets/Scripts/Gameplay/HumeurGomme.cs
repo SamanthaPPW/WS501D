@@ -5,8 +5,10 @@ using UnityEngine;
 // Elle monte avec le temps passé sans attaquer et les cartes tirées sans attaque.
 // Une attaque la calme, une pichenette réussie la fait monter d'un palier.
 // Au dernier palier, le jeu la fait "exploser" (attaque obligatoire, voir Blackjack).
-// Son état se lit UNIQUEMENT sur elle : sourcils, yeux, bouche, couleur, tremblement, fumée.
-// À poser sur l'objet qui porte la Gomme. N'agit sur le visuel que quand elle n'attaque pas.
+// Son état se lit UNIQUEMENT sur elle : sourcils, yeux, bouche, couleur, tremblement, fumée, et des sons
+// (grognement quand elle monte d'un palier). Elle ne parle jamais.
+// Expressions ponctuelles (même pendant une attaque) : rire quand elle efface, grimace quand on la contre.
+// À poser sur l'objet qui porte la Gomme.
 [RequireComponent(typeof(Gomme))]
 public class HumeurGomme : MonoBehaviour
 {
@@ -24,28 +26,25 @@ public class HumeurGomme : MonoBehaviour
         [Header("Corps")]
         public float tremblement = 0f;            // amplitude au repos
         public float fumeeParSeconde = 0f;        // bouffées de vapeur au-dessus de la tête
-        public string[] phrases = { };
     }
+
+    public enum Expression { Aucune, Rire, Grimace }
 
     [Header("Paliers (le dernier = explosion)")]
     public NiveauColere[] paliers =
     {
         new NiveauColere { nom = "CALME (sourire narquois)", couleur = new Color(1f, 0.68f, 0.80f),
                            angleSourcils = -6f, ouvertureYeux = 1f, angleBouche = -14f, largeurBouche = 0.38f, epaisseurBouche = 0.035f,
-                           tremblement = 0f, fumeeParSeconde = 0f,
-                           phrases = new[] { "Bon. On respire.", "Ça va, ça va..." } },
+                           tremblement = 0f, fumeeParSeconde = 0f },
         new NiveauColere { nom = "AGACÉE (sourcils froncés)", couleur = new Color(1f, 0.55f, 0.62f),
                            angleSourcils = 20f, ouvertureYeux = 0.8f, angleBouche = -4f, largeurBouche = 0.32f, epaisseurBouche = 0.035f,
-                           tremblement = 0.008f, fumeeParSeconde = 0f,
-                           phrases = new[] { "Hmm. Tu traînes.", "Ça commence à m'agacer.", "Tic... tac..." } },
+                           tremblement = 0.008f, fumeeParSeconde = 0f },
         new NiveauColere { nom = "ÉNERVÉE (bouche crispée, rouge)", couleur = new Color(1f, 0.30f, 0.30f),
                            angleSourcils = 30f, ouvertureYeux = 0.6f, angleBouche = 0f, largeurBouche = 0.5f, epaisseurBouche = 0.06f,
-                           tremblement = 0.02f, fumeeParSeconde = 1.5f,
-                           phrases = new[] { "Je vais m'énerver.", "Tes cartes, je les sens bien...", "Grrr." } },
+                           tremblement = 0.02f, fumeeParSeconde = 1.5f },
         new NiveauColere { nom = "FURIEUSE (yeux plissés, fumée)", couleur = new Color(0.95f, 0.05f, 0.05f),
                            angleSourcils = 40f, ouvertureYeux = 0.25f, angleBouche = 0f, largeurBouche = 0.55f, epaisseurBouche = 0.12f,
-                           tremblement = 0.055f, fumeeParSeconde = 14f,
-                           phrases = new[] { "J'VAIS TOUT EFFACER !!!", "ÇA SUFFIT !", "TU L'AURAS VOULU !" } },
+                           tremblement = 0.055f, fumeeParSeconde = 14f },
     };
 
     [Header("Montée")]
@@ -55,13 +54,17 @@ public class HumeurGomme : MonoBehaviour
     public float facteurAlerteExplosion = 1.2f; // alerte un peu plus longue : l'explosion reste contrable
     public float vitesseTransition = 6f;      // le visage passe d'un palier à l'autre en douceur
 
+    [Header("Expressions ponctuelles")]
+    public float dureeRire = 1f;              // après avoir effacé : yeux plissés, bouche qui s'ouvre et se ferme
+    public float dureeGrimace = 0.9f;         // pichenette reçue : un œil fermé, bouche tordue
+
     [Header("Références (remplies par l'Editor)")]
     public Transform[] sourcils;              // x < 0 = gauche, x > 0 = droite
     public Transform[] yeux;
     public Transform bouche;
     public Color couleurFumee = new Color(0.85f, 0.85f, 0.85f);
 
-    Gomme gomme;
+    GommeBlackjack gomme;
     Renderer rend;
     float rage;                               // 0 .. paliers.Length - 1
     bool accumuler;
@@ -73,6 +76,8 @@ public class HumeurGomme : MonoBehaviour
     float reserveFumee;
     float finSursaut = -1f;
     const float DureeSursaut = 0.45f;
+    Expression expression;
+    float debutExpression, finExpression;
 
     struct Bouffee { public Transform t; public Vector3 vitesse; public float vie, duree; }
     readonly List<Bouffee> fumee = new List<Bouffee>();
@@ -80,11 +85,10 @@ public class HumeurGomme : MonoBehaviour
     public int Palier => Mathf.Clamp(Mathf.FloorToInt(rage), 0, paliers.Length - 1);
     public bool Furieuse => Palier >= paliers.Length - 1;
     public float BonusChance => Palier * bonusChanceParPalier;
-    public string PhraseFurieuse => Hasard(paliers[paliers.Length - 1].phrases) ?? "!!!";
 
     void Start()
     {
-        gomme = GetComponent<Gomme>();
+        gomme = GetComponent<GommeBlackjack>();
         rend = GetComponent<Renderer>();
         repos = transform.localPosition;
         echelleYeux = new Vector3[yeux != null ? yeux.Length : 0];
@@ -92,6 +96,11 @@ public class HumeurGomme : MonoBehaviour
         if (bouche != null) echelleBouche = bouche.localScale;
         palierAffiche = Palier;
         lisse = Palier;
+        if (gomme != null)
+        {
+            gomme.ARi += () => Exprimer(Expression.Rire, dureeRire);
+            gomme.AGrimace += () => Exprimer(Expression.Grimace, dureeGrimace);
+        }
     }
 
     // Vrai pendant une main : le temps fait monter la colère
@@ -99,25 +108,38 @@ public class HumeurGomme : MonoBehaviour
 
     public void CarteTiree() => Ajouter(pointsParCarte);
 
-    public void Calmer() { rage = 0f; Changement(false); }
+    public void Calmer() { rage = 0f; Changement(); }
 
     public void Monter() => Ajouter(1f);
 
     // Réaction à une provocation : elle sursaute et se tortille un instant
     public void Sursaut() => finSursaut = Time.time + DureeSursaut;
 
+    // Rire / grimace pendant "duree" secondes (prend le pas sur le visage du palier, même pendant une attaque)
+    public void Exprimer(Expression e, float duree)
+    {
+        expression = e;
+        debutExpression = Time.time;
+        finExpression = Time.time + duree;
+    }
+
     void Ajouter(float points)
     {
         rage = Mathf.Min(paliers.Length - 1, rage + points);
-        Changement(true);
+        Changement();
     }
 
-    void Changement(bool parler)
+    // Elle monte d'un palier : grognement + petit sursaut (aucune phrase)
+    void Changement()
     {
         if (Palier == palierAffiche) return;
         bool monte = Palier > palierAffiche;
         palierAffiche = Palier;
-        if (parler && monte && gomme != null) { string p = Hasard(paliers[Palier].phrases); if (p != null) gomme.Parler(p, 1.8f); }
+        if (monte && GameSession.Instance != null && GameSession.Instance.TailleGomme > 0f)
+        {
+            Sons.Jouer(Son.Grogne);
+            Sursaut();
+        }
     }
 
     void Update()
@@ -130,11 +152,46 @@ public class HumeurGomme : MonoBehaviour
 
     void LateUpdate()
     {
-        if (gomme == null || gomme.Occupee) return;   // pendant l'attaque, c'est la Gomme qui pilote
+        if (gomme == null) return;
+        bool exprime = expression != Expression.Aucune && Time.time < finExpression;
+        if (!exprime) expression = Expression.Aucune;
+        // Pendant l'attaque, c'est la Gomme qui pilote (position, couleur) : on ne touche qu'au visage,
+        // et seulement pour une expression (rire / grimace)
+        if (gomme.Occupee && !exprime) return;
+
         lisse = Mathf.MoveTowards(lisse, Palier, vitesseTransition * Time.deltaTime);
         int a = Mathf.FloorToInt(lisse), b = Mathf.Min(a + 1, paliers.Length - 1);
         float k = lisse - a;
         NiveauColere p = paliers[a], q = paliers[b];
+
+        float angle = Mathf.Lerp(p.angleSourcils, q.angleSourcils, k);
+        float oeilGauche = Mathf.Lerp(p.ouvertureYeux, q.ouvertureYeux, k), oeilDroit = oeilGauche;
+        float angleBouche = Mathf.Lerp(p.angleBouche, q.angleBouche, k);
+        float largeur = Mathf.Lerp(p.largeurBouche, q.largeurBouche, k);
+        float epaisseur = Mathf.Lerp(p.epaisseurBouche, q.epaisseurBouche, k);
+        if (exprime)
+        {
+            float t = Time.time - debutExpression;
+            if (expression == Expression.Rire)
+            {
+                angle = -14f;                                              // sourcils hauts, yeux plissés de plaisir
+                oeilGauche = oeilDroit = 0.3f;
+                angleBouche = 0f;
+                largeur = 0.5f;
+                epaisseur = 0.05f + 0.1f * Mathf.Abs(Mathf.Sin(t * 22f));  // la bouche s'ouvre et se ferme : elle rit
+            }
+            else
+            {
+                angle = 32f;                                               // un œil fermé, l'autre grand ouvert
+                oeilGauche = 0.12f;
+                oeilDroit = 1f;
+                angleBouche = 18f + 6f * Mathf.Sin(t * 30f);               // bouche tordue qui frémit
+                largeur = 0.42f;
+                epaisseur = 0.03f;
+            }
+        }
+        AppliquerVisage(angle, oeilGauche, oeilDroit, angleBouche, largeur, epaisseur);
+        if (gomme.Occupee) return;
 
         Color couleur = Color.Lerp(p.couleur, q.couleur, k);
         if (gomme.sprite != null) gomme.sprite.color = Color.Lerp(Color.white, couleur, 0.5f);
@@ -149,8 +206,10 @@ public class HumeurGomme : MonoBehaviour
         }
         else if (finSursaut > 0f) { transform.localRotation = Quaternion.identity; finSursaut = -1f; }
         transform.localPosition = repos + decalage + Random.insideUnitSphere * Mathf.Lerp(p.tremblement, q.tremblement, k);
+    }
 
-        float angle = Mathf.Lerp(p.angleSourcils, q.angleSourcils, k);
+    void AppliquerVisage(float angle, float oeilGauche, float oeilDroit, float angleBouche, float largeur, float epaisseur)
+    {
         if (sourcils != null)
             foreach (Transform s in sourcils)
             {
@@ -159,15 +218,17 @@ public class HumeurGomme : MonoBehaviour
                 s.localRotation = Quaternion.Euler(0f, 0f, sens * angle);
             }
 
-        float ouverture = Mathf.Lerp(p.ouvertureYeux, q.ouvertureYeux, k);
         for (int i = 0; i < echelleYeux.Length; i++)
-            if (yeux[i] != null) yeux[i].localScale = new Vector3(echelleYeux[i].x, echelleYeux[i].y * ouverture, echelleYeux[i].z);
+        {
+            if (yeux[i] == null) continue;
+            float o = yeux[i].localPosition.x < 0f ? oeilGauche : oeilDroit;
+            yeux[i].localScale = new Vector3(echelleYeux[i].x, echelleYeux[i].y * o, echelleYeux[i].z);
+        }
 
         if (bouche != null)
         {
-            bouche.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(p.angleBouche, q.angleBouche, k));
-            bouche.localScale = new Vector3(Mathf.Lerp(p.largeurBouche, q.largeurBouche, k),
-                                            Mathf.Lerp(p.epaisseurBouche, q.epaisseurBouche, k), echelleBouche.z);
+            bouche.localRotation = Quaternion.Euler(0f, 0f, angleBouche);
+            bouche.localScale = new Vector3(largeur, epaisseur, echelleBouche.z);
         }
     }
 
@@ -207,6 +268,4 @@ public class HumeurGomme : MonoBehaviour
             fumee[i] = b;
         }
     }
-
-    static string Hasard(string[] t) => t == null || t.Length == 0 ? null : t[Random.Range(0, t.Length)];
 }
