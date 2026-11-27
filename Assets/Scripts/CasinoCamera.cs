@@ -45,10 +45,25 @@ public class CasinoCamera : MonoBehaviour
     // Pour ne faire qu'un déplacement par poussée de joystick
     bool horizontalRelache = true;
 
+    // Machine d'où on revient après un tour (-1 = début de partie, on part du hub)
+    public static int machineDeRetour = -1;
+
     void Start()
     {
-        // On démarre devant le cube "Jouer", sans animation
         indexHub = indexJouer;
+
+        // Retour d'un mini-jeu pendant une partie : on se replace directement devant la machine
+        if (machineDeRetour >= 0 && machineDeRetour < vuesMachines.Length &&
+            GameSession.Instance != null && GameSession.Instance.EnCours)
+        {
+            dansCasino = true;
+            indexMachine = machineDeRetour;
+            Transform vue = vuesMachines[indexMachine];
+            transform.SetPositionAndRotation(vue.position, vue.rotation);
+            return;
+        }
+
+        // Sinon on démarre devant le cube "Jouer", sans animation
         Transform depart = vuesHub[indexHub];
         transform.SetPositionAndRotation(depart.position, depart.rotation);
     }
@@ -142,6 +157,7 @@ public class CasinoCamera : MonoBehaviour
         if (valider)
         {
             enChargement = true;
+            machineDeRetour = indexMachine;
             SceneManager.LoadScene(scenesMachines[indexMachine]);
         }
     }

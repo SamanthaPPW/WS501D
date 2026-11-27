@@ -72,3 +72,9 @@ crashlytics-build.properties
 
 /.vscode
 *.slnx
+
+/[Aa]ssets/_Recovery*
+
+# Site du jeu (Node.js)
+node_modules/
+data/
