@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino de la Gomme : réglages</title>
+<style>
+  :root { --bordeaux: #7a0a0a; --noir: #1e0e10; --dore: #f2cc4e; --creme: #f2e8d9; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--creme); min-height: 100vh;
+    background: radial-gradient(circle at top, #3a0a10 0%, var(--noir) 70%);
+    font-family: system-ui, "Segoe UI", sans-serif;
+  }
+  header { text-align: center; padding: 2rem 1rem 1rem; }
+  h1 { margin: 0; color: var(--dore); font-size: clamp(1.6rem, 5vw, 2.6rem); text-transform: uppercase; letter-spacing: .06em; }
+  header p { margin: .4rem 0 0; opacity: .75; }
+  main { max-width: 720px; margin: 0 auto; padding: 1rem; display: grid; gap: 1.2rem; }
+  section { background: rgba(0,0,0,.35); border: 1px solid rgba(242,204,78,.35); border-radius: 14px; padding: 1.2rem 1.4rem; }
+  h2 { margin: 0 0 1rem; color: var(--dore); font-size: 1.1rem; text-transform: uppercase; letter-spacing: .08em; }
+  label { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
+  .aide { font-size: .8rem; opacity: .65; margin-top: .2rem; }
+  input[type=number], input[type=password], select {
+    width: 100%; padding: .55rem .7rem; border-radius: 8px; border: 1px solid rgba(242,232,217,.3);
+    background: rgba(0,0,0,.4); color: var(--creme); font-size: 1rem;
+  }
+  input[type=color] { width: 70px; height: 40px; border: none; background: none; padding: 0; cursor: pointer; }
+  .ligne { display: flex; align-items: center; gap: .8rem; }
+  .ligne code { font-size: .95rem; opacity: .8; }
+  button {
+    padding: .65rem 1.2rem; border-radius: 8px; border: none; cursor: pointer; font-size: 1rem; font-weight: 700;
+  }
+  .principal { background: var(--dore); color: var(--noir); }
+  .secondaire { background: transparent; color: var(--creme); border: 1px solid rgba(242,232,217,.4); }
+  .actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1.4rem; }
+  #message { min-height: 1.4rem; margin-top: 1rem; font-weight: 600; }
+  #message.ok { color: #6fdc8c; }
+  #message.erreur { color: #ff8a8a; }
+  .masque { display: none; }
+  a { color: var(--dore); }
+  footer { text-align: center; padding: 1rem; font-size: .85rem; opacity: .7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Réglages du jeu</h1>
+  <p>Modifiés ici, appliqués à la prochaine partie sur la borne</p>
+</header>
+
+<main>
+  <section id="connexion">
+    <h2>Connexion</h2>
+    <label for="cle">Clé d'administration</label>
+    <input type="password" id="cle" autocomplete="off" placeholder="affichée dans le terminal au lancement du site">
+    <div class="actions"><button class="principal" id="btnConnexion">Se connecter</button></div>
+    <div id="messageConnexion"></div>
+  </section>
+
+  <section id="reglages" class="masque">
+    <h2>Partie</h2>
+
+    <label for="dureePartie">Durée d'une partie (secondes)</label>
+    <input type="number" id="dureePartie" min="120" max="300" step="10">
+    <div class="aide">Entre 120 et 300.</div>
+
+    <label for="jetonsDepart">Jetons de départ</label>
+    <input type="number" id="jetonsDepart" min="10" max="1000" step="10">
+    <div class="aide">Entre 10 et 1000. Plus il y a de jetons, plus la partie est facile.</div>
+
+    <label for="multiplicateurMax">Multiplicateur maximum de la série</label>
+    <input type="number" id="multiplicateurMax" min="1" max="10" step="1">
+    <div class="aide">Entre 1 et 10.</div>
+
+    <label for="niveau">Niveau de la gomme</label>
+    <select id="niveau">
+      <option value="facile">Facile : alerte plus longue, attaque moins souvent</option>
+      <option value="normal">Normal</option>
+      <option value="difficile">Difficile : alerte plus courte, attaque plus souvent</option>
+    </select>
+
+    <h2 style="margin-top:2rem">Couleurs</h2>
+
+    <label for="couleurGomme">Couleur de la gomme</label>
+    <div class="ligne"><input type="color" id="couleurGomme"><code id="codeGomme"></code></div>
+
+    <label for="couleurAccent">Couleur d'accent de l'interface (jetons)</label>
+    <div class="ligne"><input type="color" id="couleurAccent"><code id="codeAccent"></code></div>
+
+    <div class="actions">
+      <button class="principal" id="btnEnregistrer">Enregistrer</button>
+      <button class="secondaire" id="btnReset">Remettre les valeurs d'origine</button>
+    </div>
+    <div id="message"></div>
+    <div class="aide" id="revision"></div>
+  </section>
+</main>
+
+<footer><a href="/">Retour aux scores et statistiques</a></footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const CHAMPS_NOMBRE = ['dureePartie', 'jetonsDepart', 'multiplicateurMax'];
+  let cle = sessionStorage.getItem('cleAdmin') || '';
+
+  function message(texte, type) {
+    $('message').textContent = texte;
+    $('message').className = type || '';
+  }
+
+  async function api(methode, url, corps) {
+    const r = await fetch(url, {
+      method: methode,
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': cle },
+      body: corps ? JSON.stringify(corps) : undefined,
+    });
+    const json = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(json.error || 'Erreur ' + r.status);
+    return json;
+  }
+
+  function remplir(c) {
+    for (const k of CHAMPS_NOMBRE) $(k).value = c[k];
+    $('niveau').value = c.niveau;
+    $('couleurGomme').value = c.couleurGomme.toLowerCase();
+    $('couleurAccent').value = c.couleurAccent.toLowerCase();
+    $('codeGomme').textContent = c.couleurGomme.toUpperCase();
+    $('codeAccent').textContent = c.couleurAccent.toUpperCase();
+    $('revision').textContent = 'Révision ' + c.revision + ' (augmente à chaque changement).';
+  }
+
+  function lire() {
+    const c = { niveau: $('niveau').value, couleurGomme: $('couleurGomme').value, couleurAccent: $('couleurAccent').value };
+    for (const k of CHAMPS_NOMBRE) c[k] = parseInt($(k).value, 10);
+    return c;
+  }
+
+  async function ouvrir() {
+    try {
+      await api('GET', '/api/admin/verif');
+      sessionStorage.setItem('cleAdmin', cle);
+      remplir(await fetch('/api/config').then((r) => r.json()));
+      $('connexion').classList.add('masque');
+      $('reglages').classList.remove('masque');
+    } catch (e) {
+      sessionStorage.removeItem('cleAdmin');
+      $('messageConnexion').textContent = 'Clé refusée.';
+      $('messageConnexion').className = 'erreur';
+    }
+  }
+
+  $('btnConnexion').onclick = () => { cle = $('cle').value.trim(); ouvrir(); };
+  $('cle').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnConnexion').click(); });
+
+  $('couleurGomme').oninput = () => { $('codeGomme').textContent = $('couleurGomme').value.toUpperCase(); };
+  $('couleurAccent').oninput = () => { $('codeAccent').textContent = $('couleurAccent').value.toUpperCase(); };
+
+  $('btnEnregistrer').onclick = async () => {
+    try {
+      remplir(await api('POST', '/api/config', lire()));
+      message('Enregistré. Appliqué à la prochaine partie.', 'ok');
+    } catch (e) { message(e.message, 'erreur'); }
+  };
+
+  $('btnReset').onclick = async () => {
+    if (!confirm("Remettre tous les réglages à leurs valeurs d'origine ?")) return;
+    try {
+      remplir(await api('POST', '/api/config/reset'));
+      message("Valeurs d'origine rétablies.", 'ok');
+    } catch (e) { message(e.message, 'erreur'); }
+  };
+
+  if (cle) ouvrir(); // clé déjà saisie dans cet onglet
+</script>
+</body>
+</html>
