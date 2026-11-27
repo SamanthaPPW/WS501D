@@ -78,6 +78,9 @@ public class CasinoCamera : MonoBehaviour
             return; // entrées ignorées pendant que la caméra bouge
         }
 
+        // Saisie du nom en cours (mêmes boutons) : le hub ne doit pas réagir
+        if (Anatidae.HighscoreManager.IsHighscoreInputScreenShown) return;
+
         LireEntrees();
     }
 
@@ -156,6 +159,8 @@ public class CasinoCamera : MonoBehaviour
 
         if (valider)
         {
+            // Bug B2 : pas d'entrée dans une machine pendant l'écran de fin (session terminée)
+            if (GameSession.Instance != null && !GameSession.Instance.EnCours) return;
             enChargement = true;
             machineDeRetour = indexMachine;
             SceneManager.LoadScene(scenesMachines[indexMachine]);

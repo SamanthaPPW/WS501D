@@ -15,8 +15,19 @@ public class MenuManager : MonoBehaviour
     float heldQuitTimer = 0f;
     const string MenuMessage = "Retour au menu";
 
+#if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")]
     public static extern void BackToMenu();
+#else
+    // Dans l'éditeur, la fonction JavaScript n'existe pas : on le signale au lieu de lever une exception à chaque image
+    static bool retourSignale;
+    public static void BackToMenu()
+    {
+        if (retourSignale) return;
+        retourSignale = true;
+        Debug.Log("MenuManager : retour au menu de la borne (sans effet dans l'éditeur)");
+    }
+#endif
 
     void Update()
     {
