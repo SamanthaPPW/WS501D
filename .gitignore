@@ -72,3 +72,5 @@ crashlytics-build.properties
 
 /.vscode
 *.slnx
+
+/[Aa]ssets/_Recovery*

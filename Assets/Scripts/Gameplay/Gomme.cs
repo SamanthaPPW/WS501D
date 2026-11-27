@@ -3,7 +3,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 
-// La gomme, commune à tous les mini-jeux.
+// La gomme de la machine à sous et de la roue (le blackjack a la sienne : GommeBlackjack.cs).
 // Un mini-jeu appelle Attaquer(siSabotage, siContree) :
 //   1. elle tremble et rougit (le joueur la voit venir, sans jauge) ;
 //   2. si le joueur appuie sur Pichenette dans la 2e partie de l'alerte → elle rebondit, rien n'est effacé ;
@@ -27,10 +27,6 @@ public class Gomme : MonoBehaviour
     public Color couleurNormale = new Color(1f, 0.65f, 0.78f);
     public Color couleurAlerte = new Color(1f, 0.1f, 0.1f);
     public TextMeshPro bulle;                   // bulle de dialogue au-dessus (optionnelle)
-
-    [Header("Paroles hors attaque (Parler)")]
-    public float delaiMinEntrePhrases = 0f;     // 0 = pas de limite ; les attaques parlent toujours
-    float derniereParole = -999f;
 
     [Header("Sprites des créas (optionnel, style FNF : une pose par état)")]
     public SpriteRenderer sprite;               // si rempli, remplace le cube
@@ -225,14 +221,6 @@ public class Gomme : MonoBehaviour
         if (!Occupee && bulle != null && bulle.text == texte) Dire("");
     }
 
-    // Petite réplique hors attaque (ex. quand elle aide au blackjack). Ignorée pendant une attaque,
-    // et si elle a parlé il y a moins de delaiMinEntrePhrases (sauf forcer = true : intro, aide...).
-    public void Parler(string texte, float duree = 2f, bool forcer = false)
-    {
-        if (Occupee) return;
-        if (!forcer && Time.time - derniereParole < delaiMinEntrePhrases) return;
-        StartCoroutine(Annonce(texte, duree));
-    }
 
     // k = 0 : normale, k = 1 : rouge de colère
     void Colorer(float k)
@@ -248,7 +236,6 @@ public class Gomme : MonoBehaviour
 
     void Dire(string texte)
     {
-        if (!string.IsNullOrEmpty(texte)) derniereParole = Time.time;
         if (bulle != null) bulle.text = texte;
     }
 
