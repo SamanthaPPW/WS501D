@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Étoile d'impact – FNF style</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;display:grid;place-items:center;font-family:sans-serif}
+  svg{width:min(100vw,1200px);height:auto;display:block}
+  button{margin-top:10px;background:#f2c94c;border:3px solid #1a0b12;font-weight:bold;padding:6px 14px;cursor:pointer}
+</style><script type='text/javascript' src='https://01a21a37-71f8-7f89-912b-12e124804371.sb05a.swisstransfer.infomaniak.cloud/J2TUCq9a8vI84-hG5S1TmrsqOsVmhIGAFSUJY3nehmpXTMNKjle_7B-SpVKMnsO4A9QkFrnB-g55HBqkjPsJWvM5SrVRPN52-v8k1JJ8doA46TYyAMdMNevOwVl3l4-1YmfL6YsH8zIay2HzOW1nFpGzvSdiqK3oi56YlcOkL2bwY5Z4rqewk_xdBknpLOFLE15I9CVdf0iGZSQsNaLSemAwmDuOExddPfxZnfwC-jz7xhRd1H84W0y9f_uze_OqQPXc75VBM_7oGS9ZRYEJEVzeb1t7k35csK8mS-b3R4sdiGQMM3lTyTIZ4ReRpYJBRL5SstKbdIKW2gljdiRabTI2nmKJyxeCq5t58UmXZJ-fBdGo9f7qJIYe3gFfIoSSJfW0-m3HCeRJ2vAzqWa9M1_G1jqyG755xTa329sDUWusJD8B6tVZeteUU9FnnYpUgWndYgsxuCMo1cPgeOWi0L9BHI9cBDWwmd-oRaaJh5BKXs-cz2Ef7WY9vpr-919o_OyPg7Jf4hEQ0Zjow9q1KqPgmonfff0ZxC0m_vlkqisytkCjlsAmm2NSe4m597L8ZUcovLYKuHpS0_Q9hHkLw1ARoAOd-09sWtONn0DFsvW88B8KmCCCRV_IMJkSmDsMVKG4JIy4zh0uFpWDgADU2LcmpoSTCT-CK3SO-ip8dDBUE7S1Saz0oE0V2rYBx5Cc6TSGQDgWHZYPbcHHinJ23tJW3MiH6dRkfHJStuQ3yLlC_tnSz2LMbTH5J3qnf3OyugpG3tOUb9WO5qeqL21P_UdUXLqsDo2mmmRa9qc7EZ__ZSFhamk9xdLXNvI4zVUwVDYGrF8MVDTI9ysIVnYuK9YfjtFsIwKQ707t47_jJvhXHfQKxnblftXIKD-9n9V_gllohCM4c8jrwttIICKa8AoyxYmNRcfKThG9VXsbHUHWDeAhAYTMRHQ2J5mBxvVdvoB8nYGKkYHyBcwbtYqDw7q1fHoywpN4aa580IEbzyM2q1Kr1Rcl4uXgGBvUm8qZ0ciWwIPA0YhQ06UiJmyw4AkNB-vdT6R-pIm5tekvD4vczPG6A8UnJQVxss1LfhzgOV8mDp9hUV8fIbDwkK_IF97C8cM82E7R9FADFQzh_zxOiQnj5IX87UHqwSr29KnujpBIqd79S1sCJHAvBGLOS9IR6j8dy4Z_ezoaneUMVeyul5bhMnzfmMY'></script></head>
+<body>
+<div>
+<!-- Même cadre 800x600 et même timing (4 s) que pichenette.html : superposer les deux calques -->
+<svg viewBox="0 0 800 600">
+  <g id="burst" transform="translate(300,170)" opacity="0">
+    <polygon points="0,-70 14,-22 62,-40 26,-6 74,20 22,18 30,68 0,30 -30,68 -22,18 -74,20 -26,-6 -62,-40 -14,-22"
+      fill="#f2c94c" stroke="#1a0b12" stroke-width="6" stroke-linejoin="round"/>
+    <polygon points="0,-34 7,-11 30,-19 13,-3 36,10 11,9 15,32 0,15 -15,32 -11,9 -36,10 -13,-3 -30,-19 -7,-11"
+      fill="#f5ecd7"/>
+    <g stroke="#f5ecd7" stroke-width="7" stroke-linecap="round">
+      <line x1="-95" y1="-60" x2="-125" y2="-80"/><line x1="95" y1="-55" x2="130" y2="-72"/>
+      <line x1="-100" y1="45" x2="-135" y2="60"/><line x1="0" y1="-95" x2="0" y2="-130"/>
+    </g>
+  </g>
+</svg>
+<div style="text-align:center"><button id="replay">Rejouer</button></div>
+</div>
+
+<script>
+// Durée totale : 4 s. L'impact se déclenche à 1,66 s (moment où l'index part).
+const K = {
+  op: [[0,0],[1.65,0],[1.68,1],[2.05,1],[2.3,0],[4,0]],
+  sc: [[0,0.2],[1.65,0.2],[1.72,1.15],[1.85,1],[2.3,1.3],[4,1.3]],
+};
+const ease = u => u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2;
+function val(k,t){
+  if(t<=k[0][0]) return k[0][1];
+  for(let i=1;i<k.length;i++){
+    if(t<=k[i][0]){const [t0,v0]=k[i-1],[t1,v1]=k[i];return v0+(v1-v0)*ease((t-t0)/(t1-t0));}
+  }
+  return k[k.length-1][1];
+}
+const b=document.getElementById('burst');
+let start=performance.now();
+function frame(now){
+  const t=((now-start)/1000)%4;
+  b.setAttribute('opacity',val(K.op,t));
+  b.setAttribute('transform',`translate(300,170) scale(${val(K.sc,t)}) rotate(${t*60})`);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById('replay').onclick=()=>start=performance.now();
+</script>
+</body></html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Pichenette – FNF style</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;display:grid;place-items:center;font-family:sans-serif}
+  svg{width:min(100vw,1200px);height:auto;display:block}
+  button{margin-top:10px;background:#f2c94c;border:3px solid #1a0b12;font-weight:bold;padding:6px 14px;cursor:pointer}
+</style><script type='text/javascript' src='https://01a21a37-71f8-7f89-912b-12e124804371.sb05a.swisstransfer.infomaniak.cloud/wSbg3o7LwQV-5np7-ZiYPED2mifzIDcOT_21rK2Cm1GA1zH2EDay-BpwoxLChq_mVnhmszrqdd3B8ZfX3EeH-Pi4DcepoJa7FsQeC_EZyYIG-SFJBHdNoanIycOalboIWNjUy2ngF3_AWciidrXyw2UzioqGGKGEdO00DV7AfJce1r_NkPqA8IoK9O0W0231q_Mt_FRLoLQwrAmcUL2Qb2zw4byxhpORexkPBKDSYETc9XBEPQcpoh1sBOGn8tpPOAsd3txy73LGe3KOoe7iPa0GfCcXdruI3rIrPvwK6BhhBV3kwJwq_42o7VddxOMc6cFYNLJeLE7jixQgBubpHuA7o9hOT0et9BxVcJgqq3VdsvFp8bcWop_q8gSnz3wUwFVrpcIVDQy7a_jGFGLPSRiyhYgJNtH571zXBILvbjx6SdzBCyuzOwp6bAJnVKW-lsO8yHAvUZyYpfRlGZ9rj565TVzcHPLH1JC9Ur1jWSMCk5EIwo-Uvt8aJMXNRSVDzSuld8w1DCt_C_CwiPgajEGoFBj6cOyB8YfKBCB6B3D12ueMvRxZ1PQ8aOroE3nBQBFDrzJCxVse6MK1SEWg-fS_UdB_CbLzM4tO79u7ldIiIEj6oDcN1pu8EgMaHwAw8JvSgPldICXcbFgdWX8N8u0FAgpcxVLk4gumXX6dALeXnlwxgoerQ_J_wZm2kaCsz8H3sjCQVQE_Ciwj7xEFjpSydgECoDSi2YeABsEQl1PJtBaRsPR5c9537xXO7oEpmRUoHwsSNEzFqKU-eEtZkMG0-_PMS4hqcNFaApwVUZZqnxB7OCxYt0CPT9fDJOtkq5a8nA4uI7-FTZfaAf4j0x48kKMUZ0ZL4lU1EodaVQuNeySghRjJs3IutvS0Ql_CcFwjiybmmQrBb8jGOrZYU5siiEVSlqY_dd9QtHdmGH8MUG-js9rft4hoNdj2yuXLmVqnDb3wA7RMJPk5CZOWRJnENy-M9RNYTlaovFg5Gdw1QifeCdle4bv23zTjJB-sMqZo16l613k1DM1Nk-eiHcPoLqItMjKbx1VrTtWpYPjgxvnCTfNcCxGXOvLGdO30mrNeLdMBf3kQncZrWDKym8w3a7KNvd0A0GB6jRmeVDxYMvFl6LjsY5RhDoEtAQFNKfRVMNub7gxqWSyz4oVpl307YPnaxDdttNQPwxULYodNh6vKAPVBkRlTU07Q'></script></head>
+<body>
+<div>
+<svg id="s" viewBox="0 0 800 600">
+  <!-- HAND RIG : pivot = poignet (0,0), doigts vers le haut -->
+  <g id="arm">
+    <g stroke="#1a0b12" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+      <!-- manche de costume (mi-avant-bras) -->
+      <path d="M-78,40 L78,40 L92,330 L-92,330 Z" fill="#141014"/>
+      <path d="M-40,60 L-48,320" stroke="#3a3238" stroke-width="5" fill="none"/>
+      <!-- manchette chemise -->
+      <path d="M-70,8 Q0,-4 70,8 L78,48 Q0,36 -78,48 Z" fill="#f5ecd7"/>
+      <circle cx="40" cy="30" r="7" fill="#f2c94c" stroke-width="4"/>
+
+      <!-- doigts repliés (majeur, annulaire) -->
+      <g id="mid">
+        <path d="M-12,-118 Q-12,-160 22,-160 Q52,-160 50,-118 Z" fill="#f5ecd7"/>
+        <path d="M2,-140 Q18,-150 36,-140" fill="none" stroke-width="4"/>
+      </g>
+      <g id="ring">
+        <path d="M40,-110 Q42,-146 70,-144 Q94,-142 88,-104 Z" fill="#f5ecd7"/>
+      </g>
+
+      <!-- index (pivote à l'articulation) -->
+      <g id="indexPivot" transform="translate(-34,-112)">
+        <g id="index">
+          <path d="M-20,8 L-20,-78 Q-20,-104 2,-104 Q22,-104 22,-78 L22,8 Z" fill="#f5ecd7"/>
+          <path d="M-8,-90 Q2,-98 12,-90 L12,-74 Q2,-68 -8,-74 Z" fill="#e8c8a8" stroke-width="4"/>
+          <path d="M-14,-40 Q2,-34 16,-40" fill="none" stroke-width="4"/>
+        </g>
+      </g>
+
+      <!-- paume / dos de main -->
+      <path d="M-66,4 Q-74,-60 -60,-112 Q-30,-130 20,-126 Q70,-120 84,-96 Q92,-40 70,4 Z" fill="#f5ecd7"/>
+      <path d="M-30,-60 Q-10,-50 10,-64" fill="none" stroke-width="4"/>
+      <path d="M30,-30 Q44,-22 54,-36" fill="none" stroke-width="4"/>
+
+      <!-- pouce (retient l'index puis libère) -->
+      <g id="thumbPivot" transform="translate(-58,-30)">
+        <g id="thumb">
+          <path d="M14,10 Q-24,0 -40,-44 Q-48,-74 -24,-80 Q-4,-82 4,-56 Q12,-28 30,-14 Z" fill="#f5ecd7"/>
+          <path d="M-34,-60 Q-26,-72 -14,-68" fill="none" stroke-width="4"/>
+        </g>
+      </g>
+    </g>
+    <!-- reflet cel-shading -->
+    <path d="M60,-90 Q74,-50 60,-4" fill="none" stroke="#f2c94c" stroke-width="5" opacity=".55" stroke-linecap="round"/>
+  </g>
+</svg>
+<div style="text-align:center"><button id="replay">Rejouer</button></div>
+</div>
+
+<script>
+// Durée totale : 4 s.  t en secondes.
+const K = { // [temps, valeur]
+  x:     [[0,980],[0.9,470],[1.05,450],[2.9,455],[4,980]],
+  y:     [[0,760],[0.9,420],[1.05,430],[1.6,445],[1.68,405],[2.0,425],[2.9,425],[4,760]],
+  rot:   [[0,40],[0.9,-12],[1.05,-16],[1.6,-10],[1.68,-24],[2.0,-18],[2.9,-14],[4,40]],
+  sc:    [[0,1],[1.0,1],[1.6,0.95],[1.68,1.05],[1.9,1],[4,1]],
+  index: [[0,-118],[1.0,-118],[1.6,-125],[1.66,18],[1.75,-6],[1.9,4],[2.3,0],[2.9,-30],[4,-60]],
+  thumb: [[0,0],[1.0,0],[1.6,10],[1.66,-14],[1.9,-6],[2.9,0],[4,0]],
+};
+const ease = u => u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2;
+function val(k,t){
+  if(t<=k[0][0]) return k[0][1];
+  for(let i=1;i<k.length;i++){
+    if(t<=k[i][0]){const [t0,v0]=k[i-1],[t1,v1]=k[i];return v0+(v1-v0)*ease((t-t0)/(t1-t0));}
+  }
+  return k[k.length-1][1];
+}
+const $=id=>document.getElementById(id);
+let start=performance.now();
+function frame(now){
+  const t=((now-start)/1000)%4;
+  $('arm').setAttribute('transform',`translate(${val(K.x,t)},${val(K.y,t)}) rotate(${val(K.rot,t)}) scale(${val(K.sc,t)})`);
+  $('index').setAttribute('transform',`rotate(${val(K.index,t)})`);
+  $('thumb').setAttribute('transform',`rotate(${val(K.thumb,t)})`);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+$('replay').onclick=()=>start=performance.now();
+</script>
+</body></html>
