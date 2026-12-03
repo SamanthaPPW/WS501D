@@ -358,6 +358,9 @@ public class GameSession : MonoBehaviour
         if (!Anatidae.HighscoreManager.HasFetchedHighscores)
             yield return Anatidae.HighscoreManager.FetchHighscores();
 
+        // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
+
         if (Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
     }
