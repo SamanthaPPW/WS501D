@@ -75,6 +75,7 @@ public class GameSession : MonoBehaviour
         }
 
         TempsRestant -= Time.deltaTime;
+        if (SecondesEffet > 0f) SecondesEffet = Mathf.Max(0f, SecondesEffet - Time.deltaTime);
         if (TempsRestant <= 0f) Terminer();
     }
 
@@ -109,14 +110,6 @@ public class GameSession : MonoBehaviour
     {
         Jetons -= mise;
         ToursJoues++;
-        // Un tour commence : il profite (ou souffre) de l'effet de la roue, s'il en reste
-        if (ToursEffet > 0)
-        {
-            EffetTour = EffetEnAttente;
-            ToursEffet--;
-            if (ToursEffet == 0) EffetEnAttente = Effet.Aucun;
-        }
-        else EffetTour = Effet.Aucun;
     }
 
     // Petit coût hors mise (ex. décaler un rouleau)
@@ -198,20 +191,24 @@ public class GameSession : MonoBehaviour
     }
 
     // --- Effets de la roue des bonus ---
-    // La roue donne UN effet pour un certain nombre de tours (tours joués sur les autres machines).
-    // Tant qu'il en reste, la roue est fermée (pas d'empilement).
+    // La roue donne UN effet pour un certain nombre de SECONDES (temps réel, sur toutes les machines).
+    // Il compte au moment où un tour se termine (gain, perte). Tant qu'il dure, la roue est fermée.
 
     public enum Effet { Aucun, Jackpot, Taxe, SerieProtegee, SerieBloquee, Assurance, DoublePeine, Museliere, GommeEnragee }
 
-    public Effet EffetEnAttente { get; private set; }   // effet des prochains tours
-    public int ToursEffet { get; private set; }          // tours restants
-    public Effet EffetTour { get; private set; }         // effet appliqué au tour en cours
-    public bool RoueOuverte => ToursEffet <= 0;
+    Effet effetActif;
+    public float SecondesEffet { get; private set; }     // temps restant de l'effet en cours
 
-    public void DonnerEffet(Effet e, int tours)
+    // Noms gardés pour la compatibilité (blackjack) : tout est désormais calculé à partir du temps restant
+    public Effet EffetTour => SecondesEffet > 0f ? effetActif : Effet.Aucun;        // effet actif maintenant
+    public Effet EffetEnAttente => EffetTour;
+    public int ToursEffet => Mathf.CeilToInt(SecondesEffet);                        // en SECONDES restantes
+    public bool RoueOuverte => SecondesEffet <= 0f;
+
+    public void DonnerEffet(Effet e, float secondes)
     {
-        EffetEnAttente = e;
-        ToursEffet = tours;
+        effetActif = e;
+        SecondesEffet = secondes;
     }
 
     public static string NomEffet(Effet e)
@@ -419,7 +416,7 @@ public class GameSession : MonoBehaviour
             if (affiche != Effet.Aucun)
             {
                 style.normal.textColor = EstBonus(affiche) ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.35f, 0.35f);
-                string tours = ToursEffet > 0 ? $"  ({ToursEffet} tour{(ToursEffet > 1 ? "s" : "")})" : "  (ce tour)";
+                string tours = $"  ({ToursEffet} s)";
                 GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
             style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté
