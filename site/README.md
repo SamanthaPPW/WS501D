@@ -21,6 +21,13 @@ Le port se change avec la variable `PORT` (par exemple `PORT=8080 npm start`).
 
 Les parties sont stockées dans `data/parties.json` (créé automatiquement). Supprimer ce fichier remet les compteurs à zéro.
 
+## Interface
+
+Les pages suivent les wireframes (accueil, partie en direct, réglages, versions téléphone) : `public/index.html`,
+`public/live.html`, `public/admin.html` et le style commun `public/style.css`. La page Réglages propose 4 réglages
+(durée, jetons de départ, multiplicateur maximum, niveau). Les couleurs de la gomme restent prises en charge par le
+serveur et le jeu (`couleurGomme`, `couleurAccent`) mais n'ont plus de champ dans l'interface.
+
 ## Régler le jeu à distance
 
 Ouvrir http://localhost:4000/admin.html et saisir la clé admin affichée dans le terminal au lancement

@@ -132,6 +132,7 @@ const serveur = app.listen(0, async () => {
     const e1 = await prochainEtat();
     assert.deepStrictEqual([e1.actif, e1.jetons, e1.temps, e1.machine, e1.effet, e1.gomme], [true, 120, 150, 'Slot', 'Jackpot', 0.86]);
     assert.strictEqual(e1.id, undefined, 'l\'id de la partie n\'est pas diffusé');
+    assert.strictEqual(e1.plafond, 5, 'le plafond du multiplicateur (réglage) est diffusé');
     assert.strictEqual((await appel('GET', '/api/live')).json.jetons, 120);
 
     await appel('POST', '/api/live', etatLive({ jetons: 90, machine: '<script>', effet: 'Inconnu' }));
@@ -142,7 +143,11 @@ const serveur = app.listen(0, async () => {
     await appel('POST', '/api/parties', { id: 'partie-live-0001' });
     await appel('POST', '/api/parties/partie-live-0001/fin', { score: 90, duree: 100, raison: 'temps' });
     const e3 = await prochainEtat();
-    assert.deepStrictEqual([e3.actif, e3.derniere.score, e3.derniere.raison], [false, 90, 'temps']);
+    assert.deepStrictEqual([e3.actif, e3.derniere.score, e3.derniere.raison, e3.derniere.duree, e3.derniere.nom], [false, 90, 'temps', 100, null]);
+    // Le nom saisi après la fin de partie est rattaché au dernier score
+    await appel('POST', '/api/parties/partie-live-0001/nom', { nom: 'ABC' });
+    const e3b = await prochainEtat();
+    assert.deepStrictEqual([e3b.actif, e3b.derniere.score, e3b.derniere.nom], [false, 90, 'ABC']);
 
     // Une ancienne partie qui se termine n'efface pas la partie en cours
     await appel('POST', '/api/live', etatLive({ id: 'partie-live-0002', jetons: 55 }));
@@ -154,6 +159,7 @@ const serveur = app.listen(0, async () => {
     // Sans nouvelles du jeu, la partie est considérée finie (délai raccourci à 600 ms pour le test)
     const e4 = await prochainEtat();
     assert.strictEqual(e4.actif, false, 'expiration sans nouvelles du jeu');
+    assert.deepStrictEqual([e4.derniere.score, e4.derniere.nom], [90, 'ABC'], 'le dernier score reste affiché après expiration');
     ctrl.abort();
 
     // Persistance : le fichier contient bien les 5 parties

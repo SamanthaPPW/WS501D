@@ -3,108 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Casino de la Gomme : réglages</title>
-<style>
-  :root { --bordeaux: #7a0a0a; --noir: #1e0e10; --dore: #f2cc4e; --creme: #f2e8d9; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; color: var(--creme); min-height: 100vh;
-    background: radial-gradient(circle at top, #3a0a10 0%, var(--noir) 70%);
-    font-family: system-ui, "Segoe UI", sans-serif;
-  }
-  header { text-align: center; padding: 2rem 1rem 1rem; }
-  h1 { margin: 0; color: var(--dore); font-size: clamp(1.6rem, 5vw, 2.6rem); text-transform: uppercase; letter-spacing: .06em; }
-  header p { margin: .4rem 0 0; opacity: .75; }
-  main { max-width: 720px; margin: 0 auto; padding: 1rem; display: grid; gap: 1.2rem; }
-  section { background: rgba(0,0,0,.35); border: 1px solid rgba(242,204,78,.35); border-radius: 14px; padding: 1.2rem 1.4rem; }
-  h2 { margin: 0 0 1rem; color: var(--dore); font-size: 1.1rem; text-transform: uppercase; letter-spacing: .08em; }
-  label { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
-  .aide { font-size: .8rem; opacity: .65; margin-top: .2rem; }
-  input[type=number], input[type=password], select {
-    width: 100%; padding: .55rem .7rem; border-radius: 8px; border: 1px solid rgba(242,232,217,.3);
-    background: rgba(0,0,0,.4); color: var(--creme); font-size: 1rem;
-  }
-  input[type=color] { width: 70px; height: 40px; border: none; background: none; padding: 0; cursor: pointer; }
-  .ligne { display: flex; align-items: center; gap: .8rem; }
-  .ligne code { font-size: .95rem; opacity: .8; }
-  button {
-    padding: .65rem 1.2rem; border-radius: 8px; border: none; cursor: pointer; font-size: 1rem; font-weight: 700;
-  }
-  .principal { background: var(--dore); color: var(--noir); }
-  .secondaire { background: transparent; color: var(--creme); border: 1px solid rgba(242,232,217,.4); }
-  .actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1.4rem; }
-  #message { min-height: 1.4rem; margin-top: 1rem; font-weight: 600; }
-  #message.ok { color: #6fdc8c; }
-  #message.erreur { color: #ff8a8a; }
-  .masque { display: none; }
-  a { color: var(--dore); }
-  footer { text-align: center; padding: 1rem; font-size: .85rem; opacity: .7; }
-</style>
+<title>Réglages — Casi-NO!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <h1>Réglages du jeu</h1>
-  <p>Modifiés ici, appliqués à la prochaine partie sur la borne</p>
+<header class="site">
+  <div class="marque"><div class="logo"></div><div>Casi-NO!</div></div>
+  <nav aria-label="Navigation">
+    <a href="/">Accueil</a>
+    <a href="/live.html"><span class="pastille"></span>Partie en direct</a>
+  </nav>
+  <a class="reglages" href="/admin.html" aria-current="page">Réglages</a>
 </header>
 
 <main>
-  <section id="connexion">
-    <h2>Connexion</h2>
-    <label for="cle">Clé d'administration</label>
-    <input type="password" id="cle" autocomplete="off" placeholder="affichée dans le terminal au lancement du site">
-    <div class="actions"><button class="principal" id="btnConnexion">Se connecter</button></div>
-    <div id="messageConnexion"></div>
+  <div class="entete">
+    <div class="titres">
+      <h1>Réglages du jeu</h1>
+      <p>Réservé à l'administrateur. Les changements s'appliquent à la partie suivante.</p>
+    </div>
+  </div>
+
+  <section class="bloc">
+    <div class="tete"><h2>Accès administrateur</h2></div>
+    <div id="erreurCle" role="alert" class="message erreur cache"></div>
+    <form id="formCle" class="cle-ligne" autocomplete="off">
+      <div class="champ">
+        <label for="cle">Clé admin</label>
+        <input id="cle" type="password" placeholder="Clé admin" autocomplete="off">
+        <div class="discret">La clé est demandée à chaque session. Elle n'est pas conservée.</div>
+      </div>
+      <div><button type="submit" class="bouton principal" id="deverrouiller">Déverrouiller</button></div>
+      <div style="padding-bottom:10px"><span id="cleValide" class="pastille-etat ok cache">Clé valide</span></div>
+    </form>
   </section>
 
-  <section id="reglages" class="masque">
-    <h2>Partie</h2>
+  <section class="bloc">
+    <div class="tete"><h2>Réglages de la partie</h2></div>
+    <div id="invite" class="message info">Saisissez la clé admin pour afficher et modifier les réglages.</div>
+    <div id="statut" role="status" class="message cache"></div>
 
-    <label for="dureePartie">Durée d'une partie (secondes)</label>
-    <input type="number" id="dureePartie" min="120" max="300" step="10">
-    <div class="aide">Entre 120 et 300.</div>
-
-    <label for="jetonsDepart">Jetons de départ</label>
-    <input type="number" id="jetonsDepart" min="10" max="1000" step="10">
-    <div class="aide">Entre 10 et 1000. Plus il y a de jetons, plus la partie est facile.</div>
-
-    <label for="multiplicateurMax">Multiplicateur maximum de la série</label>
-    <input type="number" id="multiplicateurMax" min="1" max="10" step="1">
-    <div class="aide">Entre 1 et 10.</div>
-
-    <label for="niveau">Niveau de la gomme</label>
-    <select id="niveau">
-      <option value="facile">Facile : alerte plus longue, attaque moins souvent</option>
-      <option value="normal">Normal</option>
-      <option value="difficile">Difficile : alerte plus courte, attaque plus souvent</option>
-    </select>
-
-    <h2 style="margin-top:2rem">Couleurs</h2>
-
-    <label for="couleurGomme">Couleur de la gomme</label>
-    <div class="ligne"><input type="color" id="couleurGomme"><code id="codeGomme"></code></div>
-
-    <label for="couleurAccent">Couleur d'accent de l'interface (jetons)</label>
-    <div class="ligne"><input type="color" id="couleurAccent"><code id="codeAccent"></code></div>
-
-    <div class="actions">
-      <button class="principal" id="btnEnregistrer">Enregistrer</button>
-      <button class="secondaire" id="btnReset">Remettre les valeurs d'origine</button>
-    </div>
-    <div id="message"></div>
-    <div class="aide" id="revision"></div>
+    <form id="formReglages" class="cache" style="display:flex;flex-direction:column;gap:20px">
+      <div class="grille-reglages">
+        <div class="champ">
+          <label for="duree" id="labelDuree">Durée de la partie : 180 s</label>
+          <input id="duree" type="range" min="120" max="300" step="1" value="180">
+          <div class="discret">120 à 300 s · par défaut 180 s</div>
+        </div>
+        <div class="champ">
+          <label for="jetons">Jetons de départ</label>
+          <input id="jetons" type="number" min="10" max="1000" step="1" value="100">
+          <div class="discret">10 à 1000 · par défaut 100</div>
+        </div>
+        <div class="champ">
+          <label for="multi" id="labelMulti">Multiplicateur maximum : x5</label>
+          <input id="multi" type="range" min="1" max="10" step="1" value="5">
+          <div class="discret">x1 à x10 · par défaut x5</div>
+        </div>
+        <fieldset>
+          <legend>Niveau</legend>
+          <label class="niveau"><input type="radio" name="niveau" value="facile"><span class="t"><b>Facile</b><span>Alerte de la gomme 1,4 fois plus longue, moins d'attaques.</span></span></label>
+          <label class="niveau"><input type="radio" name="niveau" value="normal"><span class="t"><b>Normal</b><span>Réglage d'origine.</span></span></label>
+          <label class="niveau"><input type="radio" name="niveau" value="difficile"><span class="t"><b>Difficile</b><span>Alerte plus courte, plus d'attaques.</span></span></label>
+        </fieldset>
+      </div>
+      <div class="pied-formulaire">
+        <div><button type="button" class="bouton" id="reinitialiser">Remettre les valeurs d'origine</button></div>
+        <div><button type="submit" class="bouton principal" id="enregistrer">Enregistrer</button></div>
+      </div>
+    </form>
   </section>
 </main>
 
-<footer><a href="/">Retour aux scores et statistiques</a></footer>
+<footer class="site"><span>Les noms et les scores sont publics. Aucun compte joueur.</span><a href="/">Scores et statistiques</a></footer>
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const CHAMPS_NOMBRE = ['dureePartie', 'jetonsDepart', 'multiplicateurMax'];
-  let cle = sessionStorage.getItem('cleAdmin') || '';
+  let cle = '';   // gardée en mémoire seulement : elle disparaît quand on ferme ou recharge la page
+
+  const montrer = (e, oui) => e.classList.toggle('cache', !oui);
 
   function message(texte, type) {
-    $('message').textContent = texte;
-    $('message').className = type || '';
+    const s = $('statut');
+    s.textContent = texte;
+    s.className = 'message ' + type;
   }
 
   async function api(methode, url, corps) {
@@ -113,63 +97,101 @@
       headers: { 'Content-Type': 'application/json', 'X-Admin-Key': cle },
       body: corps ? JSON.stringify(corps) : undefined,
     });
-    const json = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(json.error || 'Erreur ' + r.status);
-    return json;
+    let json = null;
+    try { json = await r.json(); } catch (_) {}
+    return { ok: r.ok, status: r.status, json };
   }
 
   function remplir(c) {
-    for (const k of CHAMPS_NOMBRE) $(k).value = c[k];
-    $('niveau').value = c.niveau;
-    $('couleurGomme').value = c.couleurGomme.toLowerCase();
-    $('couleurAccent').value = c.couleurAccent.toLowerCase();
-    $('codeGomme').textContent = c.couleurGomme.toUpperCase();
-    $('codeAccent').textContent = c.couleurAccent.toUpperCase();
-    $('revision').textContent = 'Révision ' + c.revision + ' (augmente à chaque changement).';
+    $('duree').value = c.dureePartie;
+    $('jetons').value = c.jetonsDepart;
+    $('multi').value = c.multiplicateurMax;
+    for (const r of document.querySelectorAll('input[name=niveau]')) r.checked = r.value === c.niveau;
+    majAffichage();
   }
 
-  function lire() {
-    const c = { niveau: $('niveau').value, couleurGomme: $('couleurGomme').value, couleurAccent: $('couleurAccent').value };
-    for (const k of CHAMPS_NOMBRE) c[k] = parseInt($(k).value, 10);
-    return c;
-  }
-
-  async function ouvrir() {
-    try {
-      await api('GET', '/api/admin/verif');
-      sessionStorage.setItem('cleAdmin', cle);
-      remplir(await fetch('/api/config').then((r) => r.json()));
-      $('connexion').classList.add('masque');
-      $('reglages').classList.remove('masque');
-    } catch (e) {
-      sessionStorage.removeItem('cleAdmin');
-      $('messageConnexion').textContent = 'Clé refusée.';
-      $('messageConnexion').className = 'erreur';
+  function majAffichage() {
+    $('labelDuree').textContent = 'Durée de la partie : ' + $('duree').value + ' s';
+    $('labelMulti').textContent = 'Multiplicateur maximum : x' + $('multi').value;
+    for (const l of document.querySelectorAll('.niveau')) {
+      const choisi = l.querySelector('input').checked;
+      l.classList.toggle('choisi', choisi);
     }
   }
 
-  $('btnConnexion').onclick = () => { cle = $('cle').value.trim(); ouvrir(); };
-  $('cle').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnConnexion').click(); });
+  function erreurCle(texte) {
+    $('erreurCle').textContent = texte;
+    montrer($('erreurCle'), !!texte);
+    $('cle').setAttribute('aria-invalid', texte ? 'true' : 'false');
+  }
 
-  $('couleurGomme').oninput = () => { $('codeGomme').textContent = $('couleurGomme').value.toUpperCase(); };
-  $('couleurAccent').oninput = () => { $('codeAccent').textContent = $('couleurAccent').value.toUpperCase(); };
+  function verrouiller() {
+    cle = '';
+    montrer($('cleValide'), false);
+    montrer($('formReglages'), false);
+    montrer($('invite'), true);
+    montrer($('statut'), false);
+  }
 
-  $('btnEnregistrer').onclick = async () => {
+  $('formCle').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    cle = $('cle').value.trim();
+    erreurCle('');
+    montrer($('statut'), false);
+    if (!cle) { verrouiller(); erreurCle('Saisissez la clé admin.'); return; }
+    $('deverrouiller').disabled = true;
     try {
-      remplir(await api('POST', '/api/config', lire()));
-      message('Enregistré. Appliqué à la prochaine partie.', 'ok');
-    } catch (e) { message(e.message, 'erreur'); }
-  };
+      const v = await api('GET', '/api/admin/verif');
+      if (v.status === 429) { verrouiller(); erreurCle('Trop d\'essais. Patientez une minute avant de réessayer.'); return; }
+      if (!v.ok) { verrouiller(); erreurCle('Clé admin invalide. Vérifiez la clé et réessayez.'); return; }
+      const c = await fetch('/api/config', { cache: 'no-store' });
+      remplir(await c.json());
+      montrer($('cleValide'), true);
+      montrer($('invite'), false);
+      montrer($('formReglages'), true);
+    } catch (e) {
+      verrouiller();
+      erreurCle('Le site ne répond pas. Réessayez dans un instant.');
+    } finally {
+      $('deverrouiller').disabled = false;
+    }
+  });
 
-  $('btnReset').onclick = async () => {
-    if (!confirm("Remettre tous les réglages à leurs valeurs d'origine ?")) return;
+  for (const id of ['duree', 'multi']) $(id).addEventListener('input', majAffichage);
+  for (const r of document.querySelectorAll('input[name=niveau]')) r.addEventListener('change', majAffichage);
+
+  $('formReglages').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const niveau = document.querySelector('input[name=niveau]:checked');
+    const corps = {
+      dureePartie: Number($('duree').value),
+      jetonsDepart: Number($('jetons').value),
+      multiplicateurMax: Number($('multi').value),
+      niveau: niveau ? niveau.value : 'normal',
+    };
+    $('enregistrer').disabled = true;
     try {
-      remplir(await api('POST', '/api/config/reset'));
-      message("Valeurs d'origine rétablies.", 'ok');
-    } catch (e) { message(e.message, 'erreur'); }
-  };
+      const r = await api('POST', '/api/config', corps);
+      if (r.ok) { remplir(r.json); message('Réglages enregistrés. Ils s\'appliqueront à la prochaine partie.', 'ok'); }
+      else if (r.status === 401 || r.status === 429) { verrouiller(); erreurCle(r.status === 429 ? 'Trop d\'essais. Patientez une minute avant de réessayer.' : 'Clé admin invalide. Vérifiez la clé et réessayez.'); }
+      else message((r.json && r.json.error) || 'Réglages refusés : vérifiez les valeurs.', 'erreur');
+    } catch (e) {
+      message('Le site ne répond pas. Réessayez dans un instant.', 'erreur');
+    } finally {
+      $('enregistrer').disabled = false;
+    }
+  });
 
-  if (cle) ouvrir(); // clé déjà saisie dans cet onglet
+  $('reinitialiser').addEventListener('click', async () => {
+    try {
+      const r = await api('POST', '/api/config/reset');
+      if (r.ok) { remplir(r.json); message('Valeurs d\'origine rétablies. Elles s\'appliqueront à la prochaine partie.', 'ok'); }
+      else if (r.status === 401 || r.status === 429) { verrouiller(); erreurCle('Clé admin invalide. Vérifiez la clé et réessayez.'); }
+      else message('Impossible de rétablir les valeurs d\'origine.', 'erreur');
+    } catch (e) {
+      message('Le site ne répond pas. Réessayez dans un instant.', 'erreur');
+    }
+  });
 </script>
 </body>
 </html>
