@@ -12,7 +12,7 @@ namespace Anatidae {
         // Changez cette variable par le nom de votre jeu
         // Ce nom sera le même que le nom du dossier contenant votre build, il ne doit donc pas contenir de caractères spéciaux ni d'espaces
         // Cette variable est utilisée pour stocker les highscores sur le serveur !
-        public static string GameName = "Votre_Nom_De_Jeu_v123";
+        public static string GameName = "RageCasino";
         // Changez cette variable pour définir quand est-ce qu'un score est considéré comme un highscore (top 10 par défaut)
         const int NumHighscores = 10;
 
@@ -54,6 +54,13 @@ namespace Anatidae {
             if (Instance.highscoreUi is null)
                 Debug.LogError("HighscoreUI de HighscoreManager n'est pas défini.");
             else highscoreUi.gameObject.SetActive(false);
+        }
+
+        // Rage Casino : récupère les highscores dès le démarrage (IsHighscore en a besoin en fin de partie)
+        void Start()
+        {
+            if (Instance == this && !HasFetchedHighscores)
+                StartCoroutine(FetchHighscores());
         }
 
         public static void ShowHighscores()

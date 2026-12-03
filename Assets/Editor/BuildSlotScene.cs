@@ -66,6 +66,7 @@ public static class BuildSlotScene
         slot.zoneDouble = zone.transform;
         slot.curseurDouble = curseur.transform;
 
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, cheminScene);
         Debug.Log("Scène Slot construite : " + cheminScene);

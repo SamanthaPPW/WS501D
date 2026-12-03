@@ -62,6 +62,7 @@ public static class BuildCasinoScene
         casinoCam.scenesMachines = (string[])machines.Clone();
 
         // Sauvegarde de la scène
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, cheminScene);
 
