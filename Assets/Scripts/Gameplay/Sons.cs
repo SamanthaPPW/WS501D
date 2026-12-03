@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 // Le beat est alors remplacé par cette musique, accélérée de la même façon (pitch).
 // Pour un vrai bruitage : mettre un fichier nommé comme le son (ex. "Rire") dans Assets/Resources/Sons :
 // il remplace le son généré.
-// Créé automatiquement par GameSession, rien à poser dans les scènes.
+// Créé automatiquement par la partie (GameSession ou PartieEntrainement), rien à poser dans les scènes.
 public enum Son
 {
     Alerte, Clac, Gain, Perte, Pichenette, Efface,
@@ -39,13 +39,21 @@ public class Sons : MonoBehaviour
 
     public static void Jouer(Son s)
     {
-        if (Instance == null) return;
+        // Pas encore de partie (écran titre du blackjack avant le choix) : des sons quand même, portés par la scène
+        if (Instance == null)
+        {
+            Sons provisoire = new GameObject("Sons (scène)").AddComponent<Sons>();
+            provisoire.provisoire = true;
+        }
         Instance.effets.PlayOneShot(Instance.clips[(int)s], Instance.volumeEffets);
     }
 
+    bool provisoire;   // créé par Jouer() sans partie : cède la place dès qu'une partie apporte les siens
+
     void Awake()
     {
-        Instance = this;
+        if (Instance != null && Instance.provisoire) Destroy(Instance.gameObject);   // jamais deux sources de sons
+        Instance = this;   // la dernière partie créée joue les sons (l'ancienne GameSession finit son écran de fin en silence)
         effets = gameObject.AddComponent<AudioSource>();
         beat = gameObject.AddComponent<AudioSource>();
 
@@ -115,9 +123,15 @@ public class Sons : MonoBehaviour
         }
     }
 
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     void Update()
     {
-        GameSession s = GameSession.Instance;
+        if (Instance != this) return;   // une seule source de beat
+        Partie s = Partie.Active;
         if (s == null || !s.EnCours)
         {
             if (musique != null) musique.pitch = 1f;
@@ -126,7 +140,8 @@ public class Sons : MonoBehaviour
 
         // Chauffe de la machine de la scène en cours (les scènes s'appellent comme les machines : Slot, Roulette, Blackjack)
         float chaleur = s.Chaleur(SceneManager.GetActiveScene().name);
-        float bpm = bpmDepart + bpmParCranDeChauffe * chaleur + (s.TempsRestant < dureeFin ? bpmBonusFin : 0f);
+        bool finProche = s is GameSession g && g.TempsRestant < dureeFin;   // pas de fin à l'entraînement
+        float bpm = bpmDepart + bpmParCranDeChauffe * chaleur + (finProche ? bpmBonusFin : 0f);
 
         if (musique != null)
         {

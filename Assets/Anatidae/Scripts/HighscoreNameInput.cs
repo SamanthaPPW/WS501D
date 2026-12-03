@@ -22,6 +22,7 @@ namespace Anatidae {
         private int nameLetterIndex = 0;
         private bool blockInput = false;
         private int highscore = 0;
+        private bool envoye = false;   // Rage Casino : un seul envoi par saisie (B1 martelé = plusieurs scores)
 
         void Start()
         {
@@ -32,12 +33,13 @@ namespace Anatidae {
         public void ShowHighscoreInput(int highscore)
         {
             gameObject.SetActive(true);
-            if (playerName == new char[3]) {
-                playerName = new char[3];
-                nameLetterIndex = 0;
-                carousselLetterIndex = 0;
-                blockInput = false;
-            }
+            // Rage Casino : saisie remise à zéro à chaque affichage (avant : "playerName == new char[3]" compare des
+            // références, toujours faux : le joueur suivant retrouvait le nom précédent, prêt à être renvoyé)
+            playerName = new char[3];
+            nameLetterIndex = 0;
+            carousselLetterIndex = 0;
+            blockInput = false;
+            envoye = false;
             inputName.text = new string(playerName);
             this.highscore = highscore;
             scoreText.text = highscore.ToString();
@@ -61,6 +63,7 @@ namespace Anatidae {
 
         void Update()
         {
+            if (envoye) return;
             letterCaroussel.anchoredPosition = Vector2.Lerp(letterCaroussel.anchoredPosition, new Vector2(-carousselLetterIndex * 140, 0), Time.deltaTime * 10);
 
             neutralInput = Input.GetAxisRaw("P1_Horizontal") > -.9f && Input.GetAxisRaw("P1_Horizontal") < .9f;
@@ -91,8 +94,10 @@ namespace Anatidae {
             else if (Input.GetButtonDown("P1_B1"))
             {
                 if (carousselLetterIndex == alphabet.Length - 2) { // Submit
+                    envoye = true;
                     HighscoreManager.PlayerName = Regex.Replace(new string(playerName), @"\0", "_");
                     StartCoroutine(SetHighscore(HighscoreManager.PlayerName, highscore));
+                    return;
                 }
 
                 if (carousselLetterIndex == alphabet.Length - 1) { // Backspace

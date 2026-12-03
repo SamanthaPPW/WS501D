@@ -40,12 +40,14 @@ namespace Anatidae {
 
         void Awake()
         {
-            if (Instance == null){
-                Instance = this;
-            }
-            else{
+            // Rage Casino : un HighscoreManager par scène (prefab AnatidaeInterface, non persistant).
+            // Le plus récent prend la place ; on ne détruit un doublon que s'il est dans la MÊME scène
+            // (avant : si l'ancien n'était pas encore détruit, c'est toute l'interface de la nouvelle scène qui partait).
+            if (Instance != null && Instance != this && Instance.gameObject.scene == gameObject.scene){
                 Destroy(gameObject);
+                return;
             }
+            Instance = this;
 
             if (Instance.highscoreNameInput is null)
                 Debug.LogError("HighscoreNameInput de HighscoreManager n'est pas défini.");
@@ -54,6 +56,15 @@ namespace Anatidae {
             if (Instance.highscoreUi is null)
                 Debug.LogError("HighscoreUI de HighscoreManager n'est pas défini.");
             else highscoreUi.gameObject.SetActive(false);
+        }
+
+        // Rage Casino : la saisie disparaît avec sa scène ; sans ça, IsHighscoreInputScreenShown resterait vrai
+        // et le hub ignorerait toutes les entrées
+        void OnDestroy()
+        {
+            if (Instance != this) return;
+            Instance = null;
+            IsHighscoreInputScreenShown = false;
         }
 
         // Rage Casino : récupère les highscores dès le démarrage (IsHighscore en a besoin en fin de partie)

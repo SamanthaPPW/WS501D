@@ -8,7 +8,7 @@ using UnityEngine;
 //   1. elle tremble et rougit (le joueur la voit venir, sans jauge) ;
 //   2. si le joueur appuie sur Pichenette dans la 2e partie de l'alerte → elle rebondit, rien n'est effacé ;
 //   3. s'il appuie trop tôt (spam) ou pas du tout → elle efface, et rétrécit.
-// Sa taille est gardée dans GameSession : plus elle a travaillé, plus elle est petite,
+// Sa taille est gardée dans la partie (Partie.Active : vraie partie ou entraînement) : plus elle a travaillé, plus elle est petite,
 // et plus son alerte est courte (donc plus dure à contrer).
 // muette = vrai (blackjack) : elle ne parle plus du tout (pas de bulle) ; elle s'exprime par ses poses
 // et des sons : rire quand elle efface, grimace quand on la contre (HumeurGomme écoute ARi / AGrimace).
@@ -43,6 +43,13 @@ public class GommeBlackjack : MonoBehaviour
     public Sprite poseAie;                      // pichenette reçue
 
     public bool Occupee { get; private set; }
+
+    // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
+    // et attend B3 (les appuis trop tôt sont ignorés). AFige / ADefige : afficher / retirer l'aide.
+    [NonSerialized] public bool figerPourAide;
+    public bool Figee { get; private set; }
+    public event Action AFige;
+    public event Action ADefige;
     public event Action ARi;        // elle vient d'effacer (ou de punir un appui trop tôt)
     public event Action AGrimace;   // elle vient de prendre une pichenette
 
@@ -60,7 +67,8 @@ public class GommeBlackjack : MonoBehaviour
         positionRepos = transform.localPosition;
         echelleBase = transform.localScale;
         rend = GetComponent<Renderer>();
-        generationVue = GameSession.Get().GenerationGomme;
+        Partie p = Partie.Active;   // ne crée pas de partie (l'écran titre du blackjack choisit jouer / s'entraîner)
+        generationVue = p != null ? p.GenerationGomme : 0;
         AppliquerTaille();
         Colorer(0f);
         Pose(poseNormale);
@@ -71,8 +79,8 @@ public class GommeBlackjack : MonoBehaviour
     // annonce : ce qu'elle dit en se préparant ; facteurAlerte > 1 = alerte plus longue (grosses attaques)
     public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f)
     {
-        GameSession s = GameSession.Get();
-        if (Occupee || !s.EnCours || !s.GommePresente()) return;
+        Partie s = Partie.Active;
+        if (s == null || Occupee || !s.EnCours || !s.GommePresente()) return;
         if (s.EffetTour == GameSession.Effet.Museliere) return;   // bonus de la roue
         StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte));
     }
@@ -80,7 +88,9 @@ public class GommeBlackjack : MonoBehaviour
     IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte)
     {
         Occupee = true;
-        GameSession session = GameSession.Get();
+        Partie session = Partie.Active;
+        bool figer = figerPourAide;
+        figerPourAide = false;
 
         // Plus elle est usée, plus elle est rapide ; et chaque nouvelle gomme est 15 % plus rapide que la précédente
         float duree = dureeAlerteBase * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
@@ -94,11 +104,19 @@ public class GommeBlackjack : MonoBehaviour
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
         while (t < duree)
         {
+            if (figer && t >= duree * partieTropTot)
+            {
+                // Aide : tout se fige au bon moment, on attend la pichenette
+                if (!Figee) { Figee = true; AFige?.Invoke(); }
+                if (Input.GetButtonDown(boutonPichenette)) { contree = true; Figee = false; ADefige?.Invoke(); break; }
+                yield return null;
+                continue;
+            }
             t += Time.deltaTime;
             transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * (t / duree + 0.3f);
             Colorer(t / duree);
 
-            if (Input.GetButtonDown(boutonPichenette))
+            if (Input.GetButtonDown(boutonPichenette) && !figer)
             {
                 if (t >= duree * partieTropTot) contree = true;
                 else tropTot = true;
@@ -174,20 +192,24 @@ public class GommeBlackjack : MonoBehaviour
         {
             float k = Mathf.Sin(t / d * Mathf.PI);
             transform.localPosition = positionRepos + new Vector3(-0.5f, 0f, -0.3f) * k;
-            transform.localScale = echelleBase * GameSession.Get().TailleGomme * (1f + 0.3f * k);
+            transform.localScale = echelleBase * TailleActuelle * (1f + 0.3f * k);
             yield return null;
         }
         transform.localPosition = positionRepos;
     }
 
-    void AppliquerTaille() => transform.localScale = echelleBase * GameSession.Get().TailleGomme;
+    void AppliquerTaille() => transform.localScale = echelleBase * TailleActuelle;
+
+    // Sans partie (écran titre du blackjack, avant le choix) : elle est là, neuve
+    static float TailleActuelle => Partie.Active != null ? Partie.Active.TailleGomme : 1f;
 
     int generationVue;
 
     void Update()
     {
         if (Occupee) return;
-        GameSession s = GameSession.Get();
+        Partie s = Partie.Active;
+        if (s == null) { AppliquerTaille(); return; }
         s.GommePresente();          // fait arriver la nouvelle gomme quand c'est l'heure
         AppliquerTaille();          // taille 0 = invisible
         if (s.GenerationGomme != generationVue)
@@ -218,7 +240,7 @@ public class GommeBlackjack : MonoBehaviour
     void Colorer(float k)
     {
         // Au repos, elle rougit déjà selon sa colère
-        GameSession s = GameSession.Instance;
+        Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
         if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
         else if (rend != null) rend.material.color = Color.Lerp(couleurNormale, couleurAlerte, k);
