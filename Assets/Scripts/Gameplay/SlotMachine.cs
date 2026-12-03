@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 // Machine à sous « à cible » : le joueur a la main, aucun tirage au sort.
 //   MISE     : Gauche/Droite = symbole CIBLE, Haut/Bas = mise, B1 = lancer.
@@ -12,23 +13,30 @@ using UnityEngine.SceneManagement;
 //              3 touches : gain selon la cible (de x1,5 à x3). Plus la machine chauffe, plus ça va vite.
 //              La gomme peut attaquer : elle efface la cible sur un rouleau encore en rotation.
 //              B3 au bon moment = pichenette, la cible est sauvée.
-//   DÉCALAGE : (nudge) joystick gauche/droite choisit un rouleau, haut/bas le décale d'un cran
-//              pour 1 jeton, 2 décalages max. B1 valide. La gomme peut MANGER un décalage (B3 pour la contrer).
 //   (FRÉNÉSIE : désactivée par défaut, case "activerFrenesie" dans l'Inspector.)
 //   QUITTE OU DOUBLE : après un gain, B1 = doubler (barre de timing, la zone verte rétrécit),
 //              B2 = encaisser. Rater = tout perdre.
 public class SlotMachine : MonoBehaviour
 {
-    enum Etat { Mise, Rotation, Decalage, Resultat, Frenesie, QuitteOuDouble, Fini }
+    enum Etat { Mise, Rotation, Resultat, Frenesie, QuitteOuDouble, Fini }
 
     [Header("Références (remplies par Tools > Construire la scène Slot)")]
     public TextMeshPro[] rouleaux = new TextMeshPro[3];   // chaque texte affiche 3 lignes
     public Renderer[] cadres = new Renderer[3];            // fond de chaque rouleau (surbrillance)
-    public TextMeshPro info;                               // consignes / résultat
+    public TMP_Text info;                                  // consignes (bandeau du bas si le HUD existe)
     public Gomme gomme;
     public Transform barreDouble;                          // barre du quitte ou double
     public Transform zoneDouble;                           // zone verte (enfant de la barre)
     public Transform curseurDouble;                        // curseur (enfant de la barre)
+
+    [Header("HUD façon blackjack (rempli par le constructeur de scène ; tout est optionnel)")]
+    public Transform cameraJeu;                            // pour le tremblement
+    public TMP_Text texteChronoPartie, texteSolde, texteMultiplicateur, texteChauffe, texteEffet, texteCible;
+    public Image jaugeChauffe, flash;
+    public RectTransform blocResultat;                     // mot géant + étoile + chiffre
+    public Image[] eclatResultat;
+    public TMP_Text motResultat, chiffreResultat;
+    public float forceTremblement = 0.12f, dureeTremblement = 0.35f;
 
     [Header("Entrées")]
     public string axeH = "P1_Horizontal";
@@ -49,13 +57,11 @@ public class SlotMachine : MonoBehaviour
     public float[] gain3Touches = { 3f, 2.5f, 2f, 2f, 1.5f };  // 7, BAR, CLOCHE, CERISE, CITRON
     public int multiplicateurMaxMachine = 2;   // la série ne dépasse pas x2 ici, et ne multiplie que le gain net
     public float chanceGommeBase = 0.45f;      // chance d'attaque une fois la cadence au maximum
-    public float chanceMangerDecalage = 0.5f;  // idem pour manger un décalage
 
     [Header("Cadence de la gomme : douce au début, de plus en plus serrée")]
     public int toursDeGrace = 2;               // premiers tours sur la machine (dans la partie) sans aucune attaque
     public float rampeSecondes = 90f;          // temps de partie pour passer de la cadence débutant à la cadence max
     public float chanceDebut = 0.15f;          // chance d'attaque au début (monte jusqu'à chanceGommeBase)
-    public float chanceMangerDebut = 0.15f;    // idem pour manger un décalage (monte jusqu'à chanceMangerDecalage)
     public float delaiEntreAttaquesDebut = 12f;  // secondes minimum entre deux attaques au début
     public float delaiEntreAttaquesFin = 6f;     // ... et à la fin
     public float chanceMax = 0.6f;             // plafond : jamais plus de 60 % de chances d'attaque, quoi qu'il arrive
@@ -64,8 +70,6 @@ public class SlotMachine : MonoBehaviour
     public bool activerFrenesie = false;       // testée et jugée trop confuse : un triple mène directement au quitte ou double
     public int lancersFrenesie = 5;
     public float accelFrenesie = 1.5f;         // vitesse des rouleaux x ça pendant la Frénésie
-    public int decalagesMax = 2;
-    [Range(0f, 1f)] public float coutDecalageFraction = 0.2f;  // un décalage coûte 20 % de la mise (1 jeton minimum)
     public float largeurZoneDouble = 0.35f;    // en fraction de la barre, divisée par 1.6 à chaque double
     public bool retourAuCasinoApresTour = false; // la chauffe remplace l'interdiction de rester sur la machine
 
@@ -77,7 +81,6 @@ public class SlotMachine : MonoBehaviour
     static int indexCibleMemo = 3;            // cible retenue pour la partie (CERISE au départ)
     int indexCible = 3;
     string Cible => symboles[indexCible];
-    int CoutDecalage => Mathf.Max(1, Mathf.RoundToInt(mises[indexMise] * coutDecalageFraction));
 
 
     Etat etat = Etat.Mise;
@@ -87,9 +90,6 @@ public class SlotMachine : MonoBehaviour
     bool[] arretes = new bool[3];
     int prochainRouleau;
     float vitesse;
-    int rouleauChoisi;
-    int decalagesFaits;
-    int decalagesDispo;                        // decalagesMax, moins ceux mangés par la gomme
     int gainEnJeu;
     int nbDoubles;
     bool joystickRelache = true;
@@ -117,19 +117,32 @@ public class SlotMachine : MonoBehaviour
             positions[r] = Random.Range(0, bandes[r].Count);
         }
         if (barreDouble != null) barreDouble.gameObject.SetActive(false);
+
+        // HUD façon blackjack : la barre du haut est dessinée ici, pas par GameSession
+        if (texteSolde != null) session.masquerHUD = true;
+        if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
+        if (cameraJeu != null) positionCamera = cameraJeu.position;
+        if (flash != null) flash.color = Transparent(flash.color);
+        if (blocResultat != null) blocResultat.gameObject.SetActive(false);
+
         AfficherRouleaux();
         AfficherMise();
     }
 
+    void OnDestroy()
+    {
+        if (GameSession.Instance != null) GameSession.Instance.masquerHUD = false;
+    }
+
     void Update()
     {
+        MettreAJourHUD();
         if (!session.EnCours) { session.RetourHubSiTerminee(); return; }   // bug B2
 
         switch (etat)
         {
             case Etat.Mise: UpdateMise(); break;
             case Etat.Rotation: UpdateRotation(); break;
-            case Etat.Decalage: UpdateDecalage(); break;
         }
         // Resultat et QuitteOuDouble sont gérés par coroutines
     }
@@ -186,10 +199,9 @@ public class SlotMachine : MonoBehaviour
 
     void LancerRotation()
     {
+        MasquerResultat();
         etat = Etat.Rotation;
         prochainRouleau = 0;
-        decalagesFaits = 0;
-        decalagesDispo = decalagesMax;
         for (int r = 0; r < 3; r++) arretes[r] = false;
 
         session.Chauffer(NomMachine);
@@ -275,68 +287,8 @@ public class SlotMachine : MonoBehaviour
         AfficherRouleaux();
     }
 
-    void FinRotation()
-    {
-        if (Touches() >= 3 || session.Jetons < CoutDecalage)
-        {
-            StartCoroutine(Resultat());
-            return;
-        }
-        etat = Etat.Decalage;
-        rouleauChoisi = 0;
-        Surbrillance(0);
-        AfficherConsigneDecalage();
-
-        float chanceManger = Mathf.Min(chanceMax, Mathf.Lerp(chanceMangerDebut, chanceMangerDecalage, Progression) + session.BonusChanceGomme);
-        if (PeutAttaquer() && Random.value < chanceManger)
-            StartCoroutine(GommeMangeUnDecalage());
-    }
-
-    // La gomme mange un des décalages du joueur (jamais un cadeau : elle ne touche pas aux rouleaux)
-    IEnumerator GommeMangeUnDecalage()
-    {
-        yield return new WaitForSeconds(Random.Range(0.3f, 1f));
-        if (etat != Etat.Decalage || decalagesDispo <= decalagesFaits || !PeutAttaquer()) yield break;
-        LancerAttaque(() =>
-        {
-            if (etat != Etat.Decalage) return;
-            decalagesDispo = Mathf.Max(decalagesFaits, decalagesDispo - 1);
-            AfficherConsigneDecalage();
-            if (decalagesFaits >= decalagesDispo) StartCoroutine(Resultat());
-        });
-    }
-
-    // ---------- DÉCALAGE (nudge) ----------
-
-    void UpdateDecalage()
-    {
-        int dx = DirectionJoystick(axeH, true);
-        int dy = DirectionJoystick(axeV);
-
-        if (dx != 0)
-        {
-            rouleauChoisi = (rouleauChoisi + dx + 3) % 3;
-            Surbrillance(rouleauChoisi);
-        }
-        else if (dy != 0 && decalagesFaits < decalagesDispo && session.Payer(CoutDecalage))
-        {
-            int n = bandes[rouleauChoisi].Count;
-            positions[rouleauChoisi] = (positions[rouleauChoisi] + dy + n) % n; // haut = le symbole du dessus descend
-            decalagesFaits++;
-            AfficherRouleaux();
-            AfficherConsigneDecalage();
-            if (decalagesFaits >= decalagesDispo) { StartCoroutine(Resultat()); return; }
-        }
-
-        if (Input.GetButtonDown(boutonA)) StartCoroutine(Resultat());
-    }
-
-    void AfficherConsigneDecalage()
-    {
-        string mange = decalagesDispo < decalagesMax ? "  <color=red>(la gomme en a mangé un !)</color>" : "";
-        info.text = $"DÉCALER ? ({decalagesDispo - decalagesFaits} restant, {CoutDecalage} jeton{(CoutDecalage > 1 ? "s" : "")}){mange}   {Touches()} touche{(Touches() > 1 ? "s" : "")}\n" +
-                    "<size=60%>Gauche/Droite : rouleau   Haut/Bas : décaler   B1 : valider</size>";
-    }
+    // Plus de décalage : le résultat tombe dès que le 3e rouleau est arrêté
+    void FinRotation() => StartCoroutine(Resultat());
 
     // ---------- RÉSULTAT ----------
 
@@ -359,6 +311,9 @@ public class SlotMachine : MonoBehaviour
             int multSuivant = Mathf.Min(session.Multiplicateur, multiplicateurMaxMachine);
             info.text = $"<color=#F2CC4E>3 TOUCHES ! +{gainEnJeu}</color>" +
                         (multSuivant > 1 ? $"\n<size=60%>série x{multSuivant} au prochain gain</size>" : "");
+            AfficherResultat(indexCible == 0 ? "JACKPOT !" : "3 TOUCHES !", Or, $"+{gainEnJeu}", indexCible == 0);
+            LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
+            StartCoroutine(Tremblement(indexCible == 0 ? 1.8f : 1f));
             yield return new WaitForSeconds(1.2f);
             RemettreSymboles();
             if (activerFrenesie) yield return Frenesie();
@@ -370,6 +325,8 @@ public class SlotMachine : MonoBehaviour
             session.Encaisser(mise);
             info.text = (PresqueGagne() ? "<color=orange>2 TOUCHES... PRESQUE !!!</color>" : "2 touches : remboursé.") +
                         "\n<size=60%>Ni gagné, ni perdu...</size>";
+            AfficherResultat(PresqueGagne() ? "PRESQUE !" : "REMBOURSÉ", Gris, "", false);
+            LancerFlash(new Color(0.85f, 0.85f, 0.9f, 0.35f));
             yield return new WaitForSeconds(1.5f);
             FinDuTour();
         }
@@ -377,6 +334,9 @@ public class SlotMachine : MonoBehaviour
         {
             if (gainBrut > 0) session.Encaisser(gainBrut);
             info.text = touches == 1 ? $"1 touche : +{gainBrut} (la moitié de ta mise)" : "0 touche. Perdu.";
+            AfficherResultat(touches == 1 ? "1 TOUCHE" : "PERDU", touches == 1 ? Orange : Rouge, $"-{mise - gainBrut}", touches == 0);
+            LancerFlash(new Color(1f, 0.1f, 0.1f, touches == 1 ? 0.3f : 0.5f));
+            if (touches == 0) StartCoroutine(Tremblement(0.8f));
             yield return new WaitForSeconds(1.5f);
             session.Defaite(mise - gainBrut);
             FinDuTour();
@@ -494,6 +454,7 @@ public class SlotMachine : MonoBehaviour
             {
                 session.Encaisser(gainEnJeu);
                 info.text = $"<color=#F2CC4E>+{gainEnJeu} encaissés</color>";
+                AfficherResultat("ENCAISSÉ", Or, $"+{gainEnJeu}", false);
                 yield return new WaitForSeconds(1.2f);
                 FinDuTour();
                 yield break;
@@ -505,6 +466,9 @@ public class SlotMachine : MonoBehaviour
             if (!reussi)
             {
                 info.text = "<color=red>TOUT PERDU !</color>";
+                AfficherResultat("TOUT PERDU !", Rouge, $"-{gainEnJeu}", true);
+                LancerFlash(new Color(1f, 0.1f, 0.1f, 0.6f));
+                StartCoroutine(Tremblement(1.5f));
                 session.Defaite();
                 yield return new WaitForSeconds(1.5f);
                 FinDuTour();
@@ -513,12 +477,15 @@ public class SlotMachine : MonoBehaviour
             gainEnJeu *= 2;
             nbDoubles++;
             info.text = $"<color=#F2CC4E>DOUBLÉ ! {gainEnJeu}</color>";
+            AfficherResultat("DOUBLÉ !", Or, $"{gainEnJeu}", true);
+            LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
             yield return new WaitForSeconds(0.8f);
         }
     }
 
     IEnumerator BarreDeTiming(System.Action<bool> resultat)
     {
+        MasquerResultat();
         barreDouble.gameObject.SetActive(true);
         float largeur = largeurZoneDouble / Mathf.Pow(1.6f, nbDoubles);
         float centre = Random.Range(-0.5f + largeur / 2f, 0.5f - largeur / 2f);
@@ -675,6 +642,134 @@ public class SlotMachine : MonoBehaviour
             if (cadres[r] != null)
                 cadres[r].material.color = r == actif ? new Color(0.95f, 0.80f, 0.30f) : new Color(0.95f, 0.91f, 0.85f); // or / crème
     }
+
+    // ---------- HUD façon blackjack ----------
+
+    static readonly Color Or = new Color(0.95f, 0.80f, 0.30f), Rouge = new Color(1f, 0.25f, 0.25f),
+                          Orange = new Color(1f, 0.55f, 0.1f), Gris = new Color(0.85f, 0.85f, 0.9f),
+                          Creme = new Color(0.95f, 0.91f, 0.85f);
+    Vector3 positionCamera;
+    Coroutine routineResultat, routineFlash;
+
+    void MettreAJourHUD()
+    {
+        GameSession s = GameSession.Instance;
+        if (s == null) return;
+        if (texteChronoPartie != null)
+        {
+            int sec = Mathf.CeilToInt(s.TempsRestant);
+            texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
+            texteChronoPartie.color = sec <= 15 ? Rouge : Creme;
+        }
+        if (texteSolde != null)
+        {
+            texteSolde.text = $"{s.Jetons} jetons";
+            texteSolde.color = s.Jetons < 0 ? Rouge : Or;
+        }
+        if (texteMultiplicateur != null)
+        {
+            int m = Mathf.Min(s.Multiplicateur, multiplicateurMaxMachine);
+            texteMultiplicateur.text = $"x{m}";
+            texteMultiplicateur.color = m > 1 ? Orange : Creme;
+        }
+        float chaleur = s.Chaleur(NomMachine);
+        if (jaugeChauffe != null)
+        {
+            float k = Mathf.Clamp01(chaleur / Mathf.Max(1f, s.chauffeMax));
+            jaugeChauffe.rectTransform.localScale = new Vector3(k, 1f, 1f);
+            jaugeChauffe.color = Color.Lerp(new Color(0.4f, 0.85f, 0.4f), new Color(1f, 0.15f, 0.1f), k);
+        }
+        if (texteChauffe != null)
+            texteChauffe.text = chaleur >= 7f ? "<color=#FF3A1A>BRÛLANTE : les rouleaux filent</color>"
+                              : chaleur >= 4f ? "<color=#FF8A2A>CHAUDE : ça accélère</color>"
+                              : "<color=#8FE08F>FROIDE : rouleaux lents</color>";
+        if (texteEffet != null)
+        {
+            GameSession.Effet e = s.EffetTour;
+            texteEffet.text = e == GameSession.Effet.Aucun ? ""
+                : $"<color={(GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A")}>{GameSession.NomEffet(e)} ({s.ToursEffet} s)</color>";
+        }
+        if (texteCible != null) texteCible.text = $"CIBLE\n<size=160%>{Couleur(Cible)}</size>\n<size=70%>3 touches : x{gain3Touches[indexCible]:0.#}</size>";
+    }
+
+    void AfficherResultat(string mot, Color couleur, string chiffre, bool fort)
+    {
+        if (blocResultat == null) return;
+        if (routineResultat != null) StopCoroutine(routineResultat);
+        routineResultat = StartCoroutine(RoutineResultat(mot, couleur, chiffre, fort));
+    }
+
+    void MasquerResultat()
+    {
+        if (routineResultat != null) StopCoroutine(routineResultat);
+        routineResultat = null;
+        if (blocResultat != null) blocResultat.gameObject.SetActive(false);
+    }
+
+    // Le mot surgit en grossissant, l'étoile tourne derrière (même rendu que le blackjack)
+    IEnumerator RoutineResultat(string mot, Color couleur, string chiffre, bool fort)
+    {
+        blocResultat.gameObject.SetActive(true);
+        if (motResultat != null) { motResultat.text = mot; motResultat.color = couleur; }
+        if (chiffreResultat != null)
+        {
+            chiffreResultat.text = chiffre;
+            chiffreResultat.color = couleur;
+            Transform fond = chiffreResultat.transform.parent;
+            if (fond != null && fond != blocResultat.transform) fond.gameObject.SetActive(!string.IsNullOrEmpty(chiffre));
+        }
+        if (eclatResultat != null)
+            for (int i = 0; i < eclatResultat.Length; i++)
+                if (eclatResultat[i] != null) eclatResultat[i].color = i == 0 ? couleur : Color.Lerp(couleur, Color.black, 0.35f);
+
+        float pic = fort ? 1.45f : 1.25f;
+        for (float t = 0f; t < 0.22f; t += Time.deltaTime) { blocResultat.localScale = Vector3.one * Mathf.Lerp(0.1f, pic, t / 0.22f); yield return null; }
+        for (float t = 0f; t < 0.15f; t += Time.deltaTime) { blocResultat.localScale = Vector3.one * Mathf.Lerp(pic, 1f, t / 0.15f); yield return null; }
+        blocResultat.localScale = Vector3.one;
+        while (true)
+        {
+            float a = Time.time * (fort ? 40f : 15f);
+            if (eclatResultat != null)
+                for (int i = 0; i < eclatResultat.Length; i++)
+                    if (eclatResultat[i] != null) eclatResultat[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, a + i * 45f);
+            blocResultat.localScale = Vector3.one * (1f + 0.03f * Mathf.Sin(Time.time * 6f));
+            yield return null;
+        }
+    }
+
+    void LancerFlash(Color couleur)
+    {
+        if (flash == null) return;
+        if (routineFlash != null) StopCoroutine(routineFlash);
+        routineFlash = StartCoroutine(Flash(couleur));
+    }
+
+    IEnumerator Flash(Color couleur)
+    {
+        float d = 0.7f;
+        for (float t = 0f; t < d; t += Time.deltaTime)
+        {
+            Color c = couleur; c.a = couleur.a * (1f - t / d);
+            flash.color = c;
+            yield return null;
+        }
+        flash.color = Transparent(couleur);
+        routineFlash = null;
+    }
+
+    IEnumerator Tremblement(float multForce)
+    {
+        if (cameraJeu == null) yield break;
+        float d = dureeTremblement, f = forceTremblement * multForce;
+        for (float t = 0f; t < d; t += Time.deltaTime)
+        {
+            cameraJeu.position = positionCamera + Random.insideUnitSphere * f * (1f - t / d);
+            yield return null;
+        }
+        cameraJeu.position = positionCamera;
+    }
+
+    static Color Transparent(Color c) => new Color(c.r, c.g, c.b, 0f);
 
     // -1, 0 ou +1, une seule fois par poussée de joystick
     int DirectionJoystick(string axe, bool horizontal = false)
