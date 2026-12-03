@@ -65,7 +65,7 @@ public class Roulette : MonoBehaviour
 
     void Update()
     {
-        if (!session.EnCours) return;
+        if (!session.EnCours) { session.RetourHubSiTerminee(); return; }   // bug B2
 
         switch (etat)
         {

@@ -255,7 +255,7 @@ public class Blackjack : MonoBehaviour
     void Update()
     {
         MettreAJourBarreHaut();
-        if (!session.EnCours) return;
+        if (!session.EnCours) { session.RetourHubSiTerminee(); return; }   // bug B2
 
         Vector2Int pas = manette.Pas();   // lu à chaque frame pour suivre le relâchement du joystick
         switch (etat)

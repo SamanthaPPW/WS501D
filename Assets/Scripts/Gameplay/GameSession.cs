@@ -338,11 +338,44 @@ public class GameSession : MonoBehaviour
 
         CasinoCamera.machineDeRetour = -1; // le joueur suivant repart du hub
         if (SceneManager.GetActiveScene().name != sceneHub)
+        {
+            frameRetourHub = Time.frameCount;
             SceneManager.LoadScene(sceneHub);
+        }
 
-        // Saisie du nom (3 lettres) si le kit Anatidae est dans la scène
-        if (Anatidae.HighscoreManager.Instance != null)
-            Anatidae.HighscoreManager.ShowHighscoreInput(scoreFinal);
+        // Saisie du nom (3 lettres), une fois le hub chargé
+        StartCoroutine(ProposerHighscore(scoreFinal));
+    }
+
+    // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie
+    System.Collections.IEnumerator ProposerHighscore(int score)
+    {
+        if (score < 0) yield break;   // scores négatifs (dette) : pas de saisie pour l'instant
+
+        float limite = Time.realtimeSinceStartup + 5f;
+        while (SceneManager.GetActiveScene().name != sceneHub ||
+               Anatidae.HighscoreManager.Instance == null ||
+               Anatidae.HighscoreManager.Instance.gameObject.scene != SceneManager.GetActiveScene())
+        {
+            if (Time.realtimeSinceStartup > limite) yield break;   // pas de kit Anatidae dans le hub
+            yield return null;
+        }
+
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores)
+            yield return Anatidae.HighscoreManager.FetchHighscores();
+
+        if (Anatidae.HighscoreManager.IsHighscore(score))
+            Anatidae.HighscoreManager.ShowHighscoreInput(score);
+    }
+
+    // Bug B2 : un mini-jeu qui trouve une session terminée renvoie au hub
+    int frameRetourHub = -10;
+    public void RetourHubSiTerminee()
+    {
+        if (EnCours || SceneManager.GetActiveScene().name == sceneHub) return;
+        if (Time.frameCount - frameRetourHub < 2) return;   // chargement déjà demandé (ex. par Terminer)
+        frameRetourHub = Time.frameCount;
+        SceneManager.LoadScene(sceneHub);
     }
 
     // --- Première visite (ex. intro d'un mini-jeu, une seule fois par joueur) ---

@@ -1,0 +1,14 @@
+{
+  "name": "Rage Casino",
+  "description": "Un casino truqué par une gomme saboteuse. Contre-la, ou rage.",
+  "creator": "[noms du groupe]",
+  "year": 2026,
+  "type": "Casino / Rage",
+  "players": "1",
+  "catchphrase": "La maison gagne toujours... sauf si tu la contres.",
+  "config": {
+    "scoreType": "score",
+    "scoreUnit": "",
+    "scoreSort": "desc"
+  }
+}

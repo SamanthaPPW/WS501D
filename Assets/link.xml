@@ -1,0 +1,7 @@
+<!-- Empêche le "Strip Engine Code" de retirer des classes ajoutées seulement par script (bug B3 du rapport :
+     CreatePrimitive(Cylinder) dans PileJetons ajoute un CapsuleCollider, absent de toutes les scènes). -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+  </assembly>
+</linker>

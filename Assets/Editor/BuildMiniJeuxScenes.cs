@@ -610,6 +610,7 @@ public static class BuildMiniJeuxScenes
 
     static void Sauver(Scene scene, string chemin)
     {
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, chemin);
         Debug.Log("Scène construite : " + chemin);
