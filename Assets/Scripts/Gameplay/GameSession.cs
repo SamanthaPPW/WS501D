@@ -28,7 +28,7 @@ public class GameSession : MonoBehaviour
     public int GenerationGomme { get; private set; }        // 0 = la première, chaque nouvelle est plus rapide
     public int ColereGomme { get; private set; }            // +1 par pichenette reçue, retombe à 0 quand elle sabote
     // À ajouter à la chance d'attaque dans chaque jeu : plus elle est en colère, plus elle attaque
-    public float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f);
+    public float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f) + GameConfig.BonusChance;
     float gommeDisparueA;
     public int ToursJoues { get; private set; }             // tous jeux confondus
     public bool EnCours { get; private set; }
@@ -56,8 +56,10 @@ public class GameSession : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         gameObject.AddComponent<Sons>();
+        GameConfig.Appliquer(this);   // réglages du site
         Jetons = jetonsDepart;
         TempsRestant = dureePartie;
+        SiteStats.DebutPartie();   // site du jeu : une partie est lancée
         EnCours = true;
     }
 
@@ -328,6 +330,7 @@ public class GameSession : MonoBehaviour
         EnCours = false;
         TempsRestant = 0f;
         scoreFinal = Jetons;
+        SiteStats.FinPartie(scoreFinal, Jetons <= 0);   // site du jeu : partie terminée
         finAffichee = Time.time;
 
         CasinoCamera.machineDeRetour = -1; // le joueur suivant repart du hub
@@ -409,7 +412,7 @@ public class GameSession : MonoBehaviour
         else if (EnCours)
         {
             int s = Mathf.CeilToInt(TempsRestant);
-            Color creme = new Color(0.95f, 0.91f, 0.85f), dore = new Color(0.95f, 0.80f, 0.30f);
+            Color creme = new Color(0.95f, 0.91f, 0.85f), dore = GameConfig.CouleurAccent(new Color(0.95f, 0.80f, 0.30f));
             Color c = s <= 15 ? Color.red : creme;
             style.normal.textColor = c;
             GUI.Label(new Rect(20, 10, 300, 40), $"{s / 60}:{s % 60:00}", style);

@@ -1,0 +1,14 @@
+{
+  "name": "site-casino-gomme",
+  "version": "1.0.0",
+  "description": "Site du jeu : classement et statistiques des parties jouées sur la borne",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

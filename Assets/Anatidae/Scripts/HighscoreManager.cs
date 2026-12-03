@@ -131,6 +131,7 @@ namespace Anatidae {
 
         public static IEnumerator SetHighscore(string name, int score)
         {
+            SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie
             Debug.Log(JsonUtility.ToJson(new HighscoreEntry { name = name, score = score }));
 
             UnityWebRequest request = new UnityWebRequest("http://localhost:3000/api/?game=" + GameName)
