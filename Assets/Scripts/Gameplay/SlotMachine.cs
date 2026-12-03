@@ -176,9 +176,10 @@ public class SlotMachine : MonoBehaviour
         if (Input.GetButtonDown(boutonA))
         {
             int mise = mises[indexMise];
-            if (!session.Miser(mise))
+            // Dette autorisée (comme au blackjack) : on peut toujours miser, le solde peut passer sous zéro
+            if (!session.MiserADette(mise))
             {
-                info.text = "Pas assez de jetons !";
+                info.text = "Impossible de miser.";
                 return;
             }
             LancerRotation();
@@ -190,7 +191,7 @@ public class SlotMachine : MonoBehaviour
     void AfficherMise()
     {
         int m = mises[indexMise];
-        string pasAssez = session.PeutMiser(m) ? "" : "  <color=red>(pas assez)</color>";
+        string pasAssez = session.Jetons < m ? "  <color=#FF5050>(à crédit)</color>" : "";
         info.text = $"CIBLE : <b>[ {Couleur(Cible)} ]</b> (3 touches x{gain3Touches[indexCible]:0.#})   MISE : <b>{m}</b>{pasAssez}   {session.TexteChaleur(NomMachine)}\n" +
                     "<size=60%>Gauche/Droite : cible   Haut/Bas : mise   B1 : lancer   B2 : partir</size>";
     }
