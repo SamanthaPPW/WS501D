@@ -67,6 +67,7 @@ public class GameSession : Partie
         }
 
         TempsRestant -= Time.deltaTime;
+        EcoulerEffet(Time.deltaTime);
         if (TempsRestant <= 0f) Terminer();
     }
 
@@ -155,6 +156,9 @@ public class GameSession : Partie
         if (!Anatidae.HighscoreManager.HasFetchedHighscores)
             yield return Anatidae.HighscoreManager.FetchHighscores();
 
+        // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
+
         if (Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
     }
@@ -221,7 +225,7 @@ public class GameSession : Partie
             if (affiche != Effet.Aucun)
             {
                 style.normal.textColor = EstBonus(affiche) ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.35f, 0.35f);
-                string tours = ToursEffet > 0 ? $"  ({ToursEffet} tour{(ToursEffet > 1 ? "s" : "")})" : "  (ce tour)";
+                string tours = $"  ({ToursEffet} s)";
                 GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
             style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté

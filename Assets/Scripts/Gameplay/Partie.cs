@@ -85,14 +85,6 @@ public abstract class Partie : MonoBehaviour
     {
         Jetons -= mise;
         ToursJoues++;
-        // Un tour commence : il profite (ou souffre) de l'effet de la roue, s'il en reste
-        if (ToursEffet > 0)
-        {
-            EffetTour = EffetEnAttente;
-            ToursEffet--;
-            if (ToursEffet == 0) EffetEnAttente = Effet.Aucun;
-        }
-        else EffetTour = Effet.Aucun;
     }
 
     // Petit coût hors mise (ex. décaler un rouleau)
@@ -125,26 +117,37 @@ public abstract class Partie : MonoBehaviour
         if (EffetTour != Effet.SerieProtegee) Serie = 0;
         if (EffetTour == Effet.Assurance) Jetons += misePerdue / 2;
         // La dette est permise : la double peine peut faire passer sous zéro
+        // (avant : Mathf.Min(Jetons, ...) qui, avec un solde négatif, aurait AJOUTÉ des jetons)
         if (EffetTour == Effet.DoublePeine) Jetons -= misePerdue;
         Sons.Jouer(Son.Perte);
         // Plus de fin de partie à 0 jeton : seul le chrono arrête la partie
     }
 
     // --- Effets de la roue des bonus ---
-    // La roue donne UN effet pour un certain nombre de tours (tours joués sur les autres machines).
-    // Tant qu'il en reste, la roue est fermée (pas d'empilement).
+    // La roue donne UN effet pour un certain nombre de SECONDES (temps réel, sur toutes les machines).
+    // Il compte au moment où un tour se termine (gain, perte). Tant qu'il dure, la roue est fermée.
 
     public enum Effet { Aucun, Jackpot, Taxe, SerieProtegee, SerieBloquee, Assurance, DoublePeine, Museliere, GommeEnragee }
 
-    public Effet EffetEnAttente { get; private set; }   // effet des prochains tours
-    public int ToursEffet { get; private set; }          // tours restants
-    public Effet EffetTour { get; private set; }         // effet appliqué au tour en cours
-    public bool RoueOuverte => ToursEffet <= 0;
+    Effet effetActif;
+    public float SecondesEffet { get; protected set; }   // temps restant de l'effet en cours
 
-    public void DonnerEffet(Effet e, int tours)
+    // Noms gardés pour la compatibilité (blackjack) : tout est désormais calculé à partir du temps restant
+    public Effet EffetTour => SecondesEffet > 0f ? effetActif : Effet.Aucun;        // effet actif maintenant
+    public Effet EffetEnAttente => EffetTour;
+    public int ToursEffet => Mathf.CeilToInt(SecondesEffet);                        // en SECONDES restantes
+    public bool RoueOuverte => SecondesEffet <= 0f;
+
+    public void DonnerEffet(Effet e, float secondes)
     {
-        EffetEnAttente = e;
-        ToursEffet = tours;
+        effetActif = e;
+        SecondesEffet = secondes;
+    }
+
+    // À appeler à chaque frame par la partie concrète : l'effet s'écoule en temps réel
+    protected void EcoulerEffet(float dt)
+    {
+        if (SecondesEffet > 0f) SecondesEffet = Mathf.Max(0f, SecondesEffet - dt);
     }
 
     public static string NomEffet(Effet e)

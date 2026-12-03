@@ -32,6 +32,11 @@ public class PartieEntrainement : Partie
         gameObject.AddComponent<Sons>();
     }
 
+    void Update()
+    {
+        EcoulerEffet(Time.deltaTime);   // les effets de la roue durent aussi en secondes à l'entraînement
+    }
+
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
