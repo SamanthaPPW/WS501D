@@ -28,7 +28,7 @@ public class GameSession : MonoBehaviour
     public int GenerationGomme { get; private set; }        // 0 = la première, chaque nouvelle est plus rapide
     public int ColereGomme { get; private set; }            // +1 par pichenette reçue, retombe à 0 quand elle sabote
     // À ajouter à la chance d'attaque dans chaque jeu : plus elle est en colère, plus elle attaque
-    public float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f);
+    public float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f) + GameConfig.BonusChance;
     float gommeDisparueA;
     public int ToursJoues { get; private set; }             // tous jeux confondus
     public bool EnCours { get; private set; }
@@ -56,8 +56,10 @@ public class GameSession : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         gameObject.AddComponent<Sons>();
+        GameConfig.Appliquer(this);   // réglages du site
         Jetons = jetonsDepart;
         TempsRestant = dureePartie;
+        SiteStats.DebutPartie();   // site du jeu : une partie est lancée
         EnCours = true;
     }
 
@@ -75,6 +77,7 @@ public class GameSession : MonoBehaviour
         }
 
         TempsRestant -= Time.deltaTime;
+        if (SecondesEffet > 0f) SecondesEffet = Mathf.Max(0f, SecondesEffet - Time.deltaTime);
         if (TempsRestant <= 0f) Terminer();
     }
 
@@ -109,14 +112,6 @@ public class GameSession : MonoBehaviour
     {
         Jetons -= mise;
         ToursJoues++;
-        // Un tour commence : il profite (ou souffre) de l'effet de la roue, s'il en reste
-        if (ToursEffet > 0)
-        {
-            EffetTour = EffetEnAttente;
-            ToursEffet--;
-            if (ToursEffet == 0) EffetEnAttente = Effet.Aucun;
-        }
-        else EffetTour = Effet.Aucun;
     }
 
     // Petit coût hors mise (ex. décaler un rouleau)
@@ -198,20 +193,24 @@ public class GameSession : MonoBehaviour
     }
 
     // --- Effets de la roue des bonus ---
-    // La roue donne UN effet pour un certain nombre de tours (tours joués sur les autres machines).
-    // Tant qu'il en reste, la roue est fermée (pas d'empilement).
+    // La roue donne UN effet pour un certain nombre de SECONDES (temps réel, sur toutes les machines).
+    // Il compte au moment où un tour se termine (gain, perte). Tant qu'il dure, la roue est fermée.
 
     public enum Effet { Aucun, Jackpot, Taxe, SerieProtegee, SerieBloquee, Assurance, DoublePeine, Museliere, GommeEnragee }
 
-    public Effet EffetEnAttente { get; private set; }   // effet des prochains tours
-    public int ToursEffet { get; private set; }          // tours restants
-    public Effet EffetTour { get; private set; }         // effet appliqué au tour en cours
-    public bool RoueOuverte => ToursEffet <= 0;
+    Effet effetActif;
+    public float SecondesEffet { get; private set; }     // temps restant de l'effet en cours
 
-    public void DonnerEffet(Effet e, int tours)
+    // Noms gardés pour la compatibilité (blackjack) : tout est désormais calculé à partir du temps restant
+    public Effet EffetTour => SecondesEffet > 0f ? effetActif : Effet.Aucun;        // effet actif maintenant
+    public Effet EffetEnAttente => EffetTour;
+    public int ToursEffet => Mathf.CeilToInt(SecondesEffet);                        // en SECONDES restantes
+    public bool RoueOuverte => SecondesEffet <= 0f;
+
+    public void DonnerEffet(Effet e, float secondes)
     {
-        EffetEnAttente = e;
-        ToursEffet = tours;
+        effetActif = e;
+        SecondesEffet = secondes;
     }
 
     public static string NomEffet(Effet e)
@@ -331,6 +330,7 @@ public class GameSession : MonoBehaviour
         EnCours = false;
         TempsRestant = 0f;
         scoreFinal = Jetons;
+        SiteStats.FinPartie(scoreFinal, Jetons <= 0);   // site du jeu : partie terminée
         finAffichee = Time.time;
 
         CasinoCamera.machineDeRetour = -1; // le joueur suivant repart du hub
@@ -360,6 +360,9 @@ public class GameSession : MonoBehaviour
 
         if (!Anatidae.HighscoreManager.HasFetchedHighscores)
             yield return Anatidae.HighscoreManager.FetchHighscores();
+
+        // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
 
         if (Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
@@ -409,7 +412,7 @@ public class GameSession : MonoBehaviour
         else if (EnCours)
         {
             int s = Mathf.CeilToInt(TempsRestant);
-            Color creme = new Color(0.95f, 0.91f, 0.85f), dore = new Color(0.95f, 0.80f, 0.30f);
+            Color creme = new Color(0.95f, 0.91f, 0.85f), dore = GameConfig.CouleurAccent(new Color(0.95f, 0.80f, 0.30f));
             Color c = s <= 15 ? Color.red : creme;
             style.normal.textColor = c;
             GUI.Label(new Rect(20, 10, 300, 40), $"{s / 60}:{s % 60:00}", style);
@@ -419,7 +422,7 @@ public class GameSession : MonoBehaviour
             if (affiche != Effet.Aucun)
             {
                 style.normal.textColor = EstBonus(affiche) ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.35f, 0.35f);
-                string tours = ToursEffet > 0 ? $"  ({ToursEffet} tour{(ToursEffet > 1 ? "s" : "")})" : "  (ce tour)";
+                string tours = $"  ({ToursEffet} s)";
                 GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
             style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté

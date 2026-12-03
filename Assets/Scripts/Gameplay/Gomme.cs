@@ -51,6 +51,7 @@ public class Gomme : MonoBehaviour
         positionRepos = transform.localPosition;
         echelleBase = transform.localScale;
         rend = GetComponent<Renderer>();
+        couleurNormale = GameConfig.CouleurGomme(couleurNormale);   // couleur réglée sur le site
         generationVue = GameSession.Get().GenerationGomme;
         AppliquerTaille();
         Colorer(0f);
@@ -75,7 +76,7 @@ public class Gomme : MonoBehaviour
         GameSession session = GameSession.Get();
 
         // Plus elle est usée, plus elle est rapide ; et chaque nouvelle gomme est 15 % plus rapide que la précédente
-        float duree = dureeAlerteBase * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
+        float duree = dureeAlerteBase * GameConfig.FacteurAlerte * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
                       * Mathf.Pow(0.88f, session.ColereGomme);   // chaque pichenette reçue la rend 12 % plus rapide
         duree = Mathf.Max(dureeAlerteMin, duree) * facteurAlerte;   // plancher : reste humainement contrable
         if (alerteMin > 0f) duree = Mathf.Max(alerteMin, duree);

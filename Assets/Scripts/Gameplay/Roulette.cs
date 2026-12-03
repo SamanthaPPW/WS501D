@@ -6,11 +6,12 @@ using Effet = GameSession.Effet;
 
 // La roue des bonus (scène "Roulette"), version adresse :
 //   - Prix fixe en jetons (retour sur investissement : on paie pour tenter un bonus).
-//   - Elle tourne à vitesse constante, B1 l'arrête net (réflexe).
-//   - Les cases n'ont pas la même taille : Jackpot très fin, malus énormes.
+//   - B1 l'arrête net (réflexe). Elle tourne plus vite à chaque lancer dans la partie.
+//   - Moitié bonus, moitié malus en surface ; le Jackpot est la case la plus fine.
+//   - L'effet dure des SECONDES (20 s), sur toutes les machines, avec un compte à rebours.
 //   - Pendant qu'on vise, la gomme peut effacer le Jackpot (il devient une Taxe). B3 = pichenette.
-//   - Sur un bonus : quitte ou double, toujours à l'adresse. La case x2 rétrécit et la roue accélère.
-//   - Un seul effet à la fois : tant qu'il reste des tours d'effet, la roue est fermée.
+//   - Sur un bonus : UN seul quitte ou double, à l'adresse (case x2, roue plus rapide) : 40 s ou malus.
+//   - Un seul effet à la fois : tant qu'il dure, la roue est fermée.
 // Commandes : B1 = lancer / arrêter / quitte ou double, B2 = garder le bonus / partir.
 public class Roulette : MonoBehaviour
 {
@@ -28,17 +29,19 @@ public class Roulette : MonoBehaviour
 
     [Header("Réglages")]
     public int prix = 10;
-    public int toursDeBase = 3;
+    public float secondesDeBase = 20f;          // durée de l'effet gagné
     public float rayon = 2.2f;
-    public float vitesseRoue = 120f;            // degrés par seconde
-    public float accelParDouble = 1.3f;         // la roue tourne x1.3 plus vite à chaque quitte ou double
-    public float[] anglesX2 = { 90f, 60f, 40f, 28f };   // taille de la case x2 à chaque quitte ou double
+    public float vitesseRoue = 120f;            // degrés par seconde au 1er lancer de la partie
+    public float accelParLancer = 1.2f;         // x1.2 à chaque lancer suivant dans la partie
+    public float vitesseRoueMax = 300f;
+    public float accelParDouble = 1.3f;         // la roue tourne x1.3 plus vite pendant le quitte ou double
+    public float[] anglesQuitteOuDouble = { 70f };   // un seul quitte ou double (taille de la case x2)
     public float chanceGomme = 0.5f;
 
     // Cases dans l'ordre du sens horaire, avec leur taille en degrés (total 360)
     static readonly Effet[] effets = { Effet.Jackpot, Effet.Taxe, Effet.Museliere, Effet.DoublePeine,
                                        Effet.SerieProtegee, Effet.GommeEnragee, Effet.Assurance };
-    static readonly float[] angles = { 20f, 70f, 35f, 75f, 40f, 80f, 40f };
+    static readonly float[] angles = { 20f, 60f, 50f, 60f, 55f, 60f, 55f };   // bonus 180°, malus 180°
 
     static readonly Color couleurBonus = new Color(0.95f, 0.8f, 0.3f), couleurMalus = new Color(0.55f, 0.05f, 0.05f),
                           couleurEfface = new Color(0.5f, 0.5f, 0.5f);
@@ -51,12 +54,19 @@ public class Roulette : MonoBehaviour
     float angleRoue;                    // rotation actuelle de la roue (sens trigo, degrés)
     float vitesseTour;
     Effet bonusEnJeu;
-    int toursEnJeu, nbDoubles;
+    float secondesEnJeu;
+    int nbDoubles;
     GameSession session;
+
+    // Lancers de la partie en cours (la roue accélère) ; remis à zéro pour un nouveau joueur
+    static GameSession sessionMemo;
+    static int lancersPartie;
+    float VitesseLancer => Mathf.Min(vitesseRoueMax, vitesseRoue * Mathf.Pow(accelParLancer, lancersPartie));
 
     void Start()
     {
         session = GameSession.Get();
+        if (sessionMemo != session) { sessionMemo = session; lancersPartie = 0; }
         if (jauge != null) jauge.gameObject.SetActive(false);
         CreerPointeur();
         HabillageEffets();
@@ -70,6 +80,7 @@ public class Roulette : MonoBehaviour
         switch (etat)
         {
             case Etat.Pret:
+                TexteAccueil();   // compte à rebours en direct, puis réouverture
                 if (Input.GetButtonDown(boutonB)) { Retour(); return; }
                 if (Input.GetButtonDown(boutonA) && session.RoueOuverte)
                 {
@@ -88,14 +99,14 @@ public class Roulette : MonoBehaviour
             case Etat.Choix:
                 if (Input.GetButtonDown(boutonB))
                 {
-                    session.DonnerEffet(bonusEnJeu, toursEnJeu);
-                    info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color>\npour {toursEnJeu} tours. Bonne chance...";
+                    session.DonnerEffet(bonusEnJeu, secondesEnJeu);
+                    info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color>\npendant {secondesEnJeu:0} s sur toutes les machines. Fonce !";
                     StartCoroutine(RetourAccueil());
                 }
-                else if (Input.GetButtonDown(boutonA) && nbDoubles < anglesX2.Length)
+                else if (Input.GetButtonDown(boutonA) && nbDoubles < anglesQuitteOuDouble.Length)
                 {
                     HabillageDouble();
-                    vitesseTour = vitesseRoue * Mathf.Pow(accelParDouble, nbDoubles + 1);
+                    vitesseTour = Mathf.Min(vitesseRoueMax, VitesseLancer * Mathf.Pow(accelParDouble, nbDoubles + 1));
                     etat = Etat.ViseDouble;
                     info.text = "Arrête-la sur <b>x2</b> !  (B1)";
                 }
@@ -107,10 +118,16 @@ public class Roulette : MonoBehaviour
     {
         etat = Etat.Pret;
         HabillageEffets();
+        TexteAccueil();
+    }
+
+    void TexteAccueil()
+    {
         if (!session.RoueOuverte)
-            info.text = "La gomme dort sur la roue...\n<size=60%>Reviens quand ton effet sera fini.   B2 : partir</size>";
+            info.text = $"La gomme dort sur la roue... encore <b>{session.ToursEffet} s</b>\n<size=60%>Profite de ton effet sur les autres machines !   B2 : partir</size>";
         else
-            info.text = $"ROUE DE LA GOMME : <b>{prix} jetons</b>\n<size=60%>B1 : lancer, puis B1 pour l'arrêter   B2 : partir</size>";
+            info.text = $"ROUE DE LA GOMME : <b>{prix} jetons</b> - effet de {secondesDeBase:0} s sur toutes les machines\n" +
+                        "<size=60%>B1 : lancer, puis B1 pour l'arrêter   B2 : partir</size>";
     }
 
     // ---------- Visée ----------
@@ -118,7 +135,8 @@ public class Roulette : MonoBehaviour
     void LancerVisee()
     {
         nbDoubles = 0;
-        vitesseTour = vitesseRoue;
+        vitesseTour = VitesseLancer;
+        lancersPartie++;
         etat = Etat.Vise;
         info.text = "Arrête-la au bon moment !  (B1)\n<size=60%>B3 : pichenette si la gomme tremble</size>";
 
@@ -165,14 +183,14 @@ public class Roulette : MonoBehaviour
         if (GameSession.EstBonus(e))
         {
             bonusEnJeu = e;
-            toursEnJeu = toursDeBase;
+            secondesEnJeu = secondesDeBase;
             ProposerDouble();
         }
         else
         {
-            session.DonnerEffet(e, toursDeBase);
+            session.DonnerEffet(e, secondesDeBase);
             Sons.Jouer(Son.Perte);
-            info.text = $"<color=#FF5555>{GameSession.NomEffet(e)}</color>\npour {toursDeBase} tours. Hihi.";
+            info.text = $"<color=#FF5555>{GameSession.NomEffet(e)}</color>\npendant {secondesDeBase:0} s. Hihi.";
             StartCoroutine(RetourAccueil());
         }
     }
@@ -181,26 +199,26 @@ public class Roulette : MonoBehaviour
     {
         etat = Etat.Choix;
         Sons.Jouer(Son.Gain);
-        string suite = nbDoubles < anglesX2.Length
-            ? $"B1 : QUITTE OU DOUBLE ({toursEnJeu * 2} tours ou malus)   B2 : garder"
+        string suite = nbDoubles < anglesQuitteOuDouble.Length
+            ? $"B1 : QUITTE OU DOUBLE ({secondesEnJeu * 2:0} s ou malus)   B2 : garder"
             : "B2 : garder (maximum atteint)";
-        info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color> pour <b>{toursEnJeu} tours</b>\n<size=60%>{suite}</size>";
+        info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color> pendant <b>{secondesEnJeu:0} s</b>\n<size=60%>{suite}</size>";
     }
 
     void ResultatDouble(bool surX2)
     {
         if (surX2)
         {
-            toursEnJeu *= 2;
+            secondesEnJeu *= 2;
             nbDoubles++;
             ProposerDouble();
         }
         else
         {
             Effet malus = GameSession.Miroir(bonusEnJeu);
-            session.DonnerEffet(malus, toursEnJeu);
+            session.DonnerEffet(malus, secondesEnJeu);
             Sons.Jouer(Son.Perte);
-            info.text = $"<color=#FF5555>RATÉ ! {GameSession.NomEffet(malus)}</color>\npour {toursEnJeu} tours.";
+            info.text = $"<color=#FF5555>RATÉ ! {GameSession.NomEffet(malus)}</color>\npendant {secondesEnJeu:0} s.";
             StartCoroutine(RetourAccueil());
         }
     }
@@ -253,7 +271,7 @@ public class Roulette : MonoBehaviour
     // Quitte ou double : une case x2 (de plus en plus fine), le reste MALUS
     void HabillageDouble()
     {
-        float a = anglesX2[Mathf.Min(nbDoubles, anglesX2.Length - 1)];
+        float a = anglesQuitteOuDouble[Mathf.Min(nbDoubles, anglesQuitteOuDouble.Length - 1)];
         anglesTour = new[] { a, 360f - a };
         ConstruireCases(new[] { "x2", "MALUS" }, new[] { couleurBonus, couleurMalus });
     }
