@@ -573,10 +573,13 @@ public class SlotMachine : MonoBehaviour
     const float Interligne = 0.62f;     // écart vertical entre deux symboles
     const float HauteurVisible = 0.95f; // au-delà, la ligne est invisible (sort du cadre)
     TextMeshPro[,] lignes;
+    string[,] symbolesAffiches;   // le texte d'une case n'est réécrit que si son symbole (ou la cible) change
+    string cibleAffichee;
 
     void CreerLignes()
     {
         lignes = new TextMeshPro[3, 5];
+        symbolesAffiches = new string[3, 5];
         for (int r = 0; r < 3; r++)
         {
             if (rouleaux[r] == null) continue;
@@ -601,6 +604,8 @@ public class SlotMachine : MonoBehaviour
     void AfficherRouleaux()
     {
         if (lignes == null) CreerLignes();
+        bool cibleChangee = cibleAffichee != Cible;
+        cibleAffichee = Cible;
         for (int r = 0; r < 3; r++)
         {
             if (rouleaux[r] == null) continue;
@@ -616,6 +621,8 @@ public class SlotMachine : MonoBehaviour
                 t.alpha = Mathf.Abs(y) > HauteurVisible ? 0f : Mathf.Lerp(0.35f, 1f, proche);
                 t.transform.localScale = Vector3.one * Mathf.Lerp(0.7f, 1.15f, proche);
                 string sym = Symbole(r, decalage);
+                if (!cibleChangee && sym == symbolesAffiches[r, k]) continue;   // texte inchangé : pas de nouvelle mise en page
+                symbolesAffiches[r, k] = sym;
                 t.text = sym == Cible ? $"<mark=#FFE06655><b>{Couleur(sym)}</b></mark>" : $"<b>{Couleur(sym)}</b>";
             }
         }
@@ -641,7 +648,7 @@ public class SlotMachine : MonoBehaviour
     {
         for (int r = 0; r < 3; r++)
             if (cadres[r] != null)
-                cadres[r].material.color = r == actif ? new Color(0.95f, 0.80f, 0.30f) : new Color(0.95f, 0.91f, 0.85f); // or / crème
+                Palette.Peindre(cadres[r], r == actif ? new Color(0.95f, 0.80f, 0.30f) : new Color(0.95f, 0.91f, 0.85f)); // or / crème (matériaux partagés)
     }
 
     // ---------- HUD façon blackjack ----------
@@ -652,24 +659,31 @@ public class SlotMachine : MonoBehaviour
     Vector3 positionCamera;
     Coroutine routineResultat, routineFlash;
 
+    // Valeurs affichées : chaque texte n'est réécrit que si sa valeur change (avant : à chaque image)
+    int secAffichee = int.MinValue, jetonsAffiches = int.MinValue, multAffiche = int.MinValue, chauffeAffichee = -1,
+        effetAffiche = int.MinValue, cibleHudAffichee = -1;
+
     void MettreAJourHUD()
     {
         GameSession s = GameSession.Instance;
         if (s == null) return;
-        if (texteChronoPartie != null)
+        int sec = Mathf.CeilToInt(s.TempsRestant);
+        if (texteChronoPartie != null && sec != secAffichee)
         {
-            int sec = Mathf.CeilToInt(s.TempsRestant);
+            secAffichee = sec;
             texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
             texteChronoPartie.color = sec <= 15 ? Rouge : Creme;
         }
-        if (texteSolde != null)
+        if (texteSolde != null && s.Jetons != jetonsAffiches)
         {
+            jetonsAffiches = s.Jetons;
             texteSolde.text = $"{s.Jetons} jetons";
             texteSolde.color = s.Jetons < 0 ? Rouge : Or;
         }
-        if (texteMultiplicateur != null)
+        int m = Mathf.Min(s.Multiplicateur, multiplicateurMaxMachine);
+        if (texteMultiplicateur != null && m != multAffiche)
         {
-            int m = Mathf.Min(s.Multiplicateur, multiplicateurMaxMachine);
+            multAffiche = m;
             texteMultiplicateur.text = $"x{m}";
             texteMultiplicateur.color = m > 1 ? Orange : Creme;
         }
@@ -680,17 +694,27 @@ public class SlotMachine : MonoBehaviour
             jaugeChauffe.rectTransform.localScale = new Vector3(k, 1f, 1f);
             jaugeChauffe.color = Color.Lerp(new Color(0.4f, 0.85f, 0.4f), new Color(1f, 0.15f, 0.1f), k);
         }
-        if (texteChauffe != null)
+        int niveau = chaleur >= 7f ? 2 : chaleur >= 4f ? 1 : 0;
+        if (texteChauffe != null && niveau != chauffeAffichee)
+        {
+            chauffeAffichee = niveau;
             texteChauffe.text = chaleur >= 7f ? "<color=#FF3A1A>BRÛLANTE : les rouleaux filent</color>"
                               : chaleur >= 4f ? "<color=#FF8A2A>CHAUDE : ça accélère</color>"
                               : "<color=#8FE08F>FROIDE : rouleaux lents</color>";
-        if (texteEffet != null)
+        }
+        GameSession.Effet e = s.EffetTour;
+        int cleEffet = e == GameSession.Effet.Aucun ? -1 : (int)e * 100000 + s.ToursEffet;
+        if (texteEffet != null && cleEffet != effetAffiche)
         {
-            GameSession.Effet e = s.EffetTour;
+            effetAffiche = cleEffet;
             texteEffet.text = e == GameSession.Effet.Aucun ? ""
                 : $"<color={(GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A")}>{GameSession.NomEffet(e)} ({s.ToursEffet} s)</color>";
         }
-        if (texteCible != null) texteCible.text = $"CIBLE\n<size=160%>{Couleur(Cible)}</size>\n<size=70%>3 touches : x{gain3Touches[indexCible]:0.#}</size>";
+        if (texteCible != null && indexCible != cibleHudAffichee)
+        {
+            cibleHudAffichee = indexCible;
+            texteCible.text = $"CIBLE\n<size=160%>{Couleur(Cible)}</size>\n<size=70%>3 touches : x{gain3Touches[indexCible]:0.#}</size>";
+        }
     }
 
     void AfficherResultat(string mot, Color couleur, string chiffre, bool fort)

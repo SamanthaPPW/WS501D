@@ -26,6 +26,7 @@ public class GommeBlackjack : MonoBehaviour
     [Header("Visuel")]
     public Color couleurNormale = new Color(1f, 0.65f, 0.78f);
     public Color couleurAlerte = new Color(1f, 0.1f, 0.1f);
+    [Range(0f, 1f)] public float lueur = 0f;     // > 0 : elle brille un peu (émissif), sans lumière ponctuelle
     public TextMeshPro bulle;                   // bulle de dialogue au-dessus (optionnelle)
 
     [Header("Muette (blackjack) : aucune phrase, seulement le visage, les poses et les sons")]
@@ -67,6 +68,7 @@ public class GommeBlackjack : MonoBehaviour
         positionRepos = transform.localPosition;
         echelleBase = transform.localScale;
         rend = GetComponent<Renderer>();
+        if (sprite == null && rend != null) Palette.Peindre(rend, couleurNormale, lueur);   // matériau partagé avec lueur
         Partie p = Partie.Active;   // ne crée pas de partie (l'écran titre du blackjack choisit jouer / s'entraîner)
         generationVue = p != null ? p.GenerationGomme : 0;
         AppliquerTaille();
@@ -243,7 +245,7 @@ public class GommeBlackjack : MonoBehaviour
         Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
         if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
-        else if (rend != null) rend.material.color = Color.Lerp(couleurNormale, couleurAlerte, k);
+        else if (rend != null) Palette.Teinter(rend, Color.Lerp(couleurNormale, couleurAlerte, k), lueur);   // sans créer de matériau
     }
 
     void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }

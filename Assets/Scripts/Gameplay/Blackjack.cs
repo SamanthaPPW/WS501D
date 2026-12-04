@@ -247,7 +247,12 @@ public class Blackjack : MonoBehaviour
     float chronoRestant, chronoTotal;
     List<Carte> paquet = new List<Carte>();
     List<Carte> mainJoueur = new List<Carte>(), mainCroupier = new List<Carte>();
-    List<GameObject> objetsCartes = new List<GameObject>();
+    List<Carte> cartesSurTable = new List<Carte>();   // leurs visuels retournent dans la réserve à chaque main
+    // Réserves (pools) créées au chargement : cartes, miettes / confettis, éclairs, flammes de la jauge.
+    // Avant, chaque main créait et détruisait des dizaines d'objets (CreatePrimitive / Destroy).
+    Reserve reserveCartes, reserveMiettes, reserveEclairs, reserveFlammes;
+    public int cartesPrechauffees = 16;     // deux mains bien remplies + l'aperçu
+    public int miettesPrechauffees = 130;   // confettis du blackjack : 3 salves x 5 couleurs x 8, toutes en l'air ensemble
     Manette manette;
     Partie session;      // null tant que le joueur n'a pas choisi JOUER ou ENTRAÎNEMENT (sans partie en cours)
     bool Entrainement => session != null && session.Entrainement;
@@ -273,6 +278,7 @@ public class Blackjack : MonoBehaviour
         if (cameraJeu != null) positionCamera = cameraJeu.position;
         if (humeur == null && gomme != null) humeur = gomme.GetComponent<HumeurGomme>();
         materielEclair = new Material(Shader.Find("Sprites/Default"));
+        CreerReserves();
         if (texteGain != null) texteGain.gameObject.SetActive(false);
         if (blocResultat != null) blocResultat.gameObject.SetActive(false);
         if (blocCommandes != null) blocCommandes.gameObject.SetActive(false);
@@ -322,8 +328,7 @@ public class Blackjack : MonoBehaviour
             if (etat == Etat.Menu && !entreesBloquees) UpdateMenu();
             MettreAJourPiles();
             MettreAJourAvantages();
-            string l = LigneAide();
-            if (aide != null && aide.text != l) aide.text = l;
+            MettreAJourAide();
             return;
         }
         if (!entreesBloquees) switch (etat)
@@ -353,8 +358,19 @@ public class Blackjack : MonoBehaviour
 
         MettreAJourPiles();
         MettreAJourAvantages();
-        string ligne = LigneAide();
-        if (aide != null && aide.text != ligne) aide.text = ligne;
+        MettreAJourAide();
+    }
+
+    // La ligne d'aide n'est recomposée que si ce dont elle dépend a changé (avant : une chaîne neuve à chaque image)
+    int cleAide = int.MinValue;
+    void MettreAJourAide()
+    {
+        if (aide == null) return;
+        int cle = (int)etat | (GommeOccupee ? 1 << 5 : 0) | (Entrainement ? 1 << 6 : 0) | (Partie.VraiePartieEnCours ? 1 << 7 : 0)
+                  | (etat == Etat.Joueur && PeutProvoquer ? 1 << 8 : 0);
+        if (cle == cleAide) return;
+        cleAide = cle;
+        Ecrire(aide, LigneAide());
     }
 
     // ---------- ENTRÉE : TITRE + COMMANDES ----------
@@ -421,7 +437,8 @@ public class Blackjack : MonoBehaviour
 
     void GriserEntrainement()
     {
-        if (choixEntrainement != null) choixEntrainement.alpha = Partie.VraiePartieEnCours ? opaciteChoixGrise : 1f;
+        float a = Partie.VraiePartieEnCours ? opaciteChoixGrise : 1f;
+        if (choixEntrainement != null && choixEntrainement.alpha != a) choixEntrainement.alpha = a;   // pas à chaque image
     }
 
     void UpdateMenu()
@@ -738,16 +755,25 @@ public class Blackjack : MonoBehaviour
         else if (pas.x > 0) Doubler();          // joystick bas / gauche : rien
     }
 
+    int dixiemesAffiches = int.MinValue;
+
     void AfficherChrono(bool pause)
     {
         if (blocChrono == null) return;
         if (!blocChrono.activeSelf) blocChrono.SetActive(true);
         float k = Mathf.Clamp01(chronoRestant / Mathf.Max(0.01f, chronoTotal));
-        if (barreChrono != null) barreChrono.localScale = new Vector3(k, 1f, 1f);
+        if (barreChrono != null && barreChrono.localScale.x != k) barreChrono.localScale = new Vector3(k, 1f, 1f);
         if (texteChrono != null)
         {
-            texteChrono.text = pause ? "<color=#AAAAAA>PAUSE</color>" : $"{Mathf.Max(0f, chronoRestant):0.0} s";
-            texteChrono.color = !pause && chronoRestant < 1f ? new Color(1f, 0.3f, 0.3f) : Color.white;
+            // Le texte ne change qu'au dixième de seconde : on ne le réécrit qu'à ce moment-là
+            int dixiemes = pause ? -1 : Mathf.RoundToInt(Mathf.Max(0f, chronoRestant) * 10f);
+            if (dixiemes != dixiemesAffiches)
+            {
+                dixiemesAffiches = dixiemes;
+                texteChrono.text = pause ? "<color=#AAAAAA>PAUSE</color>" : $"{dixiemes / 10f:0.0} s";
+            }
+            Color c = !pause && chronoRestant < 1f ? new Color(1f, 0.3f, 0.3f) : Color.white;
+            if (texteChrono.color != c) texteChrono.color = c;
         }
     }
 
@@ -810,11 +836,17 @@ public class Blackjack : MonoBehaviour
         LancerFlash(couleurFlashAchat);
     }
 
+    int cleAvantages = int.MinValue;
+
     void MettreAJourAvantages()
     {
+        // Les deux lignes ne sont reconstruites (chaînes, mise en page TMP) que si quelque chose a changé
+        int prixDouble = etat == Etat.Mise ? miseChoisie : misePlacee;
+        int cle = (VoirDispo ? 1 : 0) | (DoublerDispo ? 2 : 0) | (prixDouble << 2);
+        if (cle == cleAvantages) return;
+        cleAvantages = cle;
         Ligne(avantageSuivante, $"▲ Carte suivante <color=#F2CC4E>({coutVoirSuivante})</color>", VoirDispo);
 
-        int prixDouble = etat == Etat.Mise ? miseChoisie : misePlacee;
         Ligne(avantageDoubler, $"► Doubler <color=#F2CC4E>(+{prixDouble})</color>", DoublerDispo);
     }
 
@@ -838,15 +870,15 @@ public class Blackjack : MonoBehaviour
         List<RectTransform> flammes = new List<RectTransform>();
         for (int i = 0; i < 10; i++)
         {
-            GameObject g = new GameObject("Flamme", typeof(RectTransform));
-            RectTransform rt = g.GetComponent<RectTransform>();
+            if (reserveFlammes == null) reserveFlammes = new Reserve(() => CreerFlamme(fond), fond);
+            RectTransform rt = reserveFlammes.Prendre().GetComponent<RectTransform>();
             rt.SetParent(fond, false);
+            rt.localScale = Vector3.one;
             rt.anchorMin = rt.anchorMax = new Vector2(Random.Range(0.05f, 0.95f), 0.5f);
             rt.sizeDelta = new Vector2(Random.Range(10f, 18f), Random.Range(14f, 24f));
+            rt.anchoredPosition = Vector2.zero;
             rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            Image im = g.AddComponent<Image>();
-            im.color = Random.value < 0.5f ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.85f, 0.2f);
-            im.raycastTarget = false;
+            rt.GetComponent<Image>().color = Random.value < 0.5f ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.85f, 0.2f);
             flammes.Add(rt);
         }
         Sons.Jouer(Son.Alerte);
@@ -863,7 +895,16 @@ public class Blackjack : MonoBehaviour
             yield return null;
         }
         if (fond != null) fond.localScale = Vector3.one;
-        foreach (RectTransform f in flammes) Destroy(f.gameObject);
+        foreach (RectTransform f in flammes) reserveFlammes.Rendre(f.gameObject);
+    }
+
+    static GameObject CreerFlamme(Transform fond)
+    {
+        GameObject g = new GameObject("Flamme", typeof(RectTransform));
+        g.transform.SetParent(fond, false);
+        Image im = g.AddComponent<Image>();
+        im.raycastTarget = false;
+        return g;
     }
 
     // ---------- GOMME ----------
@@ -1104,8 +1145,8 @@ public class Blackjack : MonoBehaviour
 
     void Rejouer()
     {
-        foreach (GameObject g in objetsCartes) if (g != null) Destroy(g);
-        objetsCartes.Clear();
+        foreach (Carte c in cartesSurTable) RendreCarte(c);
+        cartesSurTable.Clear();
         mainJoueur.Clear();
         mainCroupier.Clear();
         MasquerResultat();
@@ -1158,39 +1199,50 @@ public class Blackjack : MonoBehaviour
         }
     }
 
+    int secAffichee = int.MinValue, jetonsAffiches = int.MinValue, multAffiche = int.MinValue, effetAffiche = int.MinValue;
+    int niveauChauffeAffiche = -1;
+
     void MettreAJourBarreHaut()
     {
         Partie s = session != null ? session : Partie.Active;
         if (s == null)
         {
             // Écran titre avant toute partie : barre vide
-            if (texteChronoPartie != null) texteChronoPartie.text = "";
-            if (texteSolde != null) texteSolde.text = "";
-            if (texteMultiplicateur != null) texteMultiplicateur.text = "";
-            if (texteEffet != null) texteEffet.text = "";
+            Ecrire(texteChronoPartie, "");
+            Ecrire(texteSolde, "");
+            Ecrire(texteMultiplicateur, "");
+            Ecrire(texteEffet, "");
+            secAffichee = jetonsAffiches = multAffiche = effetAffiche = int.MinValue;
             return;
         }
+        // Chaque texte n'est réécrit que si sa valeur a changé (avant : 4 chaînes neuves et 4 mises en page par image)
         if (texteChronoPartie != null)
         {
-            if (s is GameSession g)
+            int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
+            if (sec != secAffichee)
             {
-                int sec = Mathf.CeilToInt(g.TempsRestant);
-                texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
-                texteChronoPartie.color = sec <= 15 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
-            }
-            else
-            {
-                texteChronoPartie.text = "<size=70%>TEMPS ILLIMITÉ</size>";   // entraînement
-                texteChronoPartie.color = new Color(0.37f, 0.89f, 1f);
+                secAffichee = sec;
+                if (sec >= 0)
+                {
+                    texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
+                    texteChronoPartie.color = sec <= 15 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
+                }
+                else
+                {
+                    texteChronoPartie.text = "<size=70%>TEMPS ILLIMITÉ</size>";   // entraînement
+                    texteChronoPartie.color = new Color(0.37f, 0.89f, 1f);
+                }
             }
         }
-        if (texteSolde != null)
+        if (texteSolde != null && s.Jetons != jetonsAffiches)
         {
+            jetonsAffiches = s.Jetons;
             texteSolde.text = s.Entrainement ? $"{s.Jetons} jetons <size=60%>(fictifs)</size>" : $"{s.Jetons} jetons";
             texteSolde.color = s.Jetons < 0 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.80f, 0.30f);
         }
-        if (texteMultiplicateur != null)
+        if (texteMultiplicateur != null && s.Multiplicateur != multAffiche)
         {
+            multAffiche = s.Multiplicateur;
             texteMultiplicateur.text = $"x{s.Multiplicateur}";
             texteMultiplicateur.color = s.Multiplicateur > 1 ? new Color(1f, 0.5f, 0f) : new Color(0.95f, 0.91f, 0.85f);
         }
@@ -1198,11 +1250,17 @@ public class Blackjack : MonoBehaviour
         if (jaugeChauffe != null)
         {
             float k = Mathf.Clamp01(chaleur / Mathf.Max(1f, s.chauffeMax));
-            jaugeChauffe.rectTransform.localScale = new Vector3(k, 1f, 1f);
-            jaugeChauffe.color = Color.Lerp(new Color(0.4f, 0.85f, 0.4f), new Color(1f, 0.15f, 0.1f), k);
+            // Uniquement si la chauffe a bougé : modifier l'interface fait recalculer son canvas
+            if (jaugeChauffe.rectTransform.localScale.x != k)
+            {
+                jaugeChauffe.rectTransform.localScale = new Vector3(k, 1f, 1f);
+                jaugeChauffe.color = Color.Lerp(new Color(0.4f, 0.85f, 0.4f), new Color(1f, 0.15f, 0.1f), k);
+            }
         }
-        if (texteChauffe != null)
+        int niveauChauffe = chaleur >= seuilBrulante ? 3 : chaleur >= seuilChaude ? 2 : chaleur >= seuilTiede ? 1 : 0;
+        if (texteChauffe != null && niveauChauffe != niveauChauffeAffiche)
         {
+            niveauChauffeAffiche = niveauChauffe;
             string l = chaleur >= seuilBrulante ? $"<color=#FF3A1A>{libelleBrulante}</color>"
                      : chaleur >= seuilChaude ? $"<color=#FF8A2A>{libelleChaude}</color>"
                      : chaleur >= seuilTiede ? $"<color=#F2CC4E>{libelleTiede}</color>"
@@ -1213,9 +1271,10 @@ public class Blackjack : MonoBehaviour
         int cran = Mathf.FloorToInt(chaleur);
         if (cranChauffeVu >= 0 && cran > cranChauffeVu && jaugeChauffe != null) StartCoroutine(EffetChauffe());
         cranChauffeVu = cran;
-        if (texteEffet != null)
+        GameSession.Effet e = s.ToursEffet > 0 ? s.EffetEnAttente : s.EffetTour;
+        if (texteEffet != null && (int)e != effetAffiche)
         {
-            GameSession.Effet e = s.ToursEffet > 0 ? s.EffetEnAttente : s.EffetTour;
+            effetAffiche = (int)e;
             string couleur = GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A";
             texteEffet.text = e == GameSession.Effet.Aucun ? "" : $"<color={couleur}>{GameSession.NomEffet(e)}</color>";
         }
@@ -1307,7 +1366,7 @@ public class Blackjack : MonoBehaviour
             if (c.go == null || !c.cachee) yield break;
             float k = t / d;
             c.go.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * Mathf.PI * 6f) * 3f * intensiteTic * (1f - k));
-            c.rend.material.color = Color.Lerp(couleurDos, Color.white, 0.3f * intensiteTic * Mathf.Sin(k * Mathf.PI));
+            Palette.Teinter(c.rend, Color.Lerp(couleurDos, Color.white, 0.3f * intensiteTic * Mathf.Sin(k * Mathf.PI)));
             yield return null;
         }
         if (c.go == null) yield break;
@@ -1349,7 +1408,7 @@ public class Blackjack : MonoBehaviour
 
         Vector3 depart = paquetVisuel != null ? paquetVisuel.position + new Vector3(0f, 0f, -0.15f) : ancre.position;
         CreerVisuel(c, ancre, depart);
-        objetsCartes.Add(c.go);
+        cartesSurTable.Add(c);
         main.Add(c);
         AfficherCarte(c);
         StartCoroutine(Glisser(c, new Vector3((main.Count - 1) * ecartCartes, 0f, 0f)));
@@ -1357,17 +1416,72 @@ public class Blackjack : MonoBehaviour
         return c;
     }
 
+    // Une carte de la réserve, posée en "positionMonde" (le visuel garde fond, liseré et texte d'une main à l'autre)
     void CreerVisuel(Carte c, Transform parent, Vector3 positionMonde)
+    {
+        GameObject go = reserveCartes.Prendre();
+        go.name = "Carte";
+        go.transform.SetParent(parent, false);
+        go.transform.position = positionMonde;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = tailleCarte;
+        c.go = go;
+        c.rend = go.GetComponent<Renderer>();
+        c.cadre = go.transform.GetChild(0).GetComponent<Renderer>();
+        c.texte = go.transform.GetChild(1).GetComponent<TextMeshPro>();
+        c.montree = false;
+    }
+
+    // La carte retourne dans la réserve ; ses animations en cours s'arrêtent d'elles-mêmes (c.go == null)
+    void RendreCarte(Carte c)
+    {
+        if (c == null || c.go == null) return;
+        reserveCartes.Rendre(c.go);
+        c.go = null;
+        c.rend = c.cadre = null;
+        c.texte = null;
+    }
+
+    void CreerReserves()
+    {
+        Transform rangement = new GameObject("Réserve (cartes, miettes, éclairs)").transform;
+        reserveCartes = new Reserve(CreerCarteVisuelle, rangement);
+        reserveCartes.Prechauffer(cartesPrechauffees);
+        reserveMiettes = new Reserve(() =>
+        {
+            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(g.GetComponent<Collider>());
+            g.name = "Miette";
+            return g;
+        }, rangement);
+        reserveMiettes.Prechauffer(miettesPrechauffees);
+        reserveEclairs = new Reserve(() =>
+        {
+            GameObject g = new GameObject("Éclair");
+            LineRenderer lr = g.AddComponent<LineRenderer>();
+            lr.sharedMaterial = materielEclair;
+            lr.useWorldSpace = true;
+            lr.positionCount = 12;
+            lr.startWidth = 0.09f;
+            lr.endWidth = 0.04f;
+            return g;
+        }, rangement);
+        reserveEclairs.Prechauffer(2);
+        if (jaugeChauffe != null && jaugeChauffe.rectTransform.parent != null)
+        {
+            Transform fond = jaugeChauffe.rectTransform.parent;
+            reserveFlammes = new Reserve(() => CreerFlamme(fond), fond);
+            reserveFlammes.Prechauffer(10);
+        }
+    }
+
+    // Visuel d'une carte : un cube (fond), le liseré des cartes spéciales (enfant 0) et le texte (enfant 1)
+    GameObject CreerCarteVisuelle()
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(go.GetComponent<Collider>());
         go.name = "Carte";
-        go.transform.SetParent(parent, false);
-        go.transform.position = positionMonde;
         go.transform.localScale = tailleCarte;
-        c.go = go;
-        c.rend = go.GetComponent<Renderer>();
-        c.montree = false;
 
         // Liseré des cartes spéciales : un cube un peu plus grand, juste derrière
         GameObject cadre = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1376,19 +1490,26 @@ public class Blackjack : MonoBehaviour
         cadre.transform.SetParent(go.transform, false);
         cadre.transform.localPosition = new Vector3(0f, 0f, 0.4f);
         cadre.transform.localScale = new Vector3(1.1f, 1.08f, 0.5f);
-        c.cadre = cadre.GetComponent<Renderer>();
+        cadre.GetComponent<Renderer>().enabled = false;
 
         GameObject t = new GameObject("Valeur");
         t.transform.SetParent(go.transform, false);
         t.transform.localPosition = new Vector3(0f, 0f, -0.6f);
         t.transform.localScale = new Vector3(1f / tailleCarte.x, 1f / tailleCarte.y, 1f);
-        c.texte = t.AddComponent<TextMeshPro>();
-        c.texte.alignment = TextAlignmentOptions.Center;
-        c.texte.rectTransform.sizeDelta = new Vector2(tailleCarte.x * 0.9f, tailleCarte.y * 0.9f);
-        c.texte.enableAutoSizing = true;
-        c.texte.fontSizeMin = 0.5f;
-        c.texte.fontSizeMax = 8f;
-        c.texte.richText = true;
+        TextMeshPro texte = t.AddComponent<TextMeshPro>();
+        texte.alignment = TextAlignmentOptions.Center;
+        texte.rectTransform.sizeDelta = new Vector2(tailleCarte.x * 0.9f, tailleCarte.y * 0.9f);
+        // Taille auto conservée : le texte d'une carte ne change qu'au retournement (pas à chaque image)
+        texte.enableAutoSizing = true;
+        texte.fontSizeMin = 0.5f;
+        texte.fontSizeMax = 8f;
+        texte.richText = true;
+        return go;
+    }
+
+    static void Ecrire(TMP_Text t, string s)
+    {
+        if (t != null && t.text != s) t.text = s;
     }
 
     void AfficherCarte(Carte c)
@@ -1398,15 +1519,15 @@ public class Blackjack : MonoBehaviour
         c.cadre.enabled = false;
         if (dos)
         {
-            c.rend.material.color = couleurDos;
-            c.texte.text = "<color=#F2CC4E><size=70%>♠♥\n♦♣</size></color>";
+            Palette.Peindre(c.rend, couleurDos);
+            Ecrire(c.texte, DosCarte);
             return;
         }
         if (c.effacee)
         {
             // Carte vierge : même fond, pas de texte, pas de liseré, quelle que soit la carte
-            c.rend.material.color = couleurEffacee;
-            c.texte.text = "";
+            Palette.Peindre(c.rend, couleurEffacee);
+            Ecrire(c.texte, "");
             return;
         }
 
@@ -1421,14 +1542,16 @@ public class Blackjack : MonoBehaviour
         if (c.speciale != Speciale.Aucune)
         {
             c.cadre.enabled = true;
-            c.cadre.material.color = c.speciale == Speciale.Doree ? couleurDoree
-                                   : c.speciale == Speciale.Gomme ? couleurCarteGomme : couleurMiroir;
+            Palette.Peindre(c.cadre, c.speciale == Speciale.Doree ? couleurDoree
+                                   : c.speciale == Speciale.Gomme ? couleurCarteGomme : couleurMiroir);
         }
-        c.rend.material.color = fond;
+        Palette.Peindre(c.rend, fond);
         string encre = c.couleur < 2 ? "#C81E1E" : "#141414";   // rouge pour cœur/carreau, noir sinon
         string haut = etiquette != "" ? $"<size=35%>{etiquette}</size>\n" : "";
-        c.texte.text = $"{haut}<color={encre}><b>{c.Nom}</b>\n<size=70%>{Symbole(c)}</size></color>";
+        Ecrire(c.texte, $"{haut}<color={encre}><b>{c.Nom}</b>\n<size=70%>{Symbole(c)}</size></color>");
     }
+
+    const string DosCarte = "<color=#F2CC4E><size=70%>♠♥\n♦♣</size></color>";
 
     string Symbole(Carte c) => symboles != null && c.couleur < symboles.Length ? symboles[c.couleur] : "";
 
@@ -1449,8 +1572,8 @@ public class Blackjack : MonoBehaviour
 
     void AfficherTotaux()
     {
-        totalJoueur.text = TexteTotal(mainJoueur, "TOI");
-        totalCroupier.text = TexteTotal(mainCroupier, "CROUPIER");
+        Ecrire(totalJoueur, TexteTotal(mainJoueur, "TOI"));
+        Ecrire(totalCroupier, TexteTotal(mainCroupier, "CROUPIER"));
     }
 
     // Une carte effacée dans la main : le total est caché (toujours le même "?", rien ne le distingue)
@@ -1573,7 +1696,7 @@ public class Blackjack : MonoBehaviour
         vue.go.transform.position = cible;
         yield return Retourner(vue);
         yield return new WaitForSeconds(dureeVoirSuivante);
-        Destroy(vue.go);
+        RendreCarte(vue);
         apercuEnCours = false;
     }
 
@@ -1593,13 +1716,8 @@ public class Blackjack : MonoBehaviour
     // Éclair en zigzag de a vers b (d'où vient le "?")
     IEnumerator Eclair(Vector3 a, Vector3 b, Color couleur)
     {
-        GameObject g = new GameObject("Éclair");
-        LineRenderer lr = g.AddComponent<LineRenderer>();
-        lr.material = materielEclair;
-        lr.useWorldSpace = true;
-        lr.positionCount = 12;
-        lr.startWidth = 0.09f;
-        lr.endWidth = 0.04f;
+        GameObject g = reserveEclairs.Prendre();
+        LineRenderer lr = g.GetComponent<LineRenderer>();
         float d = 0.45f, prochainZig = 0f;
         for (float t = 0f; t < d; t += Time.deltaTime)
         {
@@ -1619,7 +1737,7 @@ public class Blackjack : MonoBehaviour
             lr.endColor = c;
             yield return null;
         }
-        Destroy(g);
+        reserveEclairs.Rendre(g);
     }
 
     // Miettes de gomme qui giclent de la carte effacée
@@ -1629,12 +1747,11 @@ public class Blackjack : MonoBehaviour
         Vector3[] v = new Vector3[n];
         for (int i = 0; i < n; i++)
         {
-            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(g.GetComponent<Collider>());
-            g.name = "Miette";
+            GameObject g = reserveMiettes.Prendre();
             g.transform.position = pos + new Vector3(0f, 0f, -0.1f);
+            g.transform.rotation = Quaternion.identity;
             g.transform.localScale = Vector3.one * Random.Range(0.05f, 0.11f);
-            g.GetComponent<Renderer>().material.color = couleur;
+            Palette.Peindre(g.GetComponent<Renderer>(), couleur);
             m[i] = g.transform;
             v[i] = new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(0.5f, 3f), Random.Range(-1.5f, -0.3f));
         }
@@ -1649,7 +1766,7 @@ public class Blackjack : MonoBehaviour
             }
             yield return null;
         }
-        foreach (Transform tr in m) Destroy(tr.gameObject);
+        foreach (Transform tr in m) reserveMiettes.Rendre(tr.gameObject);
     }
 
     IEnumerator Tremblement(float multForce, float multDuree)
@@ -1780,7 +1897,7 @@ public class Blackjack : MonoBehaviour
         Vector3[] origine = new Vector3[n];
         for (int i = 0; i < n; i++)
         {
-            GameObject j = PileJetons.CreerJeton(0.5f, 0.06f, couleur, Color.white);
+            GameObject j = PileJetons.PrendreJetonVolant(couleur);
             origine[i] = de + new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(0f, 0.3f), 0f);
             j.transform.position = origine[i];
             vol.Add(j.transform);
@@ -1801,7 +1918,7 @@ public class Blackjack : MonoBehaviour
             }
             yield return null;
         }
-        foreach (Transform tr in vol) Destroy(tr.gameObject);
+        foreach (Transform tr in vol) PileJetons.ReserveVol.Rendre(tr.gameObject);
     }
 
     // Petit tremblement d'un élément d'interface (chrono écoulé)

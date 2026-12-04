@@ -51,32 +51,32 @@ public static class BuildMiniJeuxScenes
         if (!scene.IsValid()) return;
         Camera cam = Camera.main;
 
-        // --- Éclairage tamisé + spot sur la table ---
+        // --- Éclairage tamisé, UNE seule lumière temps réel (performance sur la borne, sans carte graphique) ---
+        // Avant : directionnelle + spot à ombres douces + 2 lumières ponctuelles (gomme, croupier) = chaque objet
+        // redessiné une fois par lumière. Maintenant : la directionnelle vient d'où venait le spot (devant, en hauteur),
+        // le "pool" du spot est un halo inverse (bords assombris), la gomme et le croupier brillent un peu (émissif).
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.10f, 0.08f, 0.09f);
         GameObject soleil = GameObject.Find("Directional Light");
         if (soleil != null)
         {
             Light l = soleil.GetComponent<Light>();
-            l.intensity = 0.25f;
-            l.color = new Color(1f, 0.85f, 0.7f);
-            soleil.transform.rotation = Quaternion.Euler(40f, -20f, 0f);
+            soleil.name = "Lumière table";
+            l.intensity = IntensiteLumiereTable;
+            l.color = new Color(1f, 0.91f, 0.77f);
+            soleil.transform.position = new Vector3(0f, 3.5f, -6.5f);
+            soleil.transform.LookAt(new Vector3(0f, -0.3f, 0f));   // la direction de l'ancien spot
+            l.shadows = LightShadows.None;   // les cartes et jetons sont presque à plat : ombres invisibles, coût réel
+            l.renderMode = LightRenderMode.ForcePixel;
         }
-        Light spot = new GameObject("Spot table").AddComponent<Light>();
-        spot.type = LightType.Spot;
-        spot.transform.position = new Vector3(0f, 3.5f, -6.5f);
-        spot.transform.LookAt(new Vector3(0f, -0.3f, 0f));
-        spot.range = 20f;
-        spot.spotAngle = 62f;
-        spot.intensity = 3.2f;
-        spot.color = new Color(1f, 0.93f, 0.8f);
-        spot.shadows = LightShadows.Soft;
+        HaloSpot();
 
         // --- Table : bord sombre, liseré doré, feutrine verte (de x -5.1 à 5.1) ---
-        Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(34f, 18f, 0.2f), new Color(0.06f, 0.03f, 0.04f));
-        Cube("Bord table", new Vector3(0f, 0f, 0.25f), new Vector3(11.2f, 7.8f, 0.3f), new Color(0.20f, 0.09f, 0.05f));
-        Cube("Liseré", new Vector3(0f, 0f, 0.1f), new Vector3(10.4f, 7.0f, 0.1f), dore * 0.7f);
-        Cube("Feutrine", new Vector3(0f, 0f, 0.05f), new Vector3(10.2f, 6.8f, 0.15f), new Color(0.04f, 0.36f, 0.16f));
+        // Décor fixe marqué "static" : Unity fusionne ces meshes au build (batching statique)
+        Statique(Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(34f, 18f, 0.2f), new Color(0.06f, 0.03f, 0.04f)));
+        Statique(Cube("Bord table", new Vector3(0f, 0f, 0.25f), new Vector3(11.2f, 7.8f, 0.3f), new Color(0.20f, 0.09f, 0.05f)));
+        Statique(Cube("Liseré", new Vector3(0f, 0f, 0.1f), new Vector3(10.4f, 7.0f, 0.1f), dore * 0.7f));
+        Statique(Cube("Feutrine", new Vector3(0f, 0f, 0.05f), new Vector3(10.2f, 6.8f, 0.15f), new Color(0.04f, 0.36f, 0.16f)));
 
         Blackjack b = new GameObject("Blackjack").AddComponent<Blackjack>();
         b.cameraJeu = cam.transform;
@@ -87,7 +87,7 @@ public static class BuildMiniJeuxScenes
         b.ancreJoueur.position = new Vector3(-3.0f, -0.7f, -0.08f);
 
         // Paquet à droite, entre les deux mains
-        b.paquetVisuel = Cube("Paquet", new Vector3(3.9f, -0.3f, -0.1f), new Vector3(1f, 1.4f, 0.12f), new Color(0.50f, 0.06f, 0.10f)).transform;
+        b.paquetVisuel = Statique(Cube("Paquet", new Vector3(3.9f, -0.3f, -0.1f), new Vector3(1f, 1.4f, 0.12f), new Color(0.50f, 0.06f, 0.10f))).transform;
         Texte("Motif paquet", new Vector3(3.9f, -0.3f, -0.18f), new Vector2(0.9f, 1.2f), "♠♥\n♦♣", dore);
 
         b.totalCroupier = Texte("Total croupier", new Vector3(-4.3f, 1.5f, -0.05f), new Vector2(1.3f, 1.1f), "", creme);
@@ -98,6 +98,8 @@ public static class BuildMiniJeuxScenes
 
         // --- Jetons : rack du croupier en haut ; en bas : solde et mise (le pari sur la gomme est une notification) ---
         b.rackCroupier = ConstruireRack(new Vector3(0f, 2.45f, -0.3f));   // devant son buste, sous ses mains
+        Ombre("Ombre rack", null, new Vector3(0f, 2.05f, -0.03f), new Vector2(4.4f, 0.9f));   // ombre factice (plus d'ombres temps réel)
+        foreach (Transform t in b.rackCroupier.GetComponentsInChildren<Transform>()) Statique(t.gameObject);
         b.pileSolde = CreerPile("Pile solde", new Vector3(-4.7f, -3.3f, -0.25f), 5, 15, 5, true);
         b.pileMise = CreerPile("Pile mise", new Vector3(-1.3f, -3.3f, -0.25f), 5, 15, 3, true);
 
@@ -139,6 +141,7 @@ public static class BuildMiniJeuxScenes
         p.jetonsParColonne = parColonne;
         p.colonnesMax = colonnes;
         p.alignerAGauche = true;
+        p.ombre = Ombre("Ombre " + nom, p.transform, Vector3.zero, Vector2.one).transform;   // placée par PileJetons
         if (avecEtiquette)
         {
             p.etiquette = Texte("Étiquette " + nom, position + new Vector3(0f, 0.3f, -0.3f), new Vector2(2.4f, 0.6f), "", creme);
@@ -185,12 +188,18 @@ public static class BuildMiniJeuxScenes
         humeur.yeux = yeux;
         humeur.bouche = bouche;
 
-        // Lumière pour qu'elle reste bien visible (le spot éclaire la table, pas la marge)
-        Light l = new GameObject("Lumière gomme").AddComponent<Light>();
-        l.type = LightType.Point;
-        l.range = 4f;
-        l.intensity = 2f;
-        Ancrer(l.transform, new Vector2(0.9f, 0.3f), 5.5f);
+        // Elle reste bien visible dans la marge (hors de la zone éclairée) : avant, une lumière ponctuelle l'éclairait ;
+        // maintenant son corps et son visage brillent un peu (émissif) et un halo chaud éclaire le bord de table derrière elle.
+        g.lueur = LueurGomme;
+        foreach (Couleur c in visage.GetComponentsInChildren<Couleur>()) c.lueur = LueurGomme;
+        Halo halo = new GameObject("Halo gomme").AddComponent<Halo>();
+        halo.couleur = new Color(1f, 0.88f, 0.75f, 0.08f);
+        halo.rayonInterieur = 0.05f;
+        halo.ordre = -10;   // dessiné avant les textes 3D transparents (sinon il passerait par-dessus)
+        halo.transform.localScale = new Vector3(5f, 5f, 1f);
+        Ancrer(halo.transform, new Vector2(0.915f, 0.27f), 8.3f);   // juste devant le bord de la table, derrière elle
+        Halo ombre = Ombre("Ombre gomme", null, Vector3.zero, new Vector2(1.3f, 2.2f));
+        Ancrer(ombre.transform, new Vector2(0.885f, 0.2f), 8.3f);
         return g;
     }
 
@@ -247,15 +256,56 @@ public static class BuildMiniJeuxScenes
         sr.transform.position = origine + new Vector3(0f, 3.0f, -0.4f);
         c.sprite = sr;
 
-        // Petite lumière de face : le spot éclaire surtout le feutre
-        Light l = new GameObject("Lumière croupier").AddComponent<Light>();
-        l.type = LightType.Point;
-        l.transform.SetParent(racine.transform, false);
-        l.transform.position = origine + new Vector3(0f, 2.9f, -2f);
-        l.range = 4f;
-        l.intensity = 1.3f;
-        l.color = new Color(1f, 0.92f, 0.8f);
+        // Avant : une petite lumière ponctuelle de face. Maintenant : ses pièces brillent un peu (émissif)
+        foreach (Couleur k in placeholder.GetComponentsInChildren<Couleur>()) k.lueur = LueurCroupier;
         return c;
+    }
+
+    // Réglages de la lumière unique du blackjack (remplace spot + 2 lumières ponctuelles)
+    const float IntensiteLumiereTable = 0.8f;
+    const float LueurGomme = 0f;      // la lumière de la table l'éclaire déjà assez (0.3 : trop vive)
+    const float LueurCroupier = 0.1f;
+
+    // Le "pool" de lumière de l'ancien spot : un halo inverse posé juste devant le feutre, qui assombrit
+    // le mur, le bord de la table et les marges (les cartes, jetons et personnages sont devant lui : non touchés)
+    static void HaloSpot()
+    {
+        Halo h = new GameObject("Halo spot (zone éclairée)").AddComponent<Halo>();
+        h.inverse = true;
+        h.couleur = new Color(0f, 0f, 0f, 0.85f);
+        h.rayonInterieur = 0.12f;
+        h.rayonExterieur = 0.62f;
+        h.ordre = -20;      // dessiné avant tous les autres transparents (textes 3D, halo de la gomme)
+        // Centré vers le haut de la table : c'est là que le spot (devant, en hauteur) éclairait le plus
+        h.transform.position = new Vector3(0f, 1.3f, -0.03f);   // juste devant le feutre (face avant à z = -0.025)
+        h.transform.localScale = new Vector3(26f, 22f, 1f);
+
+        // Le point le plus éclairé du spot, en haut du feutre (devant le croupier) : une lueur claire posée sur le feutre
+        Halo chaud = new GameObject("Halo spot (point chaud)").AddComponent<Halo>();
+        chaud.couleur = new Color(1f, 0.97f, 0.88f, 0.22f);
+        chaud.rayonInterieur = 0.05f;
+        chaud.ordre = -18;
+        chaud.transform.position = new Vector3(0f, 1.9f, -0.03f);
+        chaud.transform.localScale = new Vector3(10f, 8f, 1f);
+    }
+
+    // Ombre factice : une tache sombre et floue posée juste devant le feutre (un seul quad, aucune passe d'ombre)
+    static Halo Ombre(string nom, Transform parent, Vector3 position, Vector2 taille)
+    {
+        Halo h = new GameObject(nom).AddComponent<Halo>();
+        h.couleur = new Color(0f, 0f, 0f, 0.5f);
+        h.rayonInterieur = 0.25f;
+        h.ordre = -15;      // après le halo du spot, avant les textes 3D
+        if (parent != null) h.transform.SetParent(parent, false);
+        h.transform.position = parent != null ? parent.position : position;
+        h.transform.localScale = new Vector3(taille.x, taille.y, 1f);
+        return h;
+    }
+
+    static GameObject Statique(GameObject go)
+    {
+        GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+        return go;
     }
 
     static Transform Vide(string nom, Transform parent, Vector3 positionMonde)
