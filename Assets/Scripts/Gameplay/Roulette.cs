@@ -155,7 +155,7 @@ public class Roulette : MonoBehaviour
             if (j < 0) return;
             effetsTour[j] = Effet.Taxe;
             foreach (Renderer r in cubes[j].GetComponentsInChildren<Renderer>())
-                if (r.GetComponent<TextMeshPro>() == null) r.material.color = couleurEfface;
+                if (r.GetComponent<TextMeshPro>() == null) Palette.Peindre(r, couleurEfface);
             etiquettes[j].text = "---";
             etiquettes[j].color = Color.white;
         });
@@ -303,7 +303,7 @@ public class Roulette : MonoBehaviour
                 c.transform.localRotation = Quaternion.Euler(0f, 0f, -milieu * Mathf.Rad2Deg);
                 float largeur = 2f * rayon * Mathf.Sin(da * Mathf.Deg2Rad / 2f) * 0.97f;
                 c.transform.localScale = new Vector3(largeur, 1.3f, 0.1f);
-                c.GetComponent<Renderer>().material.color = couleurs[i];
+                Palette.Peindre(c.GetComponent<Renderer>(), couleurs[i]);   // matériau partagé
             }
 
             float mid = (debut + a / 2f) * Mathf.Deg2Rad;
@@ -350,7 +350,7 @@ public class Roulette : MonoBehaviour
         p.transform.position = centre.position + new Vector3(0f, rayon + 1.05f, -0.2f);
         p.transform.rotation = Quaternion.Euler(0f, 0f, 45f);
         p.transform.localScale = new Vector3(0.45f, 0.45f, 0.1f);
-        p.GetComponent<Renderer>().material.color = Color.white;
+        Palette.Peindre(p.GetComponent<Renderer>(), Color.white);
     }
 
     static string NomCourt(Effet e)

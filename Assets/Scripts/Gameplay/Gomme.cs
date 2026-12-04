@@ -232,7 +232,7 @@ public class Gomme : MonoBehaviour
         Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
         if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
-        else if (rend != null) rend.material.color = Color.Lerp(couleurNormale, couleurAlerte, k);
+        else if (rend != null) Palette.Teinter(rend, Color.Lerp(couleurNormale, couleurAlerte, k));   // sans créer de matériau
     }
 
     void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }

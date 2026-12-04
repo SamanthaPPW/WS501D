@@ -82,6 +82,7 @@ public class HumeurGomme : MonoBehaviour
 
     struct Bouffee { public Transform t; public Vector3 vitesse; public float vie, duree; }
     readonly List<Bouffee> fumee = new List<Bouffee>();
+    Reserve reserveBouffees;   // cubes de fumée créés au chargement, réutilisés
 
     public int Palier => Mathf.Clamp(Mathf.FloorToInt(rage), 0, paliers.Length - 1);
     public bool Furieuse => Palier >= paliers.Length - 1;
@@ -97,6 +98,9 @@ public class HumeurGomme : MonoBehaviour
         if (bouche != null) echelleBouche = bouche.localScale;
         palierAffiche = Palier;
         lisse = Palier;
+        // Fumée : au plus ~14 bouffées par seconde, chacune vit moins d'une seconde
+        reserveBouffees = new Reserve(CreerBouffee, transform.parent);
+        reserveBouffees.Prechauffer(16);
         if (gomme != null)
         {
             gomme.ARi += () => Exprimer(Expression.Rire, dureeRire);
@@ -196,7 +200,7 @@ public class HumeurGomme : MonoBehaviour
 
         Color couleur = Color.Lerp(p.couleur, q.couleur, k);
         if (gomme.sprite != null) gomme.sprite.color = Color.Lerp(Color.white, couleur, 0.5f);
-        else if (rend != null) rend.material.color = couleur;
+        else if (rend != null) Palette.Teinter(rend, couleur, gomme != null ? gomme.lueur : 0f);   // sans créer de matériau
 
         Vector3 decalage = Vector3.zero;
         if (Time.time < finSursaut)
@@ -241,14 +245,11 @@ public class HumeurGomme : MonoBehaviour
         while (reserveFumee >= 1f)
         {
             reserveFumee -= 1f;
-            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(g.GetComponent<Collider>());
-            g.name = "Fumée";
+            GameObject g = reserveBouffees.Prendre();
             g.transform.SetParent(transform.parent, false);   // la caméra : la fumée suit l'écran
             Vector3 tete = transform.localPosition + new Vector3(Random.Range(-0.25f, 0.25f), transform.localScale.y * 0.5f, 0f);
             g.transform.localPosition = tete;
             g.transform.localScale = Vector3.one * Random.Range(0.08f, 0.16f);
-            g.GetComponent<Renderer>().material.color = couleurFumee;
             fumee.Add(new Bouffee { t = g.transform, vitesse = new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0.6f, 1.1f), 0f),
                                     vie = 0f, duree = Random.Range(0.6f, 1f) });
         }
@@ -258,7 +259,7 @@ public class HumeurGomme : MonoBehaviour
             b.vie += Time.deltaTime;
             if (b.t == null || b.vie >= b.duree)
             {
-                if (b.t != null) Destroy(b.t.gameObject);
+                if (b.t != null) reserveBouffees.Rendre(b.t.gameObject);
                 fumee.RemoveAt(i);
                 continue;
             }
@@ -268,5 +269,14 @@ public class HumeurGomme : MonoBehaviour
             if (b.vie > b.duree * 0.6f) b.t.localScale *= 1f - 4f * Time.deltaTime; // ...puis se dissipe
             fumee[i] = b;
         }
+    }
+
+    GameObject CreerBouffee()
+    {
+        GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(g.GetComponent<Collider>());
+        g.name = "Fumée";
+        Palette.Peindre(g.GetComponent<Renderer>(), couleurFumee);
+        return g;
     }
 }
