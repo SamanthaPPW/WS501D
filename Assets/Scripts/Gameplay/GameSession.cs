@@ -139,11 +139,11 @@ public class GameSession : Partie
         StartCoroutine(ProposerHighscore(scoreFinal));
     }
 
-    // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie
+    // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie.
+    // Score négatif (dette) : saisie proposée aussi ; le nom part alors au classement des pires (ClassementPires),
+    // jamais dans celui de la borne (voir HighscoreManager.SetHighscore).
     System.Collections.IEnumerator ProposerHighscore(int score)
     {
-        if (score < 0) yield break;   // scores négatifs (dette) : pas de saisie pour l'instant
-
         float limite = Time.realtimeSinceStartup + 5f;
         while (SceneManager.GetActiveScene().name != sceneHub ||
                Anatidae.HighscoreManager.Instance == null ||
@@ -159,7 +159,7 @@ public class GameSession : Partie
         // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
         if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
 
-        if (Anatidae.HighscoreManager.IsHighscore(score))
+        if (score < 0 || Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
     }
 

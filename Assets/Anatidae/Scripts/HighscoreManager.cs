@@ -12,7 +12,7 @@ namespace Anatidae {
         // Changez cette variable par le nom de votre jeu
         // Ce nom sera le même que le nom du dossier contenant votre build, il ne doit donc pas contenir de caractères spéciaux ni d'espaces
         // Cette variable est utilisée pour stocker les highscores sur le serveur !
-        public static string GameName = "RageCasino";
+        public static string GameName = "CasiNO";
         // Changez cette variable pour définir quand est-ce qu'un score est considéré comme un highscore (top 10 par défaut)
         const int NumHighscores = 10;
 
@@ -142,7 +142,16 @@ namespace Anatidae {
 
         public static IEnumerator SetHighscore(string name, int score)
         {
-            SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie
+            SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie (scores négatifs compris)
+
+            // Rage Casino : un score négatif (dette) ne va jamais dans le classement de la borne (les 10 meilleurs),
+            // mais dans le classement des pires (extradata "pires")
+            if (score < 0)
+            {
+                yield return ClassementPires.Ajouter(name, score);
+                yield break;
+            }
+
             Debug.Log(JsonUtility.ToJson(new HighscoreEntry { name = name, score = score }));
 
             UnityWebRequest request = new UnityWebRequest("http://localhost:3000/api/?game=" + GameName)

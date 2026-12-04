@@ -23,6 +23,10 @@ namespace Anatidae {
         private bool blockInput = false;
         private int highscore = 0;
         private bool envoye = false;   // Rage Casino : un seul envoi par saisie (B1 martelé = plusieurs scores)
+        // Rage Casino : le titre ("Nouveau record !!!") change pour un score négatif (classement des pires)
+        const string TitreDette = "Record de dette !!!";
+        TMP_Text titre;
+        string titreRecord;
 
         void Start()
         {
@@ -43,6 +47,10 @@ namespace Anatidae {
             inputName.text = new string(playerName);
             this.highscore = highscore;
             scoreText.text = highscore.ToString();
+            if (titre == null)
+                foreach (TMP_Text t in GetComponentsInChildren<TMP_Text>(true))
+                    if (t.name == "Title") { titre = t; titreRecord = t.text; break; }
+            if (titre != null) titre.text = highscore < 0 ? TitreDette : titreRecord;
         }
 
         public void FadeoutHighscoreInput()

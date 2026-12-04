@@ -108,7 +108,7 @@ public class GommeBlackjack : MonoBehaviour
             {
                 // Aide : tout se fige au bon moment, on attend la pichenette
                 if (!Figee) { Figee = true; AFige?.Invoke(); }
-                if (Input.GetButtonDown(boutonPichenette)) { contree = true; Figee = false; ADefige?.Invoke(); break; }
+                if (Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees) { contree = true; Figee = false; ADefige?.Invoke(); break; }
                 yield return null;
                 continue;
             }
@@ -116,7 +116,7 @@ public class GommeBlackjack : MonoBehaviour
             transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * (t / duree + 0.3f);
             Colorer(t / duree);
 
-            if (Input.GetButtonDown(boutonPichenette) && !figer)
+            if (Input.GetButtonDown(boutonPichenette) && !figer && !AttractMode.EntreesBloquees)
             {
                 if (t >= duree * partieTropTot) contree = true;
                 else tropTot = true;
