@@ -29,7 +29,7 @@ function diffuser() {
 function valider(c) {
   if (!c || typeof c !== 'object') return { ok: false, erreur: 'corps JSON attendu' };
   if (!ID_VALIDE.test(c.id || '')) return { ok: false, erreur: 'id invalide' };
-  if (!entier(c.jetons, 0, 1e9)) return { ok: false, erreur: 'jetons invalides' };
+  if (!entier(c.jetons, -1e9, 1e9)) return { ok: false, erreur: 'jetons invalides' };
   if (!entier(c.temps, 0, 600)) return { ok: false, erreur: 'temps invalide' };
   if (!entier(c.multiplicateur, 1, 20)) return { ok: false, erreur: 'multiplicateur invalide' };
   if (!entier(c.serie, 0, 10000)) return { ok: false, erreur: 'serie invalide' };

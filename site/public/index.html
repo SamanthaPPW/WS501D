@@ -13,6 +13,7 @@
   <div class="marque"><div class="logo"></div><div>Casi-NO!</div></div>
   <nav aria-label="Navigation">
     <a href="/" aria-current="page">Accueil</a>
+    <a href="/detail.html">Détail</a>
     <a href="/live.html"><span class="pastille"></span>Partie en direct</a>
   </nav>
   <a class="reglages" href="/admin.html">Réglages</a>
@@ -22,7 +23,8 @@
   <div class="entete">
     <div class="titres">
       <h1>Scores et statistiques</h1>
-      <p id="actualise">Borne Anatidae · chargement…</p>
+      <p id="periode">Borne Anatidae · chargement…</p>
+      <p id="actualise"></p>
     </div>
     <div class="actions">
       <a class="bouton principal" href="/live.html">Voir la partie en direct →</a>
@@ -31,44 +33,47 @@
   </div>
 
   <div class="chiffres">
-    <div class="chiffre"><div class="libelle">Parties lancées</div><div class="valeur" id="lancees">-</div><div class="unite">au total</div></div>
+    <div class="chiffre"><div class="libelle">Parties lancées</div><div class="valeur" id="lancees">-</div></div>
     <div class="chiffre"><div class="libelle">Terminées</div><div class="valeur" id="terminees">-</div></div>
     <div class="chiffre"><div class="libelle">Abandonnées</div><div class="valeur" id="abandonnees">-</div><div class="unite">sans fin après 5 min</div></div>
     <div class="chiffre"><div class="libelle">Durée moyenne</div><div class="valeur" id="duree">-</div><div class="unite">min:s</div></div>
     <div class="chiffre"><div class="libelle">Score moyen</div><div class="valeur" id="scoreMoyen">-</div><div class="unite">jetons</div></div>
+    <div class="chiffre"><div class="libelle">Meilleur score</div><div class="valeur" id="meilleur">-</div><div class="unite">jetons</div></div>
+    <div class="chiffre"><div class="libelle">Pire score</div><div class="valeur" id="pire">-</div><div class="unite">jetons</div></div>
   </div>
 
   <div class="deux-colonnes">
-    <div class="large">
+    <div class="large" style="flex-basis:420px">
       <section class="bloc">
-        <div class="tete"><h2>Top 10</h2><span class="discret">Record : <b id="record">-</b></span></div>
-        <div class="defile">
-          <table>
-            <thead><tr><th scope="col">Rang</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Date</th></tr></thead>
-            <tbody id="top10"><tr><td class="vide" colspan="5">Chargement…</td></tr></tbody>
-          </table>
-        </div>
+        <div class="tete"><h2>Top 5 des meilleurs scores</h2></div>
+        <div class="defile"><table>
+          <thead><tr><th scope="col">Rang</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Date</th></tr></thead>
+          <tbody id="meilleurs"><tr><td class="vide" colspan="5">Chargement…</td></tr></tbody>
+        </table></div>
       </section>
     </div>
-    <div class="etroit">
+    <div class="large" style="flex-basis:420px">
       <section class="bloc">
-        <div class="tete"><h2>Parties par jour</h2><span class="discret">7 jours</span></div>
-        <div id="barres" class="barres" role="img" aria-label="Parties lancées par jour sur 7 jours"></div>
-      </section>
-      <section class="bloc">
-        <div class="tete"><h2>Répartition des fins</h2></div>
-        <div id="repartition" class="repartition" role="img" aria-label="Répartition des fins de partie"><div class="temps" style="width:0"></div><div class="ruine" style="flex:1 1 0"></div></div>
-        <div class="legende">
-          <span><span class="carre" style="background:#2F4A66"></span><b>Temps écoulé</b> · <span id="nTemps">0</span></span>
-          <span><span class="carre" style="background:#A9B4C2"></span><b>Ruine</b> · <span id="nRuine">0</span></span>
-        </div>
-        <p class="discret" style="margin:0">Ruine : solde à 0 jeton ou moins quand le chrono s'arrête.</p>
+        <div class="tete"><h2>Top 5 des pires scores</h2></div>
+        <div class="defile"><table>
+          <thead><tr><th scope="col">Rang</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Date</th></tr></thead>
+          <tbody id="pires"><tr><td class="vide" colspan="5">Chargement…</td></tr></tbody>
+        </table></div>
       </section>
     </div>
   </div>
+
+  <section class="bloc">
+    <div class="tete"><h2>Parties lancées par mois</h2><span class="discret">12 derniers mois · cliquez sur un mois pour voir son détail</span></div>
+    <div class="graphique" id="graphique" role="group" aria-label="Parties lancées par mois sur les 12 derniers mois">
+      <div class="axe-y" id="axeY"></div>
+      <div class="zone"><div id="lignes"></div><div class="colonnes" id="colonnes"></div></div>
+      <div class="mois" id="mois"></div>
+    </div>
+  </section>
 </main>
 
-<footer class="site"><span>Les noms et les scores sont publics. Aucun compte joueur.</span><a href="/admin.html">Réglages (administrateur)</a></footer>
+<footer class="site"><span>Les noms et les scores sont publics. Aucun compte joueur. Les parties de plus de 12 mois sont supprimées.</span><a href="/admin.html">Réglages (administrateur)</a></footer>
 
 <script>
   const $ = (id) => document.getElementById(id);
@@ -77,70 +82,87 @@
     const t = Math.round(s || 0);
     return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
   };
-  const dateFr = (iso) => {
-    const d = new Date(iso);
-    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  };
-  const jourCourt = (iso) => {
-    const j = new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
-    return j.charAt(0).toUpperCase() + j.slice(1);
-  };
+  let fuseau = 'Europe/Paris';
+  const dateFr = (iso) => new Date(iso).toLocaleDateString('fr-FR', { timeZone: fuseau });
   const el = (tag, texte, classe) => {
     const e = document.createElement(tag);
     if (texte !== undefined) e.textContent = texte;
     if (classe) e.className = classe;
     return e;
   };
+  const dateMois = (m) => { const [a, n] = m.split('-').map(Number); return new Date(Date.UTC(a, n - 1, 15)); };
+  const moisCourt = (m) => dateMois(m).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+  const moisLong = (m) => dateMois(m).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const score = (n) => (n === null || n === undefined ? '—' : nombre(n));
 
   let derniereMaj = 0;
   let enErreur = false;
 
-  function afficherStats(s) {
-    $('lancees').textContent = nombre(s.lancees);
-    $('terminees').textContent = nombre(s.terminees);
-    $('abandonnees').textContent = nombre(s.abandonnees);
-    $('duree').textContent = mmss(s.dureeMoyenne);
-    $('scoreMoyen').textContent = nombre(s.scoreMoyen);
-    $('record').textContent = nombre(s.meilleurScore) + ' jetons';
-
-    // Parties par jour (le dernier jour, aujourd'hui, est en foncé)
-    const max = Math.max(1, ...s.parJour.map((j) => j.parties));
-    const barres = $('barres');
-    barres.replaceChildren();
-    s.parJour.forEach((j, i) => {
-      const col = el('div', undefined, 'col' + (i === s.parJour.length - 1 ? ' aujourdhui' : ''));
-      col.append(el('div', nombre(j.parties), 'nb'));
-      const fut = el('div', undefined, 'fut');
-      fut.style.height = Math.round((j.parties / max) * 120) + 'px';
-      col.append(fut, el('div', jourCourt(j.jour), 'jour'));
-      barres.append(col);
-    });
-
-    // Répartition des fins
-    const { temps, ruine } = s.raisons;
-    const total = temps + ruine;
-    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
-    $('repartition').firstElementChild.style.width = (total ? (temps / total) * 100 : 0) + '%';
-    $('nTemps').textContent = nombre(temps) + ' (' + pct(temps) + ' %)';
-    $('nRuine').textContent = nombre(ruine) + ' (' + pct(ruine) + ' %)';
-  }
-
-  function afficherScores(liste) {
-    const corps = $('top10');
+  function tableau(corps, liste) {
     corps.replaceChildren();
     if (!liste.length) {
-      const tr = el('tr');
-      const td = el('td', 'Aucun score pour l\'instant.', 'vide');
-      td.colSpan = 5;
-      tr.append(td);
-      corps.append(tr);
+      const tr = el('tr'); const td = el('td', 'Aucune partie terminée pour l\'instant.', 'vide'); td.colSpan = 5;
+      tr.append(td); corps.append(tr);
       return;
     }
     liste.forEach((p, i) => {
       const tr = el('tr', undefined, i === 0 ? 'premier' : '');
-      tr.append(el('td', String(i + 1)), el('td', p.nom, 'nom'), el('td', nombre(p.score), 'num'), el('td', mmss(p.duree), 'num'), el('td', dateFr(p.date)));
+      tr.append(el('td', String(i + 1)), el('td', p.nom, 'nom'), el('td', nombre(p.score), 'num' + (p.score < 0 ? ' neg' : '')), el('td', mmss(p.duree), 'num'), el('td', dateFr(p.date)));
       corps.append(tr);
     });
+  }
+
+  // Axe vertical : graduations de 50 en 50 tant que le graphique reste lisible (6 graduations), puis par pas plus grands
+  function pasGraduation(max) {
+    for (const pas of [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 50000]) if (Math.ceil(max / pas) <= 6) return pas;
+    return 100000;
+  }
+
+  function graphique(parMois, courant) {
+    const max = Math.max(0, ...parMois.map((m) => m.parties));
+    const pas = pasGraduation(max);
+    const haut = Math.max(1, Math.ceil(max / pas)) * pas;
+
+    const axe = $('axeY'); axe.replaceChildren();
+    const lignes = $('lignes'); lignes.replaceChildren();
+    for (let v = 0; v <= haut; v += pas) {
+      const s = el('span', nombre(v)); s.style.bottom = (v / haut) * 100 + '%'; axe.append(s);
+      if (v > 0) { const l = el('div', undefined, 'ligne'); l.style.bottom = (v / haut) * 100 + '%'; lignes.append(l); }
+    }
+
+    const colonnes = $('colonnes'); colonnes.replaceChildren();
+    const mois = $('mois'); mois.replaceChildren();
+    parMois.forEach((m, i) => {
+      const a = document.createElement('a');
+      a.href = '/detail.html?mois=' + m.mois;
+      a.className = 'colonne' + (m.mois === courant ? ' courant' : '');
+      a.title = moisLong(m.mois) + ' : ' + m.parties + (m.parties > 1 ? ' parties' : ' partie');
+      a.setAttribute('aria-label', a.title);
+      const fut = el('div', undefined, 'fut'); fut.style.height = (m.parties / haut) * 100 + '%';
+      a.append(el('div', m.parties ? nombre(m.parties) : '', 'nb'), fut);
+      colonnes.append(a);
+
+      const e = el('div', moisCourt(m.mois));
+      if (i === 0 || m.mois.endsWith('-01')) e.append(el('small', m.mois.slice(0, 4)));
+      mois.append(e);
+    });
+  }
+
+  function afficherStats(s) {
+    fuseau = s.fuseau || fuseau;
+    $('periode').textContent = 'Borne Anatidae · parties des 12 derniers mois (' + moisLong(s.periode.de) + ' à ' + moisLong(s.periode.a) + ')';
+    $('lancees').textContent = nombre(s.lancees);
+    $('terminees').textContent = nombre(s.terminees);
+    $('abandonnees').textContent = nombre(s.abandonnees);
+    $('duree').textContent = mmss(s.dureeMoyenne);
+    $('scoreMoyen').textContent = score(s.terminees ? s.scoreMoyen : null);
+    $('meilleur').textContent = score(s.meilleurScore);
+    $('pire').textContent = score(s.pireScore);
+    $('pire').className = 'valeur' + (s.pireScore < 0 ? ' neg' : '');
+    $('scoreMoyen').className = 'valeur' + (s.terminees && s.scoreMoyen < 0 ? ' neg' : '');
+    tableau($('meilleurs'), s.meilleurs);
+    tableau($('pires'), s.pires);
+    graphique(s.parMois, s.periode.a);
   }
 
   function afficherEtat(live) {
@@ -153,9 +175,7 @@
     const p = $('actualise');
     if (enErreur) { p.textContent = 'Connexion au site perdue · nouvel essai dans quelques secondes'; p.className = 'erreur'; return; }
     p.className = '';
-    if (!derniereMaj) { p.textContent = 'Borne Anatidae · chargement…'; return; }
-    const age = Math.max(0, Math.round((Date.now() - derniereMaj) / 1000));
-    p.textContent = 'Borne Anatidae · actualisé il y a ' + age + ' s (toutes les 5 s)';
+    p.textContent = derniereMaj ? 'Actualisé il y a ' + Math.max(0, Math.round((Date.now() - derniereMaj) / 1000)) + ' s (toutes les 5 s)' : '';
   }
 
   async function lire(url) {
@@ -166,9 +186,8 @@
 
   async function rafraichir() {
     try {
-      const [stats, scores, live] = await Promise.all([lire('/api/stats'), lire('/api/scores?limit=10'), lire('/api/live')]);
+      const [stats, live] = await Promise.all([lire('/api/stats'), lire('/api/live')]);
       afficherStats(stats);
-      afficherScores(scores);
       afficherEtat(live);
       derniereMaj = Date.now();
       enErreur = false;
