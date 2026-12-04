@@ -10,6 +10,8 @@ const DELAI_INACTIF_MS = parseInt(process.env.LIVE_INACTIF_MS, 10) || 8000; // s
 const entier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 let idCourant = null;
+let idDerniere = null;   // partie du dernier score affiché (pour y rattacher le nom saisi après coup)
+let derniereMemo = null; // dernier score connu, conservé quand le jeu ne donne plus de nouvelles
 let courant = { actif: false, derniere: null };
 let derniereMaj = 0;
 const spectateurs = new Set();
@@ -59,11 +61,23 @@ function mettreAJour(id, etat) {
 }
 
 // La partie dont l'id est donné vient de se terminer (les envois d'une ancienne partie sont ignorés)
-function terminer(id, score, raison) {
+function terminer(id, score, raison, duree) {
   if (id !== idCourant) return;
-  courant = { actif: false, derniere: { score, raison } };
+  derniereMemo = { score, raison, duree: typeof duree === 'number' ? duree : null, nom: null };
+  idDerniere = id;
+  courant = { actif: false, derniere: derniereMemo };
   idCourant = null;
   diffuser();
+}
+
+// Le joueur a saisi son nom après la fin de la partie : on le rattache au dernier score affiché
+function nommer(id, nom) {
+  if (id !== idDerniere || !derniereMemo || derniereMemo.nom) return;
+  derniereMemo = { ...derniereMemo, nom };
+  if (!courant.actif) {
+    courant = { actif: false, derniere: derniereMemo };
+    diffuser();
+  }
 }
 
 function flux(req, res) {
@@ -83,7 +97,7 @@ function flux(req, res) {
 // Le jeu ne donne plus de nouvelles (borne éteinte, retour au menu après 60 s) : la partie est considérée finie
 setInterval(() => {
   if (courant.actif && Date.now() - derniereMaj > DELAI_INACTIF_MS) {
-    courant = { actif: false, derniere: null };
+    courant = { actif: false, derniere: derniereMemo };
     idCourant = null;
     diffuser();
   }
@@ -94,4 +108,4 @@ setInterval(() => {
   for (const res of spectateurs) res.write(': ping\n\n');
 }, 15000).unref();
 
-module.exports = { valider, mettreAJour, terminer, flux, etat: publique, spectateurs };
+module.exports = { valider, mettreAJour, terminer, nommer, flux, etat: publique, spectateurs };

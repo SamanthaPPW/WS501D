@@ -95,7 +95,7 @@ app.post('/api/parties/:id/fin', exigerCleJeu, (req, res) => {
   p.duree = Math.round(duree * 10) / 10;
   p.raison = raison;
   sauver();
-  live.terminer(p.id, score, raison);
+  live.terminer(p.id, score, raison, p.duree);
   res.json({ success: true });
 });
 
@@ -108,6 +108,7 @@ app.post('/api/parties/:id/nom', exigerCleJeu, (req, res) => {
   if (!p.nom) {
     p.nom = nom;
     sauver();
+    live.nommer(p.id, nom);
   }
   res.json({ success: true });
 });
@@ -186,7 +187,8 @@ app.get('/api/admin/verif', exigerAdmin, (req, res) => res.json({ success: true 
 app.post('/api/live', exigerCleJeu, (req, res) => {
   const v = live.valider(req.body);
   if (!v.ok) return res.status(400).json({ error: v.erreur });
-  live.mettreAJour(v.id, v.etat);
+  // le plafond du multiplicateur vient des réglages du site (affiché "plafond x5" sur la page en direct)
+  live.mettreAJour(v.id, { ...v.etat, plafond: reglages.lire().multiplicateurMax });
   res.json({ success: true });
 });
 
