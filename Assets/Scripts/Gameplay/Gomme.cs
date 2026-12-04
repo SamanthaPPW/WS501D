@@ -8,7 +8,7 @@ using UnityEngine;
 //   1. elle tremble et rougit (le joueur la voit venir, sans jauge) ;
 //   2. si le joueur appuie sur Pichenette dans la 2e partie de l'alerte → elle rebondit, rien n'est effacé ;
 //   3. s'il appuie trop tôt (spam) ou pas du tout → elle efface, et rétrécit.
-// Sa taille est gardée dans GameSession : plus elle a travaillé, plus elle est petite,
+// Sa taille est gardée dans la partie (Partie : vraie partie ou entraînement) : plus elle a travaillé, plus elle est petite,
 // et plus son alerte est courte (donc plus dure à contrer).
 public class Gomme : MonoBehaviour
 {
@@ -52,7 +52,7 @@ public class Gomme : MonoBehaviour
         echelleBase = transform.localScale;
         rend = GetComponent<Renderer>();
         couleurNormale = GameConfig.CouleurGomme(couleurNormale);   // couleur réglée sur le site
-        generationVue = GameSession.Get().GenerationGomme;
+        generationVue = Partie.Active != null ? Partie.Active.GenerationGomme : 0;
         AppliquerTaille();
         Colorer(0f);
         Pose(poseNormale);
@@ -64,8 +64,8 @@ public class Gomme : MonoBehaviour
     // alerteMin > 0 : durée d'alerte jamais plus courte que ça pour CETTE attaque (ex. machine à sous)
     public void Attaquer(Action siSabotage, Action siContree = null, string annonce = null, float facteurAlerte = 1f, bool lectureAvant = false, float alerteMin = 0f)
     {
-        GameSession s = GameSession.Get();
-        if (Occupee || !s.EnCours || !s.GommePresente()) return;
+        Partie s = Partie.Active;   // ne crée jamais de partie (plus de session fantôme, bug B2)
+        if (s == null || Occupee || !s.EnCours || !s.GommePresente()) return;
         if (s.EffetTour == GameSession.Effet.Museliere) return;   // bonus de la roue
         StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte, lectureAvant, alerteMin));
     }
@@ -73,7 +73,7 @@ public class Gomme : MonoBehaviour
     IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte, bool lectureAvant, float alerteMin)
     {
         Occupee = true;
-        GameSession session = GameSession.Get();
+        Partie session = Partie.Active;
 
         // Plus elle est usée, plus elle est rapide ; et chaque nouvelle gomme est 15 % plus rapide que la précédente
         float duree = dureeAlerteBase * GameConfig.FacteurAlerte * Mathf.Lerp(0.45f, 1f, session.TailleGomme) * Mathf.Pow(0.85f, session.GenerationGomme)
@@ -119,7 +119,7 @@ public class Gomme : MonoBehaviour
             transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * force;
             Colorer(fenetre ? 1f : 0.45f);
 
-            if (Input.GetButtonDown(boutonPichenette))
+            if (Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees)
             {
                 if (t >= duree * partieTropTot) contree = true;
                 else tropTot = true;
@@ -192,20 +192,22 @@ public class Gomme : MonoBehaviour
         {
             float k = Mathf.Sin(t / d * Mathf.PI);
             transform.localPosition = positionRepos + new Vector3(-0.5f, 0f, -0.3f) * k;
-            transform.localScale = echelleBase * GameSession.Get().TailleGomme * (1f + 0.3f * k);
+            transform.localScale = echelleBase * TailleActuelle * (1f + 0.3f * k);
             yield return null;
         }
         transform.localPosition = positionRepos;
     }
 
-    void AppliquerTaille() => transform.localScale = echelleBase * GameSession.Get().TailleGomme;
+    void AppliquerTaille() => transform.localScale = echelleBase * TailleActuelle;
+    static float TailleActuelle => Partie.Active != null ? Partie.Active.TailleGomme : 1f;
 
     int generationVue;
 
     void Update()
     {
         if (Occupee) return;
-        GameSession s = GameSession.Get();
+        Partie s = Partie.Active;
+        if (s == null) return;      // pas de partie : elle attend (elle n'en crée surtout pas une)
         s.GommePresente();          // fait arriver la nouvelle gomme quand c'est l'heure
         AppliquerTaille();          // taille 0 = invisible
         if (s.GenerationGomme != generationVue)
@@ -227,7 +229,7 @@ public class Gomme : MonoBehaviour
     void Colorer(float k)
     {
         // Au repos, elle rougit déjà selon sa colère
-        GameSession s = GameSession.Instance;
+        Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
         if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
         else if (rend != null) rend.material.color = Color.Lerp(couleurNormale, couleurAlerte, k);

@@ -1,11 +1,11 @@
 {
-  "name": "Rage Casino",
-  "description": "Un casino truqué par une gomme saboteuse. Contre-la, ou rage.",
-  "creator": "[noms du groupe]",
+  "name": "Casi-NO!",
+  "description": "Un jeu de casino où vous ne pouvez pas gagner. Vous êtes sûr de perdre à chaque fois.",
+  "creator": "Sam, Tristan, Ethan",
   "year": 2026,
-  "type": "Casino / Rage",
+  "type": "Jeux d'argents",
   "players": "1",
-  "catchphrase": "La maison gagne toujours... sauf si tu la contres.",
+  "catchphrase": "Ne jouez pas, vous allez perdre.",
   "config": {
     "scoreType": "score",
     "scoreUnit": "",

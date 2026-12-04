@@ -52,9 +52,10 @@ public class CasinoCamera : MonoBehaviour
     {
         indexHub = indexJouer;
 
-        // Retour d'un mini-jeu pendant une partie : on se replace directement devant la machine
+        // Retour d'un mini-jeu pendant une partie (ou d'un entraînement, ou de l'écran titre sans avoir joué) :
+        // on se replace directement devant la machine. Partie terminée : Terminer() a remis machineDeRetour à -1.
         if (machineDeRetour >= 0 && machineDeRetour < vuesMachines.Length &&
-            GameSession.Instance != null && GameSession.Instance.EnCours)
+            (GameSession.Instance == null || GameSession.Instance.EnCours))
         {
             dansCasino = true;
             indexMachine = machineDeRetour;
@@ -80,6 +81,9 @@ public class CasinoCamera : MonoBehaviour
 
         // Saisie du nom en cours (mêmes boutons) : le hub ne doit pas réagir
         if (Anatidae.HighscoreManager.IsHighscoreInputScreenShown) return;
+
+        // Démonstration affichée, ou l'entrée qui vient de l'arrêter n'est pas encore relâchée : rien ne bouge
+        if (AttractMode.EntreesBloquees) return;
 
         LireEntrees();
     }

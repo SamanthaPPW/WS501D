@@ -23,6 +23,7 @@ public class Manette
         if (frameLue == Time.frameCount) return dernier;
         frameLue = Time.frameCount;
         dernier = Vector2Int.zero;
+        if (AttractMode.EntreesBloquees) return dernier;   // démonstration (attract mode) : rien ne passe au jeu
 
         float x = Input.GetAxisRaw(axeH), y = Input.GetAxisRaw(axeV);
         bool auRepos = Mathf.Abs(x) < deadZone && Mathf.Abs(y) < deadZone;

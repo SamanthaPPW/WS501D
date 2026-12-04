@@ -1,39 +1,24 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// La partie en cours : chrono, jetons, série de victoires, taille de la gomme.
-// Survit aux changements de scène (DontDestroyOnLoad).
+// La vraie partie : chrono, jetons, série de victoires, taille de la gomme (le jeu lui-même est dans Partie).
+// Survit aux changements de scène (DontDestroyOnLoad). Une seule à la fois.
 // Pas besoin de la poser dans une scène : GameSession.Get() la crée au premier appel
 // (donc au lancement du premier mini-jeu, ce qui démarre le chrono).
-public class GameSession : MonoBehaviour
+// Après la fin : écran de fin quelques secondes, puis elle se détruit pour libérer la place au joueur suivant.
+public class GameSession : Partie
 {
     public static GameSession Instance { get; private set; }
 
     [Header("Réglages de partie")]
     public int jetonsDepart = 100;
     public float dureePartie = 180f;        // entre 120 et 300 s
-    public int multiplicateurMax = 5;
-    public float usureParSabotage = 0.14f;  // taille perdue à chaque sabotage réussi (≈ 7 sabotages pour la finir)
-    public float delaiNouvelleGomme = 25f;  // secondes avant qu'une gomme neuve arrive
-    public float usureParPichenette = 0.05f; // elle s'abîme aussi en rebondissant (mais moins)
-    public int colereMax = 6;
-    public string sceneHub = "Casino";
     public float dureeEcranFin = 6f;
 
-    public int Jetons { get; private set; }
     public float TempsRestant { get; private set; }
-    public int Serie { get; private set; }                  // victoires d'affilée
-    public int Multiplicateur => EffetTour == Effet.SerieBloquee ? 1 : Mathf.Min(1 + Serie, multiplicateurMax);
-    public float TailleGomme { get; private set; } = 1f;   // 1 = neuve, 0 = usée jusqu'au bout (disparue)
-    public int GenerationGomme { get; private set; }        // 0 = la première, chaque nouvelle est plus rapide
-    public int ColereGomme { get; private set; }            // +1 par pichenette reçue, retombe à 0 quand elle sabote
-    // À ajouter à la chance d'attaque dans chaque jeu : plus elle est en colère, plus elle attaque
-    public float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f) + GameConfig.BonusChance;
-    float gommeDisparueA;
-    public int ToursJoues { get; private set; }             // tous jeux confondus
-    public bool EnCours { get; private set; }
-    // Cran de mise retenu pour toute la partie et partagé entre les jeux (évite de la régler à chaque tour)
-    public int IndexMise { get; set; } = 1;
+    bool enCours;
+    public override bool EnCours => enCours;
+    public override float BonusChanceGomme => base.BonusChanceGomme + GameConfig.BonusChance;
 
     float finAffichee = -1f;
     int scoreFinal;
@@ -60,12 +45,17 @@ public class GameSession : MonoBehaviour
         Jetons = jetonsDepart;
         TempsRestant = dureePartie;
         SiteStats.DebutPartie();   // site du jeu : une partie est lancée
-        EnCours = true;
+        enCours = true;
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     void Update()
     {
-        if (!EnCours)
+        if (!enCours)
         {
             // Écran de fin affiché quelques secondes, puis on libère pour le joueur suivant
             if (finAffichee >= 0f && Time.time - finAffichee > dureeEcranFin)
@@ -77,70 +67,8 @@ public class GameSession : MonoBehaviour
         }
 
         TempsRestant -= Time.deltaTime;
+        EcoulerEffet(Time.deltaTime);
         if (TempsRestant <= 0f) Terminer();
-    }
-
-    // --- Argent ---
-
-    public bool PeutMiser(int mise) => EnCours && mise > 0 && Jetons >= mise;
-
-    public bool Miser(int mise)
-    {
-        if (!PeutMiser(mise)) return false;
-        DebuterTour(mise);
-        return true;
-    }
-
-    // Comme Miser, mais accepte de passer sous zéro (dette). Utilisé par le blackjack.
-    public bool MiserADette(int mise)
-    {
-        if (!EnCours || mise <= 0) return false;
-        DebuterTour(mise);
-        return true;
-    }
-
-    // Petit coût hors mise qui peut endetter (ex. options du blackjack)
-    public bool PayerADette(int montant)
-    {
-        if (!EnCours || montant < 0) return false;
-        Jetons -= montant;
-        return true;
-    }
-
-    void DebuterTour(int mise)
-    {
-        Jetons -= mise;
-        ToursJoues++;
-        // Un tour commence : il profite (ou souffre) de l'effet de la roue, s'il en reste
-        if (ToursEffet > 0)
-        {
-            EffetTour = EffetEnAttente;
-            ToursEffet--;
-            if (ToursEffet == 0) EffetEnAttente = Effet.Aucun;
-        }
-        else EffetTour = Effet.Aucun;
-    }
-
-    // Petit coût hors mise (ex. décaler un rouleau)
-    public bool Payer(int montant)
-    {
-        if (!EnCours || Jetons < montant) return false;
-        Jetons -= montant;
-        return true;
-    }
-
-    // Ajoute des jetons tels quels (le multiplicateur est appliqué par le mini-jeu avant)
-    public void Encaisser(int montant)
-    {
-        if (!EnCours) return;
-        Jetons += montant;
-    }
-
-    public void Victoire()
-    {
-        Serie++;
-        Sons.Jouer(Son.Gain);
-        TenterAttaqueScore();
     }
 
     // --- Le gros pic de rage : la gomme efface un chiffre du score ---
@@ -154,6 +82,8 @@ public class GameSession : MonoBehaviour
     bool scoreDejaAttaque;
     string flash;
     float finFlash;
+
+    protected override void ApresVictoire() => TenterAttaqueScore();
 
     void TenterAttaqueScore()
     {
@@ -187,150 +117,12 @@ public class GameSession : MonoBehaviour
         finFlash = Time.time + 3f;
     }
 
-    // misePerdue : sert à l'Assurance (remboursée à moitié) et à la Double peine (perdue une 2e fois)
-    public void Defaite(int misePerdue = 0)
-    {
-        if (EffetTour != Effet.SerieProtegee) Serie = 0;
-        if (EffetTour == Effet.Assurance) Jetons += misePerdue / 2;
-        // La dette est permise : la double peine peut faire passer sous zéro
-        // (avant : Mathf.Min(Jetons, ...) qui, avec un solde négatif, aurait AJOUTÉ des jetons)
-        if (EffetTour == Effet.DoublePeine) Jetons -= misePerdue;
-        Sons.Jouer(Son.Perte);
-        // Plus de fin de partie à 0 jeton : seul le chrono arrête la partie
-    }
-
-    // --- Effets de la roue des bonus ---
-    // La roue donne UN effet pour un certain nombre de tours (tours joués sur les autres machines).
-    // Tant qu'il en reste, la roue est fermée (pas d'empilement).
-
-    public enum Effet { Aucun, Jackpot, Taxe, SerieProtegee, SerieBloquee, Assurance, DoublePeine, Museliere, GommeEnragee }
-
-    public Effet EffetEnAttente { get; private set; }   // effet des prochains tours
-    public int ToursEffet { get; private set; }          // tours restants
-    public Effet EffetTour { get; private set; }         // effet appliqué au tour en cours
-    public bool RoueOuverte => ToursEffet <= 0;
-
-    public void DonnerEffet(Effet e, int tours)
-    {
-        EffetEnAttente = e;
-        ToursEffet = tours;
-    }
-
-    public static string NomEffet(Effet e)
-    {
-        switch (e)
-        {
-            case Effet.Jackpot: return "JACKPOT : gains x2";
-            case Effet.Taxe: return "TAXE : la gomme prend la moitié des gains";
-            case Effet.SerieProtegee: return "SÉRIE PROTÉGÉE : perdre ne casse pas la série";
-            case Effet.SerieBloquee: return "SÉRIE BLOQUÉE : multiplicateur figé à x1";
-            case Effet.Assurance: return "ASSURANCE : moitié de la mise rendue si tu perds";
-            case Effet.DoublePeine: return "DOUBLE PEINE : tu perds 2 fois ta mise";
-            case Effet.Museliere: return "MUSELIÈRE : la gomme n'attaque plus";
-            case Effet.GommeEnragee: return "GOMME ENRAGÉE : elle attaque tout le temps";
-            default: return "";
-        }
-    }
-
-    public static bool EstBonus(Effet e) =>
-        e == Effet.Jackpot || e == Effet.SerieProtegee || e == Effet.Assurance || e == Effet.Museliere;
-
-    public static Effet Miroir(Effet e)
-    {
-        switch (e)
-        {
-            case Effet.Jackpot: return Effet.Taxe;
-            case Effet.SerieProtegee: return Effet.SerieBloquee;
-            case Effet.Assurance: return Effet.DoublePeine;
-            case Effet.Museliere: return Effet.GommeEnragee;
-            default: return e;
-        }
-    }
-
-    // À appliquer à chaque gain (après le multiplicateur)
-    public int GainAvecEffets(int gain)
-    {
-        if (EffetTour == Effet.Jackpot) return gain * 2;
-        if (EffetTour == Effet.Taxe) return gain / 2;
-        return gain;
-    }
-
-    // --- Chauffe des machines ---
-    // Chaque tour joué sur une machine la fait chauffer (elle devient plus dure).
-    // Elle refroidit toute seule avec le temps, même quand on n'est pas devant.
-
-    [Header("Chauffe des machines")]
-    public float chauffeParTour = 1f;
-    public float refroidissementParSeconde = 0.05f;   // -1 cran toutes les 20 s
-    public float chauffeMax = 10f;
-
-    struct Chauffe { public float valeur, temps; }
-    readonly System.Collections.Generic.Dictionary<string, Chauffe> chauffes =
-        new System.Collections.Generic.Dictionary<string, Chauffe>();
-
-    public float Chaleur(string machine)
-    {
-        if (!chauffes.TryGetValue(machine, out Chauffe c)) return 0f;
-        return Mathf.Max(0f, c.valeur - (Time.time - c.temps) * refroidissementParSeconde);
-    }
-
-    public void Chauffer(string machine)
-    {
-        float v = Mathf.Min(chauffeMax, Chaleur(machine) + chauffeParTour);
-        chauffes[machine] = new Chauffe { valeur = v, temps = Time.time };
-    }
-
-    // Ligne à afficher dans le jeu : "Chauffe : ######...." en couleur
-    public string TexteChaleur(string machine)
-    {
-        int n = Mathf.RoundToInt(Chaleur(machine));
-        if (n == 0) return "<color=#88CC88>Machine froide</color>";
-        string couleur = n < 4 ? "#F2CC4E" : n < 7 ? "#FF8800" : "#FF2020";
-        return $"<color={couleur}>Chauffe : {new string('#', n)}{new string('.', (int)chauffeMax - n)}</color>";
-    }
-
-    // --- Gomme ---
-
-    public void GommeAAgi()
-    {
-        ColereGomme = 0;                // elle s'est défoulée
-        Usure(usureParSabotage);
-    }
-
-    public void GommeContree()
-    {
-        ColereGomme = Mathf.Min(colereMax, ColereGomme + 1);
-        Usure(usureParPichenette);
-    }
-
-    void Usure(float quantite)
-    {
-        TailleGomme -= quantite;
-        if (TailleGomme <= 0.1f)
-        {
-            TailleGomme = 0f;           // usée : elle disparaît
-            gommeDisparueA = Time.time;
-        }
-    }
-
-    // Vrai si une gomme est là. Si elle a disparu depuis assez longtemps, une neuve arrive.
-    public bool GommePresente()
-    {
-        if (TailleGomme > 0f) return true;
-        if (Time.time - gommeDisparueA < delaiNouvelleGomme) return false;
-        TailleGomme = 1f;
-        GenerationGomme++;
-        ColereGomme = 0;
-        return true;
-    }
-
-
     // --- Fin ---
 
     public void Terminer()
     {
-        if (!EnCours) return;
-        EnCours = false;
+        if (!enCours) return;
+        enCours = false;
         TempsRestant = 0f;
         scoreFinal = Jetons;
         SiteStats.FinPartie(scoreFinal, Jetons <= 0);   // site du jeu : partie terminée
@@ -347,11 +139,11 @@ public class GameSession : MonoBehaviour
         StartCoroutine(ProposerHighscore(scoreFinal));
     }
 
-    // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie
+    // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie.
+    // Score négatif (dette) : saisie proposée aussi ; le nom part alors au classement des pires (ClassementPires),
+    // jamais dans celui de la borne (voir HighscoreManager.SetHighscore).
     System.Collections.IEnumerator ProposerHighscore(int score)
     {
-        if (score < 0) yield break;   // scores négatifs (dette) : pas de saisie pour l'instant
-
         float limite = Time.realtimeSinceStartup + 5f;
         while (SceneManager.GetActiveScene().name != sceneHub ||
                Anatidae.HighscoreManager.Instance == null ||
@@ -364,7 +156,10 @@ public class GameSession : MonoBehaviour
         if (!Anatidae.HighscoreManager.HasFetchedHighscores)
             yield return Anatidae.HighscoreManager.FetchHighscores();
 
-        if (Anatidae.HighscoreManager.IsHighscore(score))
+        // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
+
+        if (score < 0 || Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
     }
 
@@ -372,23 +167,31 @@ public class GameSession : MonoBehaviour
     int frameRetourHub = -10;
     public void RetourHubSiTerminee()
     {
-        if (EnCours || SceneManager.GetActiveScene().name == sceneHub) return;
+        if (enCours || SceneManager.GetActiveScene().name == sceneHub) return;
         if (Time.frameCount - frameRetourHub < 2) return;   // chargement déjà demandé (ex. par Terminer)
         frameRetourHub = Time.frameCount;
         SceneManager.LoadScene(sceneHub);
     }
 
-    // --- Première visite (ex. intro d'un mini-jeu, une seule fois par joueur) ---
-
-    readonly System.Collections.Generic.HashSet<string> visites = new System.Collections.Generic.HashSet<string>();
-
-    // Vrai la première fois seulement (pour ce joueur / cette partie)
-    public bool PremiereVisite(string cle) => visites.Add(cle);
-
     // --- HUD provisoire (à remplacer par l'UI des créas) ---
 
-    // Vrai quand le mini-jeu affiche lui-même chrono, solde et multiplicateur (le blackjack). Faux par défaut.
-    [System.NonSerialized] public bool masquerHUD;
+    // Mini-jeux qui affichent eux-mêmes chrono, solde et multiplicateur (le blackjack) : tant qu'il y en a un
+    // dans la scène, le HUD provisoire ne dessine que le flash du score effacé.
+    // Statique (et non porté par la session) : ne dépend ni de l'ordre Start / OnDestroy entre deux scènes,
+    // ni de la session que le mini-jeu a trouvée en arrivant (sinon HUD dessiné deux fois, superposé).
+    static readonly System.Collections.Generic.HashSet<Object> hudsExternes = new System.Collections.Generic.HashSet<Object>();
+    public static void HudExterne(Object qui, bool present)
+    {
+        if (present) hudsExternes.Add(qui); else hudsExternes.Remove(qui);
+    }
+    static bool MasquerHUD
+    {
+        get
+        {
+            hudsExternes.RemoveWhere(o => o == null);
+            return hudsExternes.Count > 0;
+        }
+    }
 
     void OnGUI()
     {
@@ -399,7 +202,7 @@ public class GameSession : MonoBehaviour
             styleGros = new GUIStyle(style) { fontSize = 64, alignment = TextAnchor.MiddleCenter };
         }
 
-        if (EnCours && masquerHUD)
+        if (enCours && MasquerHUD)
         {
             // Le mini-jeu dessine son propre HUD : on ne garde que le flash du score effacé
             if (Time.time < finFlash)
@@ -409,7 +212,7 @@ public class GameSession : MonoBehaviour
                 styleGros.normal.textColor = Color.white;
             }
         }
-        else if (EnCours)
+        else if (enCours)
         {
             int s = Mathf.CeilToInt(TempsRestant);
             Color creme = new Color(0.95f, 0.91f, 0.85f), dore = GameConfig.CouleurAccent(new Color(0.95f, 0.80f, 0.30f));
@@ -422,7 +225,7 @@ public class GameSession : MonoBehaviour
             if (affiche != Effet.Aucun)
             {
                 style.normal.textColor = EstBonus(affiche) ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.35f, 0.35f);
-                string tours = ToursEffet > 0 ? $"  ({ToursEffet} tour{(ToursEffet > 1 ? "s" : "")})" : "  (ce tour)";
+                string tours = $"  ({ToursEffet} s)";
                 GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
             style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté

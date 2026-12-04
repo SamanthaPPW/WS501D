@@ -289,7 +289,8 @@ public static class BuildMiniJeuxScenes
     //   au centre : chrono de décision entre les deux mains ; en fin de main, UN mot géant (sur une étoile) ;
     //   à gauche  : panneau AVANTAGES dans la marge, hors de la table ; au-dessus, le rappel du pari (icône gomme) ;
     //   en bas    : une ligne d'aide ;
-    //   par-dessus : le titre (même bloc que le résultat), les commandes en icônes, la notification de pari.
+    //   par-dessus : le titre (même bloc que le résultat), l'écran titre (JOUER / ENTRAÎNEMENT), les commandes
+    //                en icônes, la notification de pari ; à droite, le bandeau et les aides de l'entraînement.
     static void ConstruireHUDBlackjack(Blackjack b)
     {
         GameObject cv = new GameObject("HUD Blackjack");
@@ -370,8 +371,11 @@ public static class BuildMiniJeuxScenes
         res.gameObject.SetActive(false);
 
         ConstruireRappelPari(b, racine);
+        ConstruireEntrainement(b, racine);
+        ConstruireMenuTitre(b, racine);
         ConstruireCommandes(b, racine);
         ConstruireNotifPari(b, racine);
+        ConstruireAide(b, racine);
     }
 
     // ---------- Icônes d'interface (placeholders : les créas pourront remplacer les Image par des sprites) ----------
@@ -523,6 +527,57 @@ public static class BuildMiniJeuxScenes
         p.gameObject.SetActive(false);
     }
 
+    // Écran titre, après "BLACKJACK" : deux choix en icônes. B1 → JOUER (jetons), B3 → ENTRAÎNEMENT (la gomme).
+    // ENTRAÎNEMENT a son CanvasGroup : le Blackjack le grise pendant une partie. Un message bref en dessous.
+    static void ConstruireMenuTitre(Blackjack b, Transform racine)
+    {
+        RectTransform p = Groupe("Écran titre", racine, new Vector2(45f, 30f), new Vector2(1100f, 560f));
+        RectTransform c = Cadre("Cadre", p, Vector2.zero, p.sizeDelta, dore * 0.85f);
+
+        RectTransform jouer = Groupe("Jouer", c, new Vector2(-265f, 40f), new Vector2(440f, 360f));
+        Cadre("Cadre", jouer, Vector2.zero, jouer.sizeDelta, couleurB1);
+        IconeJetons("Jetons", jouer, new Vector2(0f, 80f), 130f);
+        Etiquette("Mot", jouer, new Vector2(0f, -40f), new Vector2(400f, 90f), "JOUER", 70f, creme);
+        b.boutonJouer = IconeBouton("B1", jouer, new Vector2(0f, -140f), 100f, "B1", couleurB1);
+
+        RectTransform ent = Groupe("Entraînement", c, new Vector2(265f, 40f), new Vector2(440f, 360f));
+        Cadre("Cadre", ent, Vector2.zero, ent.sizeDelta, couleurB3);
+        IconeGomme("Gomme", ent, new Vector2(0f, 80f), 140f);
+        Etiquette("Mot", ent, new Vector2(0f, -40f), new Vector2(400f, 90f), "ENTRAÎNEMENT", 60f, creme);
+        IconeBouton("B3", ent, new Vector2(0f, -140f), 100f, "B3", couleurB3);
+        b.choixEntrainement = ent.gameObject.AddComponent<CanvasGroup>();
+
+        b.messageMenu = Etiquette("Message", c, new Vector2(0f, -205f), new Vector2(1000f, 70f), "", 40f, new Color(1f, 0.45f, 0.45f));
+        b.blocMenu = p;
+        p.gameObject.SetActive(false);
+    }
+
+    // Entraînement : bandeau permanent dans la marge droite, en haut (hors de la table)
+    static void ConstruireEntrainement(Blackjack b, Transform racine)
+    {
+        RectTransform r = Groupe("Bandeau entraînement", racine, Vector2.zero, new Vector2(290f, 70f));
+        r.anchorMin = r.anchorMax = new Vector2(1f, 1f);
+        r.pivot = new Vector2(1f, 1f);
+        r.anchoredPosition = new Vector2(-12f, -134f);
+        RectTransform c = Cadre("Cadre", r, Vector2.zero, r.sizeDelta, couleurB3);
+        Etiquette("Mot", c, Vector2.zero, new Vector2(270f, 60f), "ENTRAÎNEMENT", 40f, new Color(0.37f, 0.89f, 1f));
+        b.bandeauEntrainement = r;
+        r.gameObject.SetActive(false);
+    }
+
+    // Aide de l'entraînement (une à la fois) : dans la marge droite, au-dessus de la gomme
+    static void ConstruireAide(Blackjack b, Transform racine)
+    {
+        RectTransform r = Groupe("Aide entraînement", racine, Vector2.zero, new Vector2(296f, 250f));
+        r.anchorMin = r.anchorMax = new Vector2(1f, 0.5f);
+        r.pivot = new Vector2(1f, 0.5f);
+        r.anchoredPosition = new Vector2(-10f, 60f);
+        RectTransform c = Cadre("Cadre", r, Vector2.zero, r.sizeDelta, dore);
+        b.texteAide = Etiquette("Texte", c, Vector2.zero, new Vector2(270f, 225f), "", 64f, creme);
+        b.blocAide = r;
+        r.gameObject.SetActive(false);
+    }
+
     // Une ligne de commandes : [commande] → [effet] MOT (les icônes sont déplacées à leur place)
     static void Ligne(Transform parent, float x, float y, RectTransform commande, RectTransform effet, string mot)
     {
@@ -610,7 +665,7 @@ public static class BuildMiniJeuxScenes
 
     static void Sauver(Scene scene, string chemin)
     {
-        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score, attract mode
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, chemin);
         Debug.Log("Scène construite : " + chemin);

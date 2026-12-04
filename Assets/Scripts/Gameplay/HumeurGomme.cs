@@ -8,8 +8,9 @@ using UnityEngine;
 // Son état se lit UNIQUEMENT sur elle : sourcils, yeux, bouche, couleur, tremblement, fumée, et des sons
 // (grognement quand elle monte d'un palier). Elle ne parle jamais.
 // Expressions ponctuelles (même pendant une attaque) : rire quand elle efface, grimace quand on la contre.
-// À poser sur l'objet qui porte la Gomme.
-[RequireComponent(typeof(Gomme))]
+// À poser sur l'objet qui porte la GommeBlackjack (avant : RequireComponent(Gomme) ajoutait une 2e gomme cachée,
+// qui lisait B3 elle aussi et lançait l'attaque du score à la place de la vraie : bug B1).
+[RequireComponent(typeof(GommeBlackjack))]
 public class HumeurGomme : MonoBehaviour
 {
     [System.Serializable]
@@ -135,7 +136,7 @@ public class HumeurGomme : MonoBehaviour
         if (Palier == palierAffiche) return;
         bool monte = Palier > palierAffiche;
         palierAffiche = Palier;
-        if (monte && GameSession.Instance != null && GameSession.Instance.TailleGomme > 0f)
+        if (monte && Partie.Active != null && Partie.Active.TailleGomme > 0f)
         {
             Sons.Jouer(Son.Grogne);
             Sursaut();
@@ -144,7 +145,7 @@ public class HumeurGomme : MonoBehaviour
 
     void Update()
     {
-        GameSession s = GameSession.Instance;
+        Partie s = Partie.Active;
         if (accumuler && gomme != null && !gomme.Occupee && s != null && s.TailleGomme > 0f && secondesParPalier > 0f)
             Ajouter(Time.deltaTime / secondesParPalier);
         MettreAJourFumee(s != null && s.TailleGomme > 0f);

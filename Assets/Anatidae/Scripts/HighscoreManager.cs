@@ -12,7 +12,7 @@ namespace Anatidae {
         // Changez cette variable par le nom de votre jeu
         // Ce nom sera le même que le nom du dossier contenant votre build, il ne doit donc pas contenir de caractères spéciaux ni d'espaces
         // Cette variable est utilisée pour stocker les highscores sur le serveur !
-        public static string GameName = "RageCasino";
+        public static string GameName = "CasiNO";
         // Changez cette variable pour définir quand est-ce qu'un score est considéré comme un highscore (top 10 par défaut)
         const int NumHighscores = 10;
 
@@ -40,12 +40,14 @@ namespace Anatidae {
 
         void Awake()
         {
-            if (Instance == null){
-                Instance = this;
-            }
-            else{
+            // Rage Casino : un HighscoreManager par scène (prefab AnatidaeInterface, non persistant).
+            // Le plus récent prend la place ; on ne détruit un doublon que s'il est dans la MÊME scène
+            // (avant : si l'ancien n'était pas encore détruit, c'est toute l'interface de la nouvelle scène qui partait).
+            if (Instance != null && Instance != this && Instance.gameObject.scene == gameObject.scene){
                 Destroy(gameObject);
+                return;
             }
+            Instance = this;
 
             if (Instance.highscoreNameInput is null)
                 Debug.LogError("HighscoreNameInput de HighscoreManager n'est pas défini.");
@@ -54,6 +56,15 @@ namespace Anatidae {
             if (Instance.highscoreUi is null)
                 Debug.LogError("HighscoreUI de HighscoreManager n'est pas défini.");
             else highscoreUi.gameObject.SetActive(false);
+        }
+
+        // Rage Casino : la saisie disparaît avec sa scène ; sans ça, IsHighscoreInputScreenShown resterait vrai
+        // et le hub ignorerait toutes les entrées
+        void OnDestroy()
+        {
+            if (Instance != this) return;
+            Instance = null;
+            IsHighscoreInputScreenShown = false;
         }
 
         // Rage Casino : récupère les highscores dès le démarrage (IsHighscore en a besoin en fin de partie)
@@ -131,7 +142,16 @@ namespace Anatidae {
 
         public static IEnumerator SetHighscore(string name, int score)
         {
-            SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie
+            SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie (scores négatifs compris)
+
+            // Rage Casino : un score négatif (dette) ne va jamais dans le classement de la borne (les 10 meilleurs),
+            // mais dans le classement des pires (extradata "pires")
+            if (score < 0)
+            {
+                yield return ClassementPires.Ajouter(name, score);
+                yield break;
+            }
+
             Debug.Log(JsonUtility.ToJson(new HighscoreEntry { name = name, score = score }));
 
             UnityWebRequest request = new UnityWebRequest("http://localhost:3000/api/?game=" + GameName)

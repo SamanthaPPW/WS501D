@@ -36,7 +36,7 @@ public class BulleAdaptative : MonoBehaviour
 
     void LateUpdate()
     {
-        GameSession s = GameSession.Instance;
+        Partie s = Partie.Active;
         bool visible = !string.IsNullOrEmpty(t.text) && (s == null || s.TailleGomme > 0f);
         if (fond != null && fond.gameObject.activeSelf != visible) fond.gameObject.SetActive(visible);
         if (queue != null && queue.gameObject.activeSelf != visible) queue.gameObject.SetActive(visible);
