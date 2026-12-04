@@ -11,7 +11,7 @@ using TMPro;
 //
 // Plan (vue de dessus, l'axe Z part du hub vers le casino) :
 //   z = -24 : vues du hub (caméra)
-//   z = -20 : cubes Meilleurs / Jouer / Pires
+//   z = -20 : cubes Meilleurs / Jouer / Pires (classements remplis en jeu par PanneauClassement)
 //   z =   0 : mur avant du casino, avec la porte au centre
 //   z = 1.5 : Vue Porte (juste après l'ouverture)
 //   z =   5 : vues des machines
@@ -62,7 +62,7 @@ public static class BuildCasinoScene
         casinoCam.scenesMachines = (string[])machines.Clone();
 
         // Sauvegarde de la scène
-        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score, attract mode
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, cheminScene);
 
@@ -82,8 +82,8 @@ public static class BuildCasinoScene
         // Gauche : panneau des meilleurs, tourné de -50° en Y
         GameObject meilleurs = CreerCube("Meilleurs", hub, new Vector3(-ecartClassements, 1.5f, zCubes), new Vector3(3f, 3f, 0.3f));
         meilleurs.transform.rotation = Quaternion.Euler(0f, -angleClassements, 0f);
-        CreerTexte("Texte Meilleurs", hub, meilleurs, 0.6f, new Vector2(2.8f, 0.8f), "Classement des meilleurs");
-        CreerTexte("Texte TODO Meilleurs", hub, meilleurs, -0.3f, new Vector2(2.8f, 0.6f), "TODO classement");
+        CreerTexte("Texte Meilleurs", hub, meilleurs, 1.1f, new Vector2(2.8f, 0.6f), "Classement des meilleurs");
+        CreerPanneauClassement("Liste Meilleurs", hub, meilleurs, PanneauClassement.Sorte.Meilleurs, new Color(0.10f, 0.35f, 0.10f));
 
         // Centre : Jouer (pas tourné)
         GameObject jouer = CreerCube("Jouer", hub, new Vector3(0f, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
@@ -92,8 +92,8 @@ public static class BuildCasinoScene
         // Droite : panneau des pires, tourné de +50° en Y
         GameObject pires = CreerCube("Pires", hub, new Vector3(ecartClassements, 1.5f, zCubes), new Vector3(3f, 3f, 0.3f));
         pires.transform.rotation = Quaternion.Euler(0f, angleClassements, 0f);
-        CreerTexte("Texte Pires", hub, pires, 0.6f, new Vector2(2.8f, 0.8f), "Classement des pires");
-        CreerTexte("Texte TODO Pires", hub, pires, -0.3f, new Vector2(2.8f, 0.6f), "TODO classement");
+        CreerTexte("Texte Pires", hub, pires, 1.1f, new Vector2(2.8f, 0.6f), "Classement des pires");
+        CreerPanneauClassement("Liste Pires", hub, pires, PanneauClassement.Sorte.Pires, new Color(0.60f, 0.05f, 0.05f));
 
         // Une vue devant chaque cube (de gauche à droite), placée 4 m devant sa face avant :
         // elle suit la rotation du cube, donc la caméra est tournée de -50° / 0° / +50°.
@@ -182,7 +182,7 @@ public static class BuildCasinoScene
 
     // Texte TextMeshPro en 3D, collé sur la face avant (côté -Z local) d'un cube,
     // décalé en hauteur, et tourné comme le cube pour rester lisible depuis sa vue
-    static void CreerTexte(string nom, Transform parent, GameObject cube, float decalageY, Vector2 taille, string contenu)
+    static TextMeshPro CreerTexte(string nom, Transform parent, GameObject cube, float decalageY, Vector2 taille, string contenu)
     {
         Transform t = cube.transform;
         GameObject go = new GameObject(nom);
@@ -199,6 +199,20 @@ public static class BuildCasinoScene
         texte.enableAutoSizing = true;
         texte.fontSizeMin = 0.5f;
         texte.fontSizeMax = 8f;
+        return texte;
+    }
+
+    // Liste des 10 scores sous le titre d'un panneau classement, remplie en jeu par PanneauClassement
+    // (Meilleurs : classement de la borne ; Pires : extradata "pires" de la borne)
+    static void CreerPanneauClassement(string nom, Transform parent, GameObject cube, PanneauClassement.Sorte sorte, Color couleurScore)
+    {
+        TextMeshPro texte = CreerTexte(nom, parent, cube, -0.3f, new Vector2(2.6f, 2.2f), "Chargement...");
+        texte.fontSizeMax = 1.6f;   // 10 lignes : la taille auto descend toute seule si besoin
+        PanneauClassement panneau = texte.gameObject.AddComponent<PanneauClassement>();
+        panneau.sorte = sorte;
+        panneau.texte = texte;
+        panneau.couleurScore = couleurScore;
+        if (sorte == PanneauClassement.Sorte.Pires) panneau.messageVide = "Personne n'est encore endetté.\n<size=70%>Pour l'instant...</size>";
     }
 
     // Casino, Slot, Roulette, Blackjack en tête ; les autres scènes déjà présentes sont gardées après

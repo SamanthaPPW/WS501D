@@ -99,7 +99,7 @@ public static class BuildSlotScene
         // --- Interface 1920x1080, comme le blackjack ---
         ConstruireHUD(slot);
 
-        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
+        PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score, attract mode
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, cheminScene);
         Debug.Log("Scène Slot construite : " + cheminScene);

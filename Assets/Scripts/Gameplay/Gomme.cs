@@ -119,7 +119,7 @@ public class Gomme : MonoBehaviour
             transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * force;
             Colorer(fenetre ? 1f : 0.45f);
 
-            if (Input.GetButtonDown(boutonPichenette))
+            if (Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees)
             {
                 if (t >= duree * partieTropTot) contree = true;
                 else tropTot = true;

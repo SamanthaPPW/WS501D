@@ -82,6 +82,9 @@ public class CasinoCamera : MonoBehaviour
         // Saisie du nom en cours (mêmes boutons) : le hub ne doit pas réagir
         if (Anatidae.HighscoreManager.IsHighscoreInputScreenShown) return;
 
+        // Démonstration affichée, ou l'entrée qui vient de l'arrêter n'est pas encore relâchée : rien ne bouge
+        if (AttractMode.EntreesBloquees) return;
+
         LireEntrees();
     }
 

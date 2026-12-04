@@ -8,11 +8,13 @@ using UnityEngine.SceneManagement;
 
 // Préparation du jeu pour la borne Anatidae :
 // - le prefab AnatidaeInterface dans chaque scène (bouton blanc / Échap, retour après 60 s, saisie du score) ;
+// - le prefab AttractMode dans chaque scène (démonstration après 20 s sans entrée, délai réglable sur le prefab) ;
 // - les réglages du build WebGL ;
 // - la copie de thumbnail.png dans le build (Unity ne copie pas le thumbnail.png d'un template).
 public class PreparationBorne : IPostprocessBuildWithReport
 {
     public const string cheminPrefab = "Assets/Anatidae/Prefabs/AnatidaeInterface.prefab";
+    public const string cheminPrefabAttract = "Assets/Prefabs/AttractMode.prefab";
     const string dossierTemplate = "Assets/WebGLTemplates/RageCasino";
     const string dossierBuild = "Builds/RageCasino";
 
@@ -25,11 +27,18 @@ public class PreparationBorne : IPostprocessBuildWithReport
     };
 
     // Appelé par les générateurs de scènes (BuildCasinoScene, BuildSlotScene, BuildMiniJeuxScenes) avant la sauvegarde
+    // (et l'attract mode, qui va avec : il s'appuie sur MenuManager et la saisie du score de l'interface)
     public static void AjouterInterfaceAnatidae(Scene scene)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(cheminPrefab);
-        if (prefab == null) { Debug.LogError("Prefab introuvable : " + cheminPrefab); return; }
+        if (prefab == null) Debug.LogError("Prefab introuvable : " + cheminPrefab);
+        else AjouterPrefab(scene, prefab);
 
+        AjouterPrefab(scene, PrefabAttract());
+    }
+
+    static void AjouterPrefab(Scene scene, GameObject prefab)
+    {
         foreach (GameObject racine in scene.GetRootGameObjects())
             if (PrefabUtility.GetCorrespondingObjectFromSource(racine) == prefab) return; // déjà là
 
@@ -37,7 +46,25 @@ public class PreparationBorne : IPostprocessBuildWithReport
         EditorSceneManager.MarkSceneDirty(scene);
     }
 
-    [MenuItem("Tools/Borne/Ajouter AnatidaeInterface aux scènes du jeu")]
+    // Le prefab AttractMode, créé au premier besoin (sprites intégrés de Unity pour dessiner la gomme).
+    // Le délai d'inactivité et la séquence se règlent ensuite dans son Inspector, pour toutes les scènes.
+    public static GameObject PrefabAttract()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(cheminPrefabAttract);
+        if (prefab != null) return prefab;
+
+        if (!AssetDatabase.IsValidFolder("Assets/Prefabs")) AssetDatabase.CreateFolder("Assets", "Prefabs");
+        GameObject go = new GameObject("AttractMode");
+        AttractMode attract = go.AddComponent<AttractMode>();
+        attract.spriteRond = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        attract.spriteArrondi = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        prefab = PrefabUtility.SaveAsPrefabAsset(go, cheminPrefabAttract);
+        Object.DestroyImmediate(go);
+        Debug.Log("Prefab créé : " + cheminPrefabAttract);
+        return prefab;
+    }
+
+    [MenuItem("Tools/Borne/Ajouter AnatidaeInterface et AttractMode aux scènes du jeu")]
     public static void AjouterAuxScenes()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -48,13 +75,13 @@ public class PreparationBorne : IPostprocessBuildWithReport
             EditorSceneManager.SaveScene(scene);
         }
         EditorSceneManager.OpenScene(scenesDuJeu[0], OpenSceneMode.Single);
-        Debug.Log("AnatidaeInterface présent dans les " + scenesDuJeu.Length + " scènes du jeu.");
+        Debug.Log("AnatidaeInterface et AttractMode présents dans les " + scenesDuJeu.Length + " scènes du jeu.");
     }
 
     [MenuItem("Tools/Borne/Appliquer les réglages du build WebGL")]
     public static void AppliquerReglages()
     {
-        PlayerSettings.productName = "Rage Casino";
+        PlayerSettings.productName = "Casi-NO!";   // nom affiché ; le dossier / identifiant des scores reste RageCasino
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.defaultWebScreenWidth = 1920;
         PlayerSettings.defaultWebScreenHeight = 1080;
@@ -67,7 +94,7 @@ public class PreparationBorne : IPostprocessBuildWithReport
         EditorBuildSettings.scenes = liste;
 
         AssetDatabase.SaveAssets();
-        Debug.Log("Réglages borne appliqués (Rage Casino, Gzip + fallback, splash off, template RageCasino, 4 scènes).");
+        Debug.Log("Réglages borne appliqués (Casi-NO!, Gzip + fallback, splash off, template RageCasino, 4 scènes).");
     }
 
     [MenuItem("Tools/Borne/Construire le build WebGL (Builds/RageCasino)")]

@@ -314,17 +314,19 @@ public class Blackjack : MonoBehaviour
         if (session is GameSession g && !g.EnCours) { g.RetourHubSiTerminee(); return; }   // bug B2
 
         Vector2Int pas = manette.Pas();   // lu à chaque frame pour suivre le relâchement du joystick
+        // Démonstration (attract mode) affichée, ou l'entrée qui l'a arrêtée pas encore relâchée : aucune action
+        bool entreesBloquees = AttractMode.EntreesBloquees;
         if (session == null)
         {
             // Écran titre sans partie : on attend le choix
-            if (etat == Etat.Menu) UpdateMenu();
+            if (etat == Etat.Menu && !entreesBloquees) UpdateMenu();
             MettreAJourPiles();
             MettreAJourAvantages();
             string l = LigneAide();
             if (aide != null && aide.text != l) aide.text = l;
             return;
         }
-        switch (etat)
+        if (!entreesBloquees) switch (etat)
         {
             case Etat.Menu: UpdateMenu(); break;
             case Etat.Commandes: if (Input.GetButtonDown(boutonCarte)) commandesVues = true; break;
