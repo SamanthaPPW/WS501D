@@ -47,7 +47,7 @@ public static class SiteStats
             var corps = new CorpsLive
             {
                 id = id,
-                jetons = Mathf.Max(0, s.Jetons),
+                jetons = s.Jetons,   // peut etre negatif (dette)
                 temps = Mathf.Clamp(Mathf.CeilToInt(s.TempsRestant), 0, 600),
                 multiplicateur = Mathf.Clamp(s.Multiplicateur, 1, 20),
                 serie = Mathf.Max(0, s.Serie),
@@ -75,7 +75,7 @@ public static class SiteStats
         if (idPartie == null) return;
         string json = JsonUtility.ToJson(new CorpsFin
         {
-            score = Mathf.Max(0, score),
+            score = score,   // peut etre negatif : le site l'accepte
             duree = Time.realtimeSinceStartup - tempsDebut,
             raison = ruine ? "ruine" : "temps"
         });

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Détail du mois — Casi-NO!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="marque"><div class="logo"></div><div>Casi-NO!</div></div>
+  <nav aria-label="Navigation">
+    <a href="/">Accueil</a>
+    <a href="/detail.html" aria-current="page">Détail</a>
+    <a href="/live.html"><span class="pastille"></span>Partie en direct</a>
+  </nav>
+  <a class="reglages" href="/admin.html">Réglages</a>
+</header>
+
+<main>
+  <div class="entete">
+    <div class="titres">
+      <h1 id="titre">Détail du mois</h1>
+      <p id="actualise">Chiffres et journal des parties du mois choisi.</p>
+    </div>
+    <div class="selecteur-mois">
+      <button type="button" class="bouton" id="precedent" aria-label="Mois précédent">←</button>
+      <select id="choixMois" aria-label="Mois affiché"></select>
+      <button type="button" class="bouton" id="suivant" aria-label="Mois suivant">→</button>
+    </div>
+  </div>
+
+  <div id="erreur" role="alert" class="message erreur cache"></div>
+  <div id="suppression" class="message attention cache"></div>
+
+  <section class="bloc">
+    <div class="tete">
+      <h2>Informations générales</h2>
+      <div class="telechargements">
+        <a class="bouton" id="dlMois" href="#">Télécharger ce mois (CSV)</a>
+        <a class="bouton" id="dlTous" href="/api/export?mois=tous">Télécharger les 12 mois (CSV)</a>
+      </div>
+    </div>
+    <div class="chiffres">
+      <div class="chiffre"><div class="libelle">Parties lancées</div><div class="valeur" id="lancees">-</div></div>
+      <div class="chiffre"><div class="libelle">Terminées</div><div class="valeur" id="terminees">-</div></div>
+      <div class="chiffre"><div class="libelle">Abandonnées</div><div class="valeur" id="abandonnees">-</div><div class="unite">sans fin après 5 min</div></div>
+      <div class="chiffre"><div class="libelle">Durée moyenne</div><div class="valeur" id="duree">-</div><div class="unite">min:s</div></div>
+      <div class="chiffre"><div class="libelle">Score moyen</div><div class="valeur" id="scoreMoyen">-</div><div class="unite">jetons</div></div>
+      <div class="chiffre"><div class="libelle">Meilleur score</div><div class="valeur" id="meilleur">-</div><div class="unite">jetons</div></div>
+      <div class="chiffre"><div class="libelle">Pire score</div><div class="valeur" id="pire">-</div><div class="unite">jetons</div></div>
+    </div>
+  </section>
+
+  <div class="deux-colonnes">
+    <div class="large" style="flex-basis:420px">
+      <section class="bloc">
+        <div class="tete"><h2>Top 5 des meilleurs scores du mois</h2></div>
+        <div class="defile"><table>
+          <thead><tr><th scope="col">Rang</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Date</th></tr></thead>
+          <tbody id="meilleurs"></tbody>
+        </table></div>
+      </section>
+    </div>
+    <div class="large" style="flex-basis:420px">
+      <section class="bloc">
+        <div class="tete"><h2>Top 5 des pires scores du mois</h2></div>
+        <div class="defile"><table>
+          <thead><tr><th scope="col">Rang</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Date</th></tr></thead>
+          <tbody id="pires"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="bloc">
+    <div class="tete"><h2>Journal des parties</h2><span class="discret" id="totalJournal"></span></div>
+    <div class="defile"><table>
+      <thead><tr><th scope="col">Début</th><th scope="col">Nom</th><th scope="col" class="num">Score</th><th scope="col" class="num">Durée</th><th scope="col">Statut</th></tr></thead>
+      <tbody id="journal"></tbody>
+    </table></div>
+    <div class="pagination">
+      <button type="button" class="bouton" id="pagePrec">← Parties plus récentes</button>
+      <span class="info" id="infoPage"></span>
+      <button type="button" class="bouton" id="pageSuiv">Parties plus anciennes →</button>
+    </div>
+  </section>
+</main>
+
+<footer class="site"><span>Les noms et les scores sont publics. Aucun compte joueur. Les parties de plus de 12 mois sont supprimées.</span><a href="/admin.html">Réglages (administrateur)</a></footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const nombre = (n) => Number(n).toLocaleString('fr-FR');
+  const mmss = (s) => {
+    const t = Math.round(s || 0);
+    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  };
+  let fuseau = 'Europe/Paris';
+  const dateFr = (iso) => new Date(iso).toLocaleDateString('fr-FR', { timeZone: fuseau });
+  const dateHeure = (iso) => new Date(iso).toLocaleString('fr-FR', { timeZone: fuseau, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const el = (tag, texte, classe) => {
+    const e = document.createElement(tag);
+    if (texte !== undefined) e.textContent = texte;
+    if (classe) e.className = classe;
+    return e;
+  };
+  const dateMois = (m) => { const [a, n] = m.split('-').map(Number); return new Date(Date.UTC(a, n - 1, 15)); };
+  const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const moisLong = (m) => majuscule(dateMois(m).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
+  const score = (n) => (n === null || n === undefined ? '—' : nombre(n));
+
+  const params = new URLSearchParams(location.search);
+  let mois = params.get('mois') || '';
+  let page = parseInt(params.get('page'), 10) || 1;
+  let disponibles = [];   // du plus récent au plus ancien
+  let pages = 1;
+
+  function tableauTop(corps, liste) {
+    corps.replaceChildren();
+    if (!liste.length) {
+      const tr = el('tr'); const td = el('td', 'Aucune partie terminée ce mois-ci.', 'vide'); td.colSpan = 5;
+      tr.append(td); corps.append(tr);
+      return;
+    }
+    liste.forEach((p, i) => {
+      const tr = el('tr', undefined, i === 0 ? 'premier' : '');
+      tr.append(el('td', String(i + 1)), el('td', p.nom, 'nom'), el('td', nombre(p.score), 'num' + (p.score < 0 ? ' neg' : '')), el('td', mmss(p.duree), 'num'), el('td', dateFr(p.date)));
+      corps.append(tr);
+    });
+  }
+
+  function pastille(p) {
+    if (p.statut === 'en cours') return el('span', 'En cours', 'pastille-etat');
+    if (p.statut === 'abandonnee') return el('span', 'Abandonnée', 'pastille-etat');
+    return p.raison === 'ruine' ? el('span', 'Ruine', 'pastille-etat malus') : el('span', 'Temps écoulé', 'pastille-etat ok');
+  }
+
+  function afficherJournal(j) {
+    const corps = $('journal');
+    corps.replaceChildren();
+    if (!j.lignes.length) {
+      const tr = el('tr'); const td = el('td', 'Aucune partie ce mois-ci.', 'vide'); td.colSpan = 5;
+      tr.append(td); corps.append(tr);
+    }
+    for (const p of j.lignes) {
+      const tr = el('tr');
+      const tdStatut = el('td'); tdStatut.append(pastille(p));
+      tr.append(
+        el('td', dateHeure(p.debut)),
+        el('td', p.nom || '—', 'nom'),
+        el('td', p.score === null || p.score === undefined ? '—' : nombre(p.score), 'num' + (p.score < 0 ? ' neg' : '')),
+        el('td', p.duree === null || p.duree === undefined ? '—' : mmss(p.duree), 'num'),
+        tdStatut
+      );
+      corps.append(tr);
+    }
+    pages = j.pages;
+    page = j.page;
+    $('totalJournal').textContent = nombre(j.total) + (j.total > 1 ? ' parties' : ' partie') + ' ce mois-ci';
+    $('infoPage').textContent = 'Page ' + j.page + ' sur ' + j.pages;
+    $('pagePrec').disabled = j.page <= 1;
+    $('pageSuiv').disabled = j.page >= j.pages;
+  }
+
+  function afficher(d) {
+    fuseau = d.fuseau || fuseau;
+    mois = d.mois;
+    disponibles = d.moisDisponibles;
+    $('titre').textContent = 'Détail : ' + moisLong(mois);
+    document.title = 'Détail ' + moisLong(mois) + ' — Casi-NO!';
+
+    const choix = $('choixMois');
+    if (choix.options.length !== disponibles.length) {
+      choix.replaceChildren();
+      for (const m of disponibles) { const o = el('option', moisLong(m) + (m === disponibles[0] ? ' (en cours)' : '')); o.value = m; choix.append(o); }
+    }
+    choix.value = mois;
+    const i = disponibles.indexOf(mois);
+    $('precedent').disabled = i >= disponibles.length - 1;   // mois plus ancien
+    $('suivant').disabled = i <= 0;                         // mois plus récent
+
+    $('dlMois').href = '/api/export?mois=' + mois;
+    $('dlMois').textContent = 'Télécharger ' + moisLong(mois).toLowerCase() + ' (CSV)';
+
+    // Le mois le plus ancien disparaît quand un nouveau mois commence
+    const a = $('suppression');
+    if (mois === d.suppression.mois) {
+      const le = new Date(d.suppression.le + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^1 /, '1er ');
+      a.textContent = 'Ce mois sera supprimé définitivement le ' + le + ' (seuls les 12 derniers mois sont conservés). Téléchargez-le avant pour le garder.';
+      a.classList.remove('cache');
+    } else {
+      a.classList.add('cache');
+    }
+
+    $('lancees').textContent = nombre(d.lancees);
+    $('terminees').textContent = nombre(d.terminees);
+    $('abandonnees').textContent = nombre(d.abandonnees);
+    $('duree').textContent = d.terminees ? mmss(d.dureeMoyenne) : '—';
+    $('scoreMoyen').textContent = d.terminees ? score(d.scoreMoyen) : '—';
+    $('scoreMoyen').className = 'valeur' + (d.terminees && d.scoreMoyen < 0 ? ' neg' : '');
+    $('meilleur').textContent = score(d.meilleurScore);
+    $('pire').textContent = score(d.pireScore);
+    $('pire').className = 'valeur' + (d.pireScore < 0 ? ' neg' : '');
+    tableauTop($('meilleurs'), d.meilleurs);
+    tableauTop($('pires'), d.pires);
+    afficherJournal(d.journal);
+
+    history.replaceState(null, '', '?mois=' + mois + (page > 1 ? '&page=' + page : ''));
+  }
+
+  async function charger() {
+    try {
+      const r = await fetch('/api/mois?mois=' + encodeURIComponent(mois) + '&page=' + page, { cache: 'no-store' });
+      if ((r.status === 404 || r.status === 400) && mois) {
+        // mois inconnu ou supprimé : on revient au mois en cours
+        mois = ''; page = 1;
+        return charger();
+      }
+      if (!r.ok) throw new Error(String(r.status));
+      afficher(await r.json());
+      $('erreur').classList.add('cache');
+    } catch (e) {
+      $('erreur').textContent = 'Impossible de charger ce mois. Réessayez dans un instant.';
+      $('erreur').classList.remove('cache');
+    }
+  }
+
+  const aller = (m) => { mois = m; page = 1; charger(); };
+  $('choixMois').addEventListener('change', (ev) => aller(ev.target.value));
+  $('precedent').addEventListener('click', () => { const i = disponibles.indexOf(mois); if (i < disponibles.length - 1) aller(disponibles[i + 1]); });
+  $('suivant').addEventListener('click', () => { const i = disponibles.indexOf(mois); if (i > 0) aller(disponibles[i - 1]); });
+  $('pagePrec').addEventListener('click', () => { if (page > 1) { page--; charger(); } });
+  $('pageSuiv').addEventListener('click', () => { if (page < pages) { page++; charger(); } });
+
+  charger();
+  // Le journal du mois en cours se met à jour tout seul
+  setInterval(() => { if (disponibles.length && mois === disponibles[0]) charger(); }, 10000);
+</script>
+</body>
+</html>

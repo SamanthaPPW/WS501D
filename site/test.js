@@ -8,6 +8,12 @@ process.env.ADMIN_KEY = 'cle-de-test';
 process.env.GAME_KEY = 'cle-jeu';
 process.env.LIVE_INACTIF_MS = '600';
 process.env.DATA_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'site-test-')), 'parties.json');
+const st = require('./stats');
+const moisPasse = st.moisFenetre()[3];
+fs.writeFileSync(process.env.DATA_FILE, JSON.stringify([
+  { id: 'ancienne-0001', debut: '2000-01-15T12:00:00.000Z', fin: '2000-01-15T12:03:00.000Z', duree: 180, score: 999, nom: 'OLD', raison: 'temps' },
+  { id: 'moispasse-001', debut: moisPasse + '-15T12:00:00.000Z', fin: moisPasse + '-15T12:01:00.000Z', duree: 60, score: 300, nom: 'PAS', raison: 'temps' },
+]));
 const app = require('./server');
 
 const serveur = app.listen(0, async () => {
@@ -36,7 +42,8 @@ const serveur = app.listen(0, async () => {
     await appel('POST', '/api/parties', { id: 'partie-bbbb-2' });
     await appel('POST', '/api/parties', { id: 'partie-cccc-3' });
 
-    assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: -5, duree: 10, raison: 'temps' })).status, 400, 'score négatif refusé');
+    assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: 1.5, duree: 10, raison: 'temps' })).status, 400, 'score non entier refusé');
+    assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: 1e12, duree: 10, raison: 'temps' })).status, 400, 'score démesuré refusé');
     assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: 5, duree: 10, raison: 'autre' })).status, 400, 'raison inconnue refusée');
     assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: 420, duree: 180, raison: 'temps' })).status, 200);
     assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/fin', { score: 9999, duree: 1, raison: 'temps' })).status, 200);
@@ -46,25 +53,64 @@ const serveur = app.listen(0, async () => {
     assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/nom', { nom: '<b>' })).status, 400, 'HTML refusé');
     assert.strictEqual((await appel('POST', '/api/parties/partie-aaaa-1/nom', { nom: 'AB♥' })).status, 200);
 
-    // Classement : la fin déjà enregistrée n'est pas écrasée (420 et pas 9999)
+    // La partie de plus de 12 mois a été supprimée au démarrage, celle d'il y a 3 mois est conservée
     const scores = (await appel('GET', '/api/scores')).json;
-    assert.strictEqual(scores.length, 2);
-    assert.deepStrictEqual([scores[0].nom, scores[0].score], ['AB♥', 420]);
-    assert.deepStrictEqual([scores[1].nom, scores[1].score], ['---', 0]);
+    assert.deepStrictEqual(scores.map((x) => [x.nom, x.score]), [['AB♥', 420], ['PAS', 300], ['---', 0]], 'la fin déjà enregistrée n\'est pas écrasée (420 et pas 9999), l\'ancienne partie est purgée');
 
-    // Stats
+    // Accueil : tout ce qui est conservé
     const s = (await appel('GET', '/api/stats')).json;
-    assert.strictEqual(s.lancees, 3);
-    assert.strictEqual(s.terminees, 2);
-    assert.strictEqual(s.enCours, 1);
-    assert.strictEqual(s.abandonnees, 0);
-    assert.strictEqual(s.dureeMoyenne, 120);
-    assert.strictEqual(s.scoreMoyen, 210);
-    assert.strictEqual(s.meilleurScore, 420);
-    assert.deepStrictEqual(s.raisons, { temps: 1, ruine: 1 });
-    assert.strictEqual(s.parJour.length, 7);
-    assert.strictEqual(s.parJour[6].parties, 3);
+    assert.deepStrictEqual([s.lancees, s.terminees, s.enCours, s.abandonnees], [4, 3, 1, 0]);
+    assert.strictEqual(s.dureeMoyenne, 100);
+    assert.strictEqual(s.scoreMoyen, 240);
+    assert.deepStrictEqual([s.meilleurScore, s.pireScore], [420, 0]);
+    assert.deepStrictEqual(s.meilleurs.map((x) => x.score), [420, 300, 0]);
+    assert.deepStrictEqual(s.pires.map((x) => x.score), [0, 300, 420]);
+    assert.deepStrictEqual([s.periode.de, s.periode.a], [st.moisFenetre()[11], st.moisFenetre()[0]]);
+    assert.strictEqual(s.parMois.length, 12);
+    assert.strictEqual(s.parMois[0].mois, st.moisFenetre()[11], 'du plus ancien au mois en cours');
+    assert.strictEqual(s.parMois[11].parties, 3, '3 parties lancées ce mois-ci');
+    assert.strictEqual(s.parMois[8].parties, 1, 'la partie d\'il y a 3 mois');
+    assert.strictEqual(s.parMois[8].mois, moisPasse);
 
+    // Score négatif : le jeu autorise la dette, le site doit l'enregistrer tel quel
+    await appel('POST', '/api/parties', { id: 'partie-dddd-4' });
+    assert.strictEqual((await appel('POST', '/api/parties/partie-dddd-4/fin', { score: -40, duree: 100, raison: 'ruine' })).status, 200, 'score négatif accepté');
+    await appel('POST', '/api/parties/partie-dddd-4/nom', { nom: 'NEG' });
+    const sn = (await appel('GET', '/api/stats')).json;
+    assert.deepStrictEqual([sn.pireScore, sn.pires[0].nom, sn.pires[0].score], [-40, 'NEG', -40]);
+    assert.strictEqual(sn.scoreMoyen, 170, 'la moyenne tient compte du score négatif');
+
+    // Détail du mois en cours (par défaut) : seulement ce mois-ci + journal de toutes les parties
+    const m = (await appel('GET', '/api/mois')).json;
+    assert.strictEqual(m.mois, st.moisFenetre()[0]);
+    assert.strictEqual(m.moisDisponibles.length, 12);
+    assert.deepStrictEqual([m.lancees, m.terminees, m.enCours, m.pireScore, m.meilleurScore], [4, 3, 1, -40, 420]);
+    assert.strictEqual(m.journal.total, 4);
+    assert.deepStrictEqual([m.journal.page, m.journal.pages, m.journal.taille], [1, 1, 50]);
+    assert.strictEqual(m.journal.lignes[0].statut, 'terminee', 'la partie la plus récente d\'abord');
+    assert.ok(m.journal.lignes.some((x) => x.statut === 'en cours'), 'le journal contient aussi les parties en cours');
+    assert.deepStrictEqual([m.suppression.mois, m.suppression.le], [st.moisFenetre()[11], st.moisSuivant(st.moisFenetre()[0]) + '-01']);
+
+    // Mois passé : seulement la partie d'il y a 3 mois
+    const mp = (await appel('GET', '/api/mois?mois=' + moisPasse)).json;
+    assert.deepStrictEqual([mp.lancees, mp.scoreMoyen, mp.journal.total, mp.journal.lignes[0].nom], [1, 300, 1, 'PAS']);
+    assert.strictEqual((await appel('GET', '/api/mois?mois=2000-01')).status, 404, 'mois supprimé : introuvable');
+    assert.strictEqual((await appel('GET', '/api/mois?mois=abc')).status, 400, 'format de mois invalide');
+    assert.strictEqual((await appel('GET', '/api/mois?page=99')).json.journal.page, 1, 'page hors limites ramenée à la dernière');
+
+    // Téléchargement CSV
+    const csv1 = await fetch(base + '/api/export?mois=' + moisPasse);
+    assert.strictEqual(csv1.status, 200);
+    assert.ok((csv1.headers.get('content-type') || '').startsWith('text/csv'));
+    assert.ok((csv1.headers.get('content-disposition') || '').includes('casino-stats-' + moisPasse + '.csv'));
+    const octets = Buffer.from(await csv1.arrayBuffer());
+    assert.deepStrictEqual([...octets.subarray(0, 3)], [0xEF, 0xBB, 0xBF], 'BOM UTF-8 pour Excel');
+    const texte1 = octets.toString('utf8');
+    assert.ok(texte1.includes('Mois;Parties lancées;Parties terminées;'), 'en-tête en français');
+    assert.strictEqual(texte1.trim().split('\r\n')[1], moisPasse + ';1;1;0;60;300;300;300');
+    const csvTous = (await (await fetch(base + '/api/export?mois=tous')).text()).trim().split('\r\n');
+    assert.strictEqual(csvTous.length, 13, 'en-tête + 12 mois');
+    assert.strictEqual((await fetch(base + '/api/export?mois=2000-01')).status, 404);
 
     // ---------- Réglages ----------
     const KEY = 'cle-de-test';
@@ -105,7 +151,7 @@ const serveur = app.listen(0, async () => {
     // ---------- Partie en direct ----------
     const etatLive = (n = {}) => ({ id: 'partie-live-0001', jetons: 120, temps: 150, multiplicateur: 2, serie: 1, machine: 'Slot', effet: 'Jackpot', effetTours: 2, gomme: 0.86, ...n });
     assert.strictEqual((await appel('GET', '/api/live')).json.actif, false, 'aucune partie au départ');
-    assert.strictEqual((await appel('POST', '/api/live', etatLive({ jetons: -1 }))).status, 400, 'jetons négatifs refusés');
+    assert.strictEqual((await appel('POST', '/api/live', etatLive({ jetons: 1.5 }))).status, 400, 'jetons non entiers refusés');
     assert.strictEqual((await appel('POST', '/api/live', etatLive({ temps: 99999 }))).status, 400, 'temps hors limites refusé');
     assert.strictEqual((await appel('POST', '/api/live', etatLive({ gomme: 2 }))).status, 400, 'gomme hors limites refusée');
     assert.strictEqual((await appel('POST', '/api/live', etatLive({ id: 'x' }))).status, 400, 'id invalide refusé');
@@ -135,9 +181,9 @@ const serveur = app.listen(0, async () => {
     assert.strictEqual(e1.plafond, 5, 'le plafond du multiplicateur (réglage) est diffusé');
     assert.strictEqual((await appel('GET', '/api/live')).json.jetons, 120);
 
-    await appel('POST', '/api/live', etatLive({ jetons: 90, machine: '<script>', effet: 'Inconnu' }));
+    await appel('POST', '/api/live', etatLive({ jetons: -25, machine: '<script>', effet: 'Inconnu' }));
     const e2 = await prochainEtat();
-    assert.deepStrictEqual([e2.jetons, e2.machine, e2.effet], [90, 'Autre', 'Aucun'], 'valeurs texte non reconnues neutralisées');
+    assert.deepStrictEqual([e2.jetons, e2.machine, e2.effet], [-25, 'Autre', 'Aucun'], 'jetons négatifs (dette) acceptés, valeurs texte non reconnues neutralisées');
 
     // Fin de partie : l'état passe à "terminée" avec le score
     await appel('POST', '/api/parties', { id: 'partie-live-0001' });
@@ -162,8 +208,8 @@ const serveur = app.listen(0, async () => {
     assert.deepStrictEqual([e4.derniere.score, e4.derniere.nom], [90, 'ABC'], 'le dernier score reste affiché après expiration');
     ctrl.abort();
 
-    // Persistance : le fichier contient bien les 5 parties
-    assert.strictEqual(JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8')).length, 5);
+    // Persistance : le fichier contient bien les 7 parties (la plus ancienne a été purgée)
+    assert.strictEqual(JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8')).length, 7);
 
     // ---------- Essais de clé admin : blocage après 10 échecs ----------
     let bloque = false;

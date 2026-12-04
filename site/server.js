@@ -6,11 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const { creerGestionnaire, valider } = require('./config');
 const live = require('./live');
+const st = require('./stats');
 const { creerCleJeu, limiteur, compteurEchecs } = require('./securite');
 
 const PORT = process.env.PORT || 4000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'parties.json');
-const DELAI_ABANDON_MS = 5 * 60 * 1000; // une partie sans fin depuis 5 min est considérée abandonnée
 
 // ---------- Stockage (fichier JSON, écriture atomique) ----------
 
@@ -30,6 +30,20 @@ function sauver() {
 
 const trouver = (id) => parties.find((p) => p.id === id);
 
+// Conservation : seuls les 12 derniers mois (mois en cours compris) sont gardés, les parties plus anciennes sont
+// supprimées définitivement. L'utilisateur peut télécharger les chiffres d'un mois (CSV) avant qu'il disparaisse.
+function purger() {
+  const plusAncien = st.moisFenetre().slice(-1)[0];
+  const avant = parties.length;
+  parties = parties.filter((p) => st.moisDe(p.debut) >= plusAncien);
+  if (parties.length !== avant) {
+    sauver();
+    console.log(`Purge : ${avant - parties.length} partie(s) de plus de ${st.NB_MOIS} mois supprimée(s).`);
+  }
+}
+purger();
+setInterval(purger, 60 * 60 * 1000).unref();
+
 const reglages = creerGestionnaire(path.dirname(DATA_FILE));
 
 // ---------- Validation ----------
@@ -37,8 +51,9 @@ const reglages = creerGestionnaire(path.dirname(DATA_FILE));
 const ID_VALIDE = /^[A-Za-z0-9-]{8,64}$/;
 const RAISONS = ['temps', 'ruine'];
 
-function entierPositif(v, max) {
-  return Number.isInteger(v) && v >= 0 && v <= max;
+// Le score peut être négatif : le jeu autorise la dette (seule la borne Anatidae refuse les scores négatifs)
+function entierRelatif(v, max) {
+  return Number.isInteger(v) && Math.abs(v) <= max;
 }
 
 // Nom à 3 caractères : lettres, chiffres, _ ou ♥ (comme la saisie Anatidae)
@@ -74,6 +89,7 @@ app.use('/api', (req, res, next) => (req.method === 'POST' ? limiteEcritures(req
 app.post('/api/parties', exigerCleJeu, (req, res) => {
   const { id } = req.body || {};
   if (!ID_VALIDE.test(id || '')) return res.status(400).json({ error: 'id invalide' });
+  purger();
   if (!trouver(id)) {
     parties.push({ id, debut: new Date().toISOString(), fin: null, duree: null, score: null, nom: null, raison: null });
     sauver();
@@ -86,7 +102,7 @@ app.post('/api/parties/:id/fin', exigerCleJeu, (req, res) => {
   const p = trouver(req.params.id);
   if (!p) return res.status(404).json({ error: 'partie inconnue' });
   const { score, duree, raison } = req.body || {};
-  if (!entierPositif(score, 1e9)) return res.status(400).json({ error: 'score invalide' });
+  if (!entierRelatif(score, 1e9)) return res.status(400).json({ error: 'score invalide' });
   if (typeof duree !== 'number' || !(duree >= 0) || duree > 86400) return res.status(400).json({ error: 'duree invalide' });
   if (!RAISONS.includes(raison)) return res.status(400).json({ error: 'raison invalide' });
   if (p.fin) return res.json({ success: true }); // déjà enregistrée
@@ -124,35 +140,77 @@ app.get('/api/scores', (req, res) => {
   res.json(liste);
 });
 
-// Statistiques
+// ---------- Statistiques ----------
+
+const TAILLE_JOURNAL = 50;
+
+// Accueil : tout ce qui est conservé (les 12 derniers mois)
 app.get('/api/stats', (req, res) => {
   const maintenant = Date.now();
-  const terminees = parties.filter((p) => p.fin);
-  const sansFin = parties.filter((p) => !p.fin);
-  const enCours = sansFin.filter((p) => maintenant - Date.parse(p.debut) < DELAI_ABANDON_MS).length;
-  const moyenne = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const fenetre = st.moisFenetre(maintenant);
+  const groupes = st.grouper(parties);
+  const conservees = fenetre.flatMap((m) => groupes.get(m) || []);
+  res.json({
+    fuseau: st.FUSEAU,
+    periode: { de: fenetre[fenetre.length - 1], a: fenetre[0] },
+    ...st.resume(conservees, maintenant),
+    meilleurs: st.top(conservees, 5, 'meilleurs'),
+    pires: st.top(conservees, 5, 'pires'),
+    // Parties lancées par mois, du plus ancien au mois en cours
+    parMois: fenetre.slice().reverse().map((m) => ({ mois: m, parties: (groupes.get(m) || []).length })),
+  });
+});
 
-  // Parties lancées par jour sur les 7 derniers jours
-  const parJour = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(maintenant - i * 86400000).toISOString().slice(0, 10);
-    parJour.push({ jour: d, parties: parties.filter((p) => p.debut.slice(0, 10) === d).length });
-  }
+// Détail d'un mois : mêmes chiffres limités à ce mois + journal de toutes les parties (paginé)
+app.get('/api/mois', (req, res) => {
+  const maintenant = Date.now();
+  const fenetre = st.moisFenetre(maintenant);
+  const mois = req.query.mois || fenetre[0];
+  if (!/^\d{4}-\d{2}$/.test(mois)) return res.status(400).json({ error: 'mois invalide (format AAAA-MM)' });
+  if (!fenetre.includes(mois)) return res.status(404).json({ error: 'mois inconnu : seuls les 12 derniers mois sont conservés' });
+
+  const liste = st.grouper(parties).get(mois) || [];
+  const journal = liste
+    .slice()
+    .sort((a, b) => b.debut.localeCompare(a.debut))
+    .map((p) => st.ligneJournal(p, maintenant));
+  const pages = Math.max(1, Math.ceil(journal.length / TAILLE_JOURNAL));
+  const page = Math.min(pages, Math.max(1, parseInt(req.query.page, 10) || 1));
 
   res.json({
-    lancees: parties.length,
-    terminees: terminees.length,
-    abandonnees: sansFin.length - enCours,
-    enCours,
-    dureeMoyenne: Math.round(moyenne(terminees.map((p) => p.duree)) * 10) / 10,
-    scoreMoyen: Math.round(moyenne(terminees.map((p) => p.score))),
-    meilleurScore: terminees.reduce((m, p) => Math.max(m, p.score), 0),
-    raisons: {
-      temps: terminees.filter((p) => p.raison === 'temps').length,
-      ruine: terminees.filter((p) => p.raison === 'ruine').length,
-    },
-    parJour,
+    mois,
+    fuseau: st.FUSEAU,
+    moisDisponibles: fenetre,
+    // Le mois le plus ancien disparaît quand un nouveau mois commence
+    suppression: { mois: fenetre[fenetre.length - 1], le: st.moisSuivant(fenetre[0]) + '-01' },
+    ...st.resume(liste, maintenant),
+    meilleurs: st.top(liste, 5, 'meilleurs'),
+    pires: st.top(liste, 5, 'pires'),
+    journal: { page, pages, taille: TAILLE_JOURNAL, total: journal.length, lignes: journal.slice((page - 1) * TAILLE_JOURNAL, page * TAILLE_JOURNAL) },
   });
+});
+
+// Téléchargement (CSV) des informations générales : un mois (AAAA-MM) ou les 12 mois (tous)
+app.get('/api/export', (req, res) => {
+  const maintenant = Date.now();
+  const fenetre = st.moisFenetre(maintenant);
+  const demande = req.query.mois || fenetre[0];
+  const groupes = st.grouper(parties);
+  let mois;
+  let nom;
+  if (demande === 'tous') {
+    mois = fenetre.slice().reverse();
+    nom = `casino-stats-12-mois-jusqu-a-${fenetre[0]}`;
+  } else if (/^\d{4}-\d{2}$/.test(demande) && fenetre.includes(demande)) {
+    mois = [demande];
+    nom = `casino-stats-${demande}`;
+  } else {
+    return res.status(404).json({ error: 'mois inconnu : seuls les 12 derniers mois sont conservés' });
+  }
+  const lignes = mois.map((m) => st.ligneCsv(m, st.resume(groupes.get(m) || [], maintenant)));
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="${nom}.csv"`);
+  res.send(st.csv(lignes));
 });
 
 // ---------- Réglages du jeu ----------

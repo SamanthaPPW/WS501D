@@ -1,10 +1,21 @@
 # Site du jeu : scores et statistiques
 
 Site Node.js qui reçoit les parties envoyées par le jeu Unity (borne Anatidae) et affiche :
-- le classement (top 10),
-- le nombre de parties lancées, terminées et abandonnées,
-- la durée moyenne, le score moyen, le meilleur score,
-- les parties par jour sur 7 jours et la façon dont elles se terminent (temps écoulé ou ruiné).
+- **Accueil** : sur les 12 derniers mois, parties lancées / terminées / abandonnées, durée moyenne, score moyen,
+  meilleur et pire score, top 5 des meilleurs et des pires scores, graphique des parties par mois,
+- **Détail** : les mêmes chiffres pour un mois au choix, le journal de toutes les parties du mois (paginé) et le
+  téléchargement en CSV,
+- **Partie en direct** et **Réglages** (voir plus bas).
+
+Les scores peuvent être **négatifs** (dettes dans le jeu) : le site les accepte et les affiche en rouge.
+
+## Mois et suppression
+
+Seuls les 12 derniers mois (mois en cours + 11) sont conservés. Au début d'un nouveau mois, le plus ancien est supprimé
+définitivement (au démarrage, toutes les heures et à chaque nouvelle partie). La page Détail prévient quand le mois
+affiché va disparaître et propose de télécharger le mois (`/api/export?mois=AAAA-MM`) ou les 12 mois
+(`/api/export?mois=tous`) en CSV (séparateur `;`, ouvrable dans Excel). Les mois suivent le fuseau `FUSEAU`
+(par défaut `Europe/Paris`).
 
 ## Lancer le site
 
@@ -79,7 +90,9 @@ après 60 s sans action) est comptée comme abandonnée au bout de 5 minutes.
 | POST | `/api/parties/:id/fin` | `{ "score": 420, "duree": 180.5, "raison": "temps" ou "ruine" }` | `{ success: true }` |
 | POST | `/api/parties/:id/nom` | `{ "nom": "ABC" }` (3 caractères A-Z, 0-9, `_` ou `♥`) | `{ success: true }` |
 | GET | `/api/scores?limit=10` | | liste `{ nom, score, duree, raison, date }` |
-| GET | `/api/stats` | | compteurs, moyennes, `parJour`, `raisons` |
+| GET | `/api/stats` | | 12 derniers mois : compteurs, moyennes, meilleur/pire score, `meilleurs` et `pires` (5), `parMois` |
+| GET | `/api/mois?mois=AAAA-MM&page=1` | | mêmes chiffres pour un mois + `journal` paginé (50 par page) ; 404 hors des 12 mois |
+| GET | `/api/export?mois=AAAA-MM` ou `tous` | | fichier CSV à télécharger |
 | GET | `/api/config` | | réglages actuels + `revision` (lu par le jeu) |
 | POST | `/api/config` | un ou plusieurs réglages, en-tête `X-Admin-Key` | réglages mis à jour (400 si valeur hors limites, 401 sans clé) |
 | POST | `/api/config/reset` | en-tête `X-Admin-Key` | valeurs d'origine rétablies |
