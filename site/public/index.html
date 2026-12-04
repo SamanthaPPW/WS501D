@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<<<<<<< HEAD
 <title>Accueil — Casi-NO!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -17,67 +16,6 @@
     <a href="/live.html"><span class="pastille"></span>Partie en direct</a>
   </nav>
   <a class="reglages" href="/admin.html">Réglages</a>
-=======
-<title>Casi-NO! : scores et statistiques</title>
-<style>
-  :root {
-    --bordeaux: #7a0a0a;
-    --noir: #1e0e10;
-    --dore: #f2cc4e;
-    --creme: #f2e8d9;
-    --tapis: #0d5a26;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: radial-gradient(circle at top, #3a0a10 0%, var(--noir) 70%);
-    color: var(--creme);
-    font-family: system-ui, "Segoe UI", sans-serif;
-    min-height: 100vh;
-  }
-  header { text-align: center; padding: 2.2rem 1rem 1rem; }
-  h1 { margin: 0; color: var(--dore); font-size: clamp(1.8rem, 5vw, 3rem); letter-spacing: .06em; text-transform: uppercase; }
-  header p { margin: .4rem 0 0; opacity: .75; }
-  main { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; gap: 1.5rem; }
-  section { background: rgba(0,0,0,.35); border: 1px solid rgba(242,204,78,.35); border-radius: 14px; padding: 1.2rem 1.4rem; }
-  h2 { margin: 0 0 1rem; color: var(--dore); font-size: 1.2rem; text-transform: uppercase; letter-spacing: .08em; }
-
-  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem; }
-  .carte { background: var(--bordeaux); border-radius: 10px; padding: .9rem 1rem; text-align: center; }
-  .carte .valeur { font-size: 2rem; font-weight: 800; color: var(--dore); }
-  .carte .libelle { font-size: .85rem; opacity: .85; }
-
-  .colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-  @media (max-width: 800px) { .colonnes { grid-template-columns: 1fr; } }
-
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: .5rem .4rem; text-align: left; border-bottom: 1px solid rgba(242,232,217,.15); }
-  th { font-size: .8rem; text-transform: uppercase; opacity: .7; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr.premier td { color: var(--dore); font-weight: 700; font-size: 1.1rem; }
-  .vide { opacity: .6; padding: 1rem 0; text-align: center; }
-
-  .barres { display: flex; align-items: flex-end; gap: .6rem; height: 170px; padding-top: 1rem; }
-  .barre { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-  .barre .fut { width: 100%; background: linear-gradient(var(--dore), #b8921a); border-radius: 6px 6px 0 0; min-height: 2px; transition: height .4s; }
-  .barre .nb { font-size: .85rem; margin-bottom: .2rem; }
-  .barre .jour { font-size: .7rem; opacity: .7; margin-top: .3rem; }
-
-  .repartition { display: flex; height: 26px; border-radius: 13px; overflow: hidden; background: rgba(255,255,255,.1); }
-  .repartition div { display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; }
-  .legende { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: .6rem; font-size: .85rem; }
-  .puce { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .35rem; }
-
-  footer { text-align: center; padding: 1rem; font-size: .8rem; opacity: .6; }
-  #etat.erreur { color: #ff8080; opacity: 1; }
-</style>
-</head>
-<body>
-<header>
-  <h1>Casi-NO!</h1>
-  <p>Scores et statistiques de la borne</p>
-  <p><a href="/live.html" style="color:var(--dore);font-weight:700">● Voir la partie en direct</a></p>
->>>>>>> feature/attract-pires
 </header>
 
 <main>
