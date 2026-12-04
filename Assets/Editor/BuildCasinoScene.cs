@@ -11,7 +11,7 @@ using TMPro;
 //
 // Plan (vue de dessus, l'axe Z part du hub vers le casino) :
 //   z = -24 : vues du hub (caméra)
-//   z = -20 : cubes Meilleurs / Jouer / Pires (classements remplis en jeu par PanneauClassement)
+//   z = -20 : cubes Meilleurs / Jouer / Entraînement / Pires (classements remplis en jeu par PanneauClassement)
 //   z =   0 : mur avant du casino, avec la porte au centre
 //   z = 1.5 : Vue Porte (juste après l'ouverture)
 //   z =   5 : vues des machines
@@ -51,12 +51,14 @@ public static class BuildCasinoScene
 
         // --- La caméra et son script, champs déjà remplis ---
         Camera cam = Camera.main;
-        Transform vueJouer = vuesHub[1];
+        Transform vueJouer = vuesHub[1];   // la caméra démarre sur JOUER
         cam.transform.SetPositionAndRotation(vueJouer.position, vueJouer.rotation);
 
         CasinoCamera casinoCam = cam.gameObject.AddComponent<CasinoCamera>();
         casinoCam.vuesHub = vuesHub;
         casinoCam.indexJouer = 1;
+        casinoCam.indexEntrainement = 2;
+        casinoCam.scenesAvecEntrainement = new[] { "Blackjack" };   // à compléter quand la machine à sous et la roue sauront s'entraîner
         casinoCam.vuePorte = vuePorte;
         casinoCam.vuesMachines = vuesMachines;
         casinoCam.scenesMachines = (string[])machines.Clone();
@@ -70,8 +72,8 @@ public static class BuildCasinoScene
         Debug.Log("Scène Casino construite : " + cheminScene);
     }
 
-    // --- Dehors : 3 cubes côte à côte, devant la porte ---
-    // Le cube "Jouer" est bas (une borne) : la caméra passe au-dessus pour aller vers la porte.
+    // --- Dehors : 4 cubes côte à côte, devant la porte (de gauche à droite : Meilleurs, Jouer, Entraînement, Pires) ---
+    // Les cubes "Jouer" et "Entraînement" sont bas (des bornes) : la caméra passe au-dessus pour aller vers la porte.
     static Transform[] ConstruireHub()
     {
         Transform hub = new GameObject("Hub").transform;
@@ -85,9 +87,14 @@ public static class BuildCasinoScene
         CreerTexte("Texte Meilleurs", hub, meilleurs, 1.1f, new Vector2(2.8f, 0.6f), "Classement des meilleurs");
         CreerPanneauClassement("Liste Meilleurs", hub, meilleurs, PanneauClassement.Sorte.Meilleurs, new Color(0.10f, 0.35f, 0.10f));
 
-        // Centre : Jouer (pas tourné)
-        GameObject jouer = CreerCube("Jouer", hub, new Vector3(0f, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
+        // Centre : Jouer et Entraînement, côte à côte (pas tournés)
+        const float ecartBornes = 2.2f;
+        GameObject jouer = CreerCube("Jouer", hub, new Vector3(-ecartBornes, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
         CreerTexte("Texte Jouer", hub, jouer, 0f, new Vector2(2.2f, 1f), "Jouer");
+        GameObject entrainement = CreerCube("Entrainement", hub, new Vector3(ecartBornes, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
+        entrainement.AddComponent<Couleur>().couleur = new Color(0.45f, 0.68f, 1f);   // bleuté, comme l'ambiance d'entraînement
+        CreerTexte("Texte Entrainement", hub, entrainement, 0.15f, new Vector2(2.2f, 0.7f), "Entraînement");
+        CreerTexte("Sous-titre Entrainement", hub, entrainement, -0.45f, new Vector2(2.2f, 0.35f), "temps illimité, jetons fictifs");
 
         // Droite : panneau des pires, tourné de +50° en Y
         GameObject pires = CreerCube("Pires", hub, new Vector3(ecartClassements, 1.5f, zCubes), new Vector3(3f, 3f, 0.3f));
@@ -97,12 +104,13 @@ public static class BuildCasinoScene
 
         // Une vue devant chaque cube (de gauche à droite), placée 4 m devant sa face avant :
         // elle suit la rotation du cube, donc la caméra est tournée de -50° / 0° / +50°.
-        GameObject[] cubes = { meilleurs, jouer, pires };
+        GameObject[] cubes = { meilleurs, jouer, entrainement, pires };
+        bool[] bornes = { false, true, true, false };
         Transform[] vues = new Transform[cubes.Length];
         for (int i = 0; i < cubes.Length; i++)
         {
             Transform c = cubes[i].transform;
-            float hauteurRegard = (i == 1) ? 1.2f : 1.5f;
+            float hauteurRegard = bornes[i] ? 1.2f : 1.5f;
             Vector3 cible = new Vector3(c.position.x, hauteurRegard, c.position.z);
             Vector3 position = cible + c.rotation * new Vector3(0f, 0f, -4f);
             position.y = 2.2f;

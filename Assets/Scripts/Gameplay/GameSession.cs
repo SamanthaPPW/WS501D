@@ -28,6 +28,10 @@ public class GameSession : Partie
     {
         if (Instance == null)
         {
+            // Un mini-jeu pas encore adapté à l'entraînement (GameSession.Get au lieu de Partie.Obtenir) :
+            // le hub ne devrait pas y laisser entrer (CasinoCamera.scenesAvecEntrainement)
+            if (PartieEntrainement.Actif)
+                Debug.LogWarning("GameSession.Get() pendant l'entraînement : utiliser Partie.Obtenir() (voir Tutoriel.cs)");
             GameObject go = new GameObject("GameSession");
             go.AddComponent<GameSession>(); // Awake remplit Instance
         }

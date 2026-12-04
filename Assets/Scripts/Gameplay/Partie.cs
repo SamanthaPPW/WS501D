@@ -4,8 +4,8 @@ using UnityEngine;
 // Ce que les mini-jeux utilisent pendant qu'on joue : jetons, série, multiplicateur, gomme, chauffe, effets de la roue.
 // Deux sortes de parties :
 //   - GameSession        : la vraie partie (chrono, classements, borne, site), une seule à la fois, persistante ;
-//   - PartieEntrainement : l'entraînement d'un mini-jeu (temps illimité, jetons fictifs, rien n'est envoyé),
-//                          qui vit dans la scène du mini-jeu et disparaît avec elle.
+//   - PartieEntrainement : le mode entraînement, choisi dans le hub (temps illimité, jetons fictifs, rien n'est
+//                          envoyé), persistant pour toute la salle jusqu'au retour au hub. Voir Tutoriel.cs.
 // Un mini-jeu qui propose l'entraînement passe par Partie.Active / Partie.Obtenir() au lieu de GameSession.
 public abstract class Partie : MonoBehaviour
 {
@@ -26,8 +26,7 @@ public abstract class Partie : MonoBehaviour
         return GameSession.Get();
     }
 
-    // L'entraînement n'est possible que si aucune vraie partie n'est en cours
-    // (avant la première partie, ou une fois la précédente terminée).
+    // L'entraînement n'est possible que si aucune vraie partie n'est en cours (voir CasinoCamera).
     public static bool VraiePartieEnCours => GameSession.Instance != null && GameSession.Instance.EnCours;
 
     [Header("Réglages communs")]
@@ -267,4 +266,6 @@ public abstract class Partie : MonoBehaviour
 
     // Vrai la première fois seulement (pour cette partie)
     public bool PremiereVisite(string cle) => visites.Add(cle);
+    // Sans la marquer : déjà vue ?
+    public bool DejaVisite(string cle) => visites.Contains(cle);
 }

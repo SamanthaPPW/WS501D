@@ -12,11 +12,10 @@ using UnityEngine.UI;
 // et des sons. Les résultats sont des retours visuels et sonores immédiats, avec au plus UN mot géant
 // au centre ("GAGNÉ", "PERDU", "BUST", "ÉGALITÉ", "21 !") qui reste jusqu'à B1.
 //   TITRE     : "BLACKJACK" claque au centre à chaque entrée dans la scène, puis disparaît.
-//   MENU      : écran titre en icônes : B1 = JOUER, B3 = ENTRAÎNEMENT, B2 = retour à la salle.
-//               L'entraînement n'est possible que sans partie en cours (grisé sinon, B3 = petit message).
-//               Sans partie en cours, rien n'est lancé tant que le joueur n'a pas choisi : JOUER démarre la partie
-//               (et son chrono), ENTRAÎNEMENT démarre une PartieEntrainement (aucune GameSession).
-//   COMMANDES : 1re visite de la partie (ou de l'entraînement) seulement : les commandes en icônes. B1 = jouer.
+//               Le mode est décidé dans le hub (cube JOUER ou ENTRAÎNEMENT) : la scène prend Partie.Obtenir(),
+//               l'entraînement s'il est actif, sinon la vraie partie (créée ici si besoin : le chrono démarre).
+//   COMMANDES : 1re visite de la vraie partie seulement : les commandes en icônes. B1 = jouer.
+//               (À l'entraînement, le tutoriel pas à pas les remplace.)
 //   MISE      : Haut/Bas = pousser / reprendre un jeton de mise, B1 = valider, B2 = quitter.
 //   PARI      : notification qui glisse : "TU LA CONTRES ?" sur la gomme. Gauche/Droite = montant (0 = pas de pari),
 //               B1 = valider ; elle repart en glissant et la distribution commence.
@@ -29,20 +28,26 @@ using UnityEngine.UI;
 //   RÉSULTAT : B1 = rejouer.
 // Dette : on peut toujours miser, le solde peut devenir négatif. Seul le chrono de partie arrête le jeu.
 // ENTRAÎNEMENT : temps illimité, jetons fictifs, rien n'est envoyé ; tout est plus lent (voir ReglagesEntrainement),
-//   bandeau permanent, et trois aides courtes, une fois chacune : 1re attaque (le jeu se fige, "B3 !"),
-//   1re carte effacée, 1er avantage disponible. B2 sur l'écran de mise = retour à la salle.
+//   ambiance et bandeau communs (AmbianceEntrainement). Tutoriel pas à pas pour débutant (BlackjackTutoriel.cs) :
+//   les règles avant la 1re mise, la 1re main guidée, puis chaque mécanique quand elle arrive ; "B3 !" au bon moment
+//   de la 1re attaque. Coupable : entrainement.tutoriel. ◄ sur l'écran de mise = revoir les règles.
+//   B2 sur l'écran de mise = retour à la salle.
 // Colère (HumeurGomme) : elle monte avec le temps et les cartes, explose au dernier palier.
-// Carte effacée : carte blanche, sans valeur ni couleur ni symbole ; le total de la main est caché tant
-// qu'une de ses cartes est effacée. Tout se dévoile à la fin de la main.
+// Carte effacée : elle NE COMPTE PLUS (retirée du total, joueur comme croupier ; les As restants sont recalculés).
+// Elle reste sur la table, vierge et grisée ; le total reste visible et descend en s'animant ("-7").
+// Une main de 2 cartes dont une est effacée n'est jamais un blackjack.
+// La gomme est méchante (effacementMalin) : chez le joueur, la carte qui fait le PLUS baisser son total, mais jamais
+// une qui le sauverait d'un dépassement ; chez le croupier, celle qui l'avantage le plus (lui éviter de sauter).
+// Sans cible possible, elle n'attaque pas.
 // Gains : victoire x2, blackjack x2.5, égalité remboursée (mise comprise). Le multiplicateur de série,
 //         les effets de la roue et le x2 de la carte dorée s'appliquent au GAIN NET seulement (la mise est
 //         rendue telle quelle) : mise 10, victoire, x3 → 10 + 10 x 3 = 40 (avant : 20 x 3 = 60).
 // Pari sur la gomme, « je vais la contrer » : gagné si elle attaque pendant la main et qu'on la contre,
 //   perdu si elle réussit une attaque (carte effacée, ou B3 trop tôt / oublié), remboursé si elle n'attaque pas.
 // Fin du chrono pendant une main : la main se termine (GameSession.RetenirFin), puis la partie.
-public class Blackjack : MonoBehaviour
+public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement : BlackjackTutoriel.cs
 {
-    enum Etat { Titre, Menu, Commandes, Mise, Pari, Distribution, Joueur, Croupier, Resultat }
+    enum Etat { Titre, Commandes, Mise, Pari, Distribution, Joueur, Croupier, Resultat }
     public enum Speciale { Aucune, Doree, Gomme, Miroir }
 
     [Header("Références 3D (remplies par Tools > Construire la scène Blackjack)")]
@@ -95,33 +100,25 @@ public class Blackjack : MonoBehaviour
     public RectTransform blocCommandes;  // les commandes en icônes (masqué hors 1re visite)
     public RectTransform boutonContinuer; // l'icône B1 qui pulse en bas des commandes
 
-    [Header("Écran titre (après le titre) : B1 = JOUER, B3 = ENTRAÎNEMENT, en icônes")]
-    public RectTransform blocMenu;           // les deux choix (masqué hors écran titre)
-    public CanvasGroup choixEntrainement;    // le choix ENTRAÎNEMENT, grisé pendant une partie
-    public RectTransform boutonJouer;        // l'icône B1 qui pulse
-    public TMP_Text messageMenu;             // message bref sous les choix
-    public string messageEntrainementInterdit = "Tu ne peux pas t'entraîner pendant que tu joues !";
-    public float dureeMessageMenu = 2f;
-    [Range(0f, 1f)] public float opaciteChoixGrise = 0.3f;
-
-    [Header("Entraînement : bandeau permanent et aides contextuelles")]
-    public RectTransform bandeauEntrainement;
-    public RectTransform blocAide;           // une aide courte à la fois
+    [Header("Entraînement : rythme ralenti, tutoriel pas à pas, aide \"B3 !\" de la 1re attaque")]
+    public RectTransform blocAide;           // l'aide "B3 !" de la 1re attaque
     public TMP_Text texteAide;
     public ReglagesEntrainement entrainement = new ReglagesEntrainement();
 
     [System.Serializable]
     public class ReglagesEntrainement
     {
-        public int jetonsFictifs = 500;
+        [Tooltip("Tutoriel pas à pas du blackjack (le mode entraînement lui-même est choisi dans le hub)")]
+        public bool tutoriel = true;
+        [Tooltip("Petit rappel permanent de la valeur des cartes (A = 1 ou 11, V D R = 10), en bas à gauche")]
+        public bool rappelValeurs = true;
         public float tempsDecision = 6f;                    // fixe (la chauffe ne le réduit pas)
         public float facteurAlerteGomme = 2f;               // alerte de la gomme 2 fois plus longue
         [Range(0f, 1f)] public float facteurChanceAttaque = 0.5f;   // chance d'attaque par carte multipliée par ça
         public float facteurDistribution = 1.6f;            // cartes et croupier plus lents
-        public float dureeAide = 2.6f;                      // aides "Retiens ta carte !" et avantages
         public string aideAttaque = "B3 !";
-        public string aideCarteEffacee = "Retiens ta carte !";
-        public string aideAvantage = "Avantage dispo !\n<size=60%>▲ voir la carte suivante   ► doubler</size>";
+        [Tooltip("Où mettre le bandeau ENTRAÎNEMENT commun : marge droite, sous les barres du haut")]
+        public Vector2 ancreBandeau = new Vector2(1f, 1f), positionBandeau = new Vector2(-12f, -134f);
     }
 
     [Header("Pari sur la gomme : notification avant la distribution, rappel pendant la main")]
@@ -201,7 +198,14 @@ public class Blackjack : MonoBehaviour
     public Color couleurFlashAchat = new Color(1f, 0.85f, 0.4f, 0.25f);
 
     [Header("La gomme dans les deux sens")]
+    [Tooltip("Effacement au hasard seulement (effacementMalin décoché) : chance de viser le croupier")]
     [Range(0f, 1f)] public float chanceEffacerCroupier = 0.3f;  // au lieu d'une carte du joueur
+    [Tooltip("Vrai : chez le joueur, la carte qui fait le plus baisser son total ; chez le croupier, seulement pour "
+           + "lui éviter de sauter (la carte qui lui laisse le meilleur total). Faux : une carte au hasard. "
+           + "Dans les deux cas, jamais une carte qui sauverait le joueur d'un dépassement.")]
+    public bool effacementMalin = true;
+    [Tooltip("Durée de l'animation du total qui descend après un effacement")]
+    public float dureeBaisseTotal = 0.7f;
 
     [Header("Explosion (dernier palier de colère)")]
     public float multiplicateurTremblementExplosion = 2.5f;
@@ -222,7 +226,7 @@ public class Blackjack : MonoBehaviour
     public string[] symboles = { "♥", "♦", "♣", "♠" };   // si un carré s'affiche, remplacer par C/K/T/P
     public Color couleurFace = new Color(0.96f, 0.93f, 0.84f);
     public Color couleurDos = new Color(0.50f, 0.06f, 0.10f);
-    public Color couleurEffacee = new Color(0.98f, 0.98f, 0.97f);   // carte vierge : la même pour toutes
+    public Color couleurCarteEffacee = new Color(0.55f, 0.55f, 0.57f);   // carte vierge et grisée : ne compte plus
     public Color couleurDoree = new Color(1f, 0.80f, 0.25f);
     public Color couleurCarteGomme = new Color(1f, 0.62f, 0.76f);
     public Color couleurMiroir = new Color(0.62f, 0.86f, 1f);
@@ -242,7 +246,7 @@ public class Blackjack : MonoBehaviour
         public int couleur;             // 0 cœur, 1 carreau (rouges), 2 trèfle, 3 pique (noires)
         public Speciale speciale;
         public bool cachee;             // face cachée (2e carte du croupier)
-        public bool effacee;            // effacée par la gomme : compte toujours, s'affiche vierge
+        public bool effacee;            // effacée par la gomme : ne compte plus, reste vierge et grisée
         public bool montree;            // l'animation a atteint la face (avant : on voit le dos)
         public GameObject go;
         public Renderer rend;
@@ -275,7 +279,7 @@ public class Blackjack : MonoBehaviour
     public int cartesPrechauffees = 16;     // deux mains bien remplies + l'aperçu
     public int miettesPrechauffees = 130;   // confettis du blackjack : 3 salves x 5 couleurs x 8, toutes en l'air ensemble
     Manette manette;
-    Partie session;      // null tant que le joueur n'a pas choisi JOUER ou ENTRAÎNEMENT (sans partie en cours)
+    Partie session;      // la partie choisie dans le hub (Partie.Obtenir au Start) : vraie partie ou entraînement
     bool Entrainement => session != null && session.Entrainement;
     float Lent => Entrainement ? Mathf.Max(0.1f, entrainement.facteurDistribution) : 1f;
     float DelaiEntreCartes => delaiEntreCartes * Lent;
@@ -283,7 +287,7 @@ public class Blackjack : MonoBehaviour
     float DureeGlisse => dureeGlisse * Lent;
     Vector3 positionCamera;
     Material materielEclair;
-    Coroutine routineGain, routineFlash, routineResultat, routineEclatNotif, routineMessageMenu, routineAide;
+    Coroutine routineGain, routineFlash, routineResultat, routineEclatNotif, routineAide;
     int cranChauffeVu = -1;
 
     bool GommeOccupee => gomme != null && gomme.Occupee;
@@ -291,8 +295,10 @@ public class Blackjack : MonoBehaviour
 
     void Start()
     {
-        // Partie en cours : on la reprend. Sinon on attend le choix de l'écran titre (aucune partie créée ici).
-        if (Partie.VraiePartieEnCours) UtiliserPartie(GameSession.Instance);
+        // Le mode a été choisi dans le hub : l'entraînement s'il est actif, sinon la vraie partie (créée si besoin)
+        UtiliserPartie(Partie.Obtenir());
+        if (Entrainement) Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
+        CreerRappelValeurs();
         manette = new Manette(axeHorizontal, axeVertical, zoneMorteJoystick);
         if (pileMise != null) pileMise.unite = valeurJeton;   // 1 jeton dessiné = 1 jeton poussé
         if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
@@ -303,9 +309,6 @@ public class Blackjack : MonoBehaviour
         if (texteGain != null) texteGain.gameObject.SetActive(false);
         if (blocResultat != null) blocResultat.gameObject.SetActive(false);
         if (blocCommandes != null) blocCommandes.gameObject.SetActive(false);
-        if (blocMenu != null) blocMenu.gameObject.SetActive(false);
-        if (messageMenu != null) messageMenu.text = "";
-        if (bandeauEntrainement != null) bandeauEntrainement.gameObject.SetActive(false);
         if (blocAide != null) blocAide.gameObject.SetActive(false);
         if (gomme != null) { gomme.AFige += AideAttaque; gomme.ADefige += MasquerAide; }
         PreparerAffichagePari();
@@ -348,18 +351,9 @@ public class Blackjack : MonoBehaviour
         Vector2Int pas = manette.Pas();   // lu à chaque frame pour suivre le relâchement du joystick
         // Démonstration (attract mode) affichée, ou l'entrée qui l'a arrêtée pas encore relâchée : aucune action
         bool entreesBloquees = AttractMode.EntreesBloquees;
-        if (session == null)
-        {
-            // Écran titre sans partie : on attend le choix
-            if (etat == Etat.Menu && !entreesBloquees) UpdateMenu();
-            MettreAJourPiles();
-            MettreAJourAvantages();
-            MettreAJourAide();
-            return;
-        }
+        if (session == null) return;
         if (!entreesBloquees) switch (etat)
         {
-            case Etat.Menu: UpdateMenu(); break;
             case Etat.Commandes: if (Input.GetButtonDown(boutonCarte)) commandesVues = true; break;
             case Etat.Mise: UpdateMise(pas); break;
             case Etat.Pari: UpdatePari(pas); break;
@@ -380,8 +374,8 @@ public class Blackjack : MonoBehaviour
         // Chrono de la partie écoulé : la fin attend la main en cours et l'attaque de la gomme (bug B6)
         if (session is GameSession) GameSession.RetenirFin(this, mainARegler || GommeOccupee);
         MettreAJourTic();
-        if (Entrainement && (VoirDispo || DoublerDispo) && session.PremiereVisite("aide.avantage"))
-            MontrerAide(entrainement.aideAvantage, entrainement.dureeAide);
+        // Tutoriel : la colère se voit sur son visage (dès qu'elle monte d'un palier)
+        if (humeur != null && humeur.Palier >= 1 && session.TailleGomme > 0f) TutoColere();
 
         MettreAJourPiles();
         MettreAJourAvantages();
@@ -393,7 +387,7 @@ public class Blackjack : MonoBehaviour
     void MettreAJourAide()
     {
         if (aide == null) return;
-        int cle = (int)etat | (GommeOccupee ? 1 << 5 : 0) | (Entrainement ? 1 << 6 : 0) | (Partie.VraiePartieEnCours ? 1 << 7 : 0)
+        int cle = (int)etat | (GommeOccupee ? 1 << 5 : 0) | (Entrainement ? 1 << 6 : 0)
                   | (etat == Etat.Joueur && PeutProvoquer ? 1 << 8 : 0);
         if (cle == cleAide) return;
         cleAide = cle;
@@ -402,8 +396,8 @@ public class Blackjack : MonoBehaviour
 
     // ---------- ENTRÉE : TITRE + COMMANDES ----------
 
-    // Le titre claque à chaque entrée, puis l'écran titre (JOUER / ENTRAÎNEMENT) ;
-    // les commandes (en icônes) seulement à la 1re visite de la partie (ou de l'entraînement)
+    // Le titre claque à chaque entrée ; les commandes (en icônes) seulement à la 1re visite de la vraie partie
+    // (à l'entraînement, le tutoriel pas à pas les remplace)
     IEnumerator Entree()
     {
         etat = Etat.Titre;
@@ -416,10 +410,8 @@ public class Blackjack : MonoBehaviour
         yield return new WaitForSeconds(dureeTitre);
         yield return RetirerResultat();
 
-        yield return EcranTitre();
-        if (session == null) yield break;   // B2 : retour à la salle sans avoir choisi
         bool premiereVisite = session.PremiereVisite(NomMachine);
-        if (premiereVisite && blocCommandes != null)
+        if (premiereVisite && blocCommandes != null && !Entrainement)
         {
             etat = Etat.Commandes;
             commandesVues = false;
@@ -437,75 +429,9 @@ public class Blackjack : MonoBehaviour
         EntrerMise();
     }
 
-    // ---------- ÉCRAN TITRE : JOUER / ENTRAÎNEMENT ----------
-
-    IEnumerator EcranTitre()
-    {
-        if (blocMenu == null)
-        {
-            // Scène pas encore reconstruite (Tools > Construire la scène Blackjack) : comportement d'avant
-            if (session == null) UtiliserPartie(GameSession.Get());
-            yield break;
-        }
-        etat = Etat.Menu;
-        GriserEntrainement();
-        if (messageMenu != null) messageMenu.text = "";
-        yield return Surgir(blocMenu, 1.15f);
-        Sons.Jouer(Son.Clac);
-        while (etat == Etat.Menu)
-        {
-            if (boutonJouer != null) boutonJouer.localScale = Vector3.one * (1f + 0.12f * Mathf.Abs(Mathf.Sin(Time.time * 4f)));
-            GriserEntrainement();
-            yield return null;
-        }
-        Sons.Jouer(Son.Clac);
-        yield return Disparaitre(blocMenu);
-    }
-
-    void GriserEntrainement()
-    {
-        float a = Partie.VraiePartieEnCours ? opaciteChoixGrise : 1f;
-        if (choixEntrainement != null && choixEntrainement.alpha != a) choixEntrainement.alpha = a;   // pas à chaque image
-    }
-
-    void UpdateMenu()
-    {
-        if (Input.GetButtonDown(boutonRester)) { Retour(); return; }   // B2 : retour à la salle
-        if (Input.GetButtonDown(boutonCarte))
-        {
-            // JOUER : reprend la partie en cours, ou en démarre une (le chrono part maintenant)
-            if (session == null) UtiliserPartie(GameSession.Get());
-            etat = Etat.Commandes;   // l'écran titre se referme (voir EcranTitre)
-        }
-        else if (Input.GetButtonDown(boutonProvoquer))
-        {
-            if (Partie.VraiePartieEnCours)
-            {
-                Refus();
-                if (choixEntrainement != null) StartCoroutine(Secouer(choixEntrainement.transform, 0.35f, 12f));
-                if (messageMenu != null)
-                {
-                    if (routineMessageMenu != null) StopCoroutine(routineMessageMenu);
-                    routineMessageMenu = StartCoroutine(MessageMenu(messageEntrainementInterdit));
-                }
-                return;
-            }
-            UtiliserPartie(PartieEntrainement.Demarrer(entrainement.jetonsFictifs));
-            if (bandeauEntrainement != null) StartCoroutine(Surgir(bandeauEntrainement, 1.2f));
-            etat = Etat.Commandes;
-        }
-    }
-
-    IEnumerator MessageMenu(string texte)
-    {
-        messageMenu.text = texte;
-        yield return Pulsation(messageMenu);
-        yield return new WaitForSeconds(dureeMessageMenu);
-        messageMenu.text = "";
-        routineMessageMenu = null;
-    }
-
     // ---------- AIDES DE L'ENTRAÎNEMENT ----------
+    // "B3 !" au moment exact de la 1re attaque (la gomme se fige, voir GommeBlackjack.figerPourAide).
+    // Tout le reste est expliqué par le tutoriel pas à pas (plus bas : TUTORIEL).
 
     // Une aide courte au centre. duree <= 0 : reste jusqu'à MasquerAide()
     void MontrerAide(string texte, float duree)
@@ -563,6 +489,7 @@ public class Blackjack : MonoBehaviour
         etat = Etat.Mise;
         miseSurTable = pariSurTable = 0;
         Geste(Croupier.Geste.Inviter);   // mains ouvertes vers le joueur : à vous de miser
+        TutoMise();   // 1re fois : les règles du blackjack, puis la mise
     }
 
     bool PariPossible => gomme != null && session.TailleGomme > 0f;
@@ -572,6 +499,7 @@ public class Blackjack : MonoBehaviour
         // Haut / bas : un jeton glisse du solde vers la mise (ou revient)
         if (pas.y > 0 && miseChoisie + valeurJeton <= miseMax) { miseChoisie += valeurJeton; JetonVole(SommetSolde, SommetMise, CouleurSolde); }
         else if (pas.y < 0 && miseChoisie > 0) { JetonVole(SommetMise, SommetSolde, pileMise != null ? pileMise.CouleurHaut : Color.white); miseChoisie -= valeurJeton; }
+        else if (pas.x < 0 && Entrainement) { Recap(); return; }   // ◄ : revoir les règles (le ▼ reprend un jeton)
         miseChoisie = Mathf.Max(0, miseChoisie);
         memoMise = miseChoisie;
 
@@ -589,6 +517,7 @@ public class Blackjack : MonoBehaviour
     void EntrerPari()
     {
         etat = Etat.Pari;
+        TutoPari();
         pariChoisi = Mathf.Clamp(memoPari, 0, pariMax);
         AfficherMontantPari();
         StartCoroutine(GlisserNotifPari(true));
@@ -711,6 +640,7 @@ public class Blackjack : MonoBehaviour
         misePlacee = miseSurTable = miseChoisie;
         pariSurTable = pariChoisi;
         aDouble = provoqueeCetteMain = bonusProvocationDonne = contreeCetteMain = subieCetteMain = false;
+        DebuterMainGuidee();
         prochainTic = Time.time + Random.Range(intervalleTicMin, intervalleTicMax);
         session.Chauffer(NomMachine);
         AfficherRappelPari();
@@ -743,8 +673,9 @@ public class Blackjack : MonoBehaviour
         foreach (Carte c in new List<Carte>(mainJoueur)) yield return ResoudreSpeciale(c);
         while (GommeOccupee) yield return null;
 
-        // Blackjack d'entrée (sauf si une carte est effacée : s'arrêter tout seul trahirait le 21)
-        if (Total(mainJoueur) == 21 && !Brouillee(mainJoueur)) { StartCoroutine(TourCroupier()); yield break; }
+        TutoTotaux();   // main guidée (1re main de l'entraînement) : les totaux affichés
+        // Blackjack d'entrée
+        if (EstBlackjack(mainJoueur)) { StartCoroutine(TourCroupier()); yield break; }
         DebutDecision();
     }
 
@@ -759,6 +690,7 @@ public class Blackjack : MonoBehaviour
         etat = Etat.Joueur;
         chronoTotal = chronoRestant = TempsDecision();
         Geste(Croupier.Geste.ATonTour);   // il désigne le joueur ; le chrono apparaît
+        TutoDecision();
     }
 
     void UpdateJoueur(Vector2Int pas)
@@ -821,8 +753,8 @@ public class Blackjack : MonoBehaviour
 
         int t = Total(mainJoueur);
         if (t > 21) { StartCoroutine(Fin(0, false, true)); yield break; }
-        // À 21 on reste tout seul, sauf si une carte est effacée (ça trahirait le total caché)
-        if ((t == 21 && !Brouillee(mainJoueur)) || apresDouble) { StartCoroutine(TourCroupier()); yield break; }
+        // À 21 on reste tout seul
+        if (t == 21 || apresDouble) { StartCoroutine(TourCroupier()); yield break; }
         DebutDecision();
     }
 
@@ -958,6 +890,14 @@ public class Blackjack : MonoBehaviour
     void LancerAttaque(Carte cibleJoueur, bool explosion)
     {
         if (gomme == null || gomme.Occupee) return;
+        // Rien à effacer qui ne sauverait pas le joueur d'un dépassement : elle n'attaque pas
+        if (ChoisirCible(cibleJoueur) == null)
+        {
+            bloqueAttaqueJusqua = Time.time + 0.5f;   // l'explosion ne réessaie pas à chaque image
+            return;
+        }
+        // Tutoriel, avant qu'elle ne bouge (si elle peut vraiment attaquer)
+        if (session.TailleGomme > 0f && session.EffetTour != Partie.Effet.Museliere) TutoAttaque(explosion);
         reexplosionALaCarte = false;
         float facteur = explosion && humeur != null ? humeur.facteurAlerteExplosion : 1f;
         if (Entrainement)
@@ -990,20 +930,10 @@ public class Blackjack : MonoBehaviour
             null, facteur);   // aucune annonce : elle ne parle plus, l'explosion se voit et s'entend
     }
 
-    // Appelé au moment où elle frappe : une carte du joueur, ou parfois une du croupier
+    // Appelé au moment où elle frappe : une carte du joueur, ou une du croupier (voir ChoisirCible)
     void Effacer(Carte cibleJoueur, bool explosion)
     {
-        Carte cible = null;
-        List<Carte> croupier = mainCroupier.FindAll(k => k.Visible && !k.effacee);
-        if (croupier.Count > 0 && Random.value < chanceEffacerCroupier)
-            cible = croupier[Random.Range(0, croupier.Count)];
-        else if (cibleJoueur != null && mainJoueur.Contains(cibleJoueur) && !cibleJoueur.effacee)
-            cible = cibleJoueur;
-        else
-        {
-            List<Carte> joueur = mainJoueur.FindAll(k => !k.effacee);
-            if (joueur.Count > 0) cible = joueur[Random.Range(0, joueur.Count)];
-        }
+        Carte cible = ChoisirCible(cibleJoueur);
 
         if (explosion)
         {
@@ -1015,15 +945,110 @@ public class Blackjack : MonoBehaviour
         }
         if (cible == null || cible.go == null) return;
 
+        bool chezJoueur = mainJoueur.Contains(cible);
+        List<Carte> main = chezJoueur ? mainJoueur : mainCroupier;
+        int avant = Total(main);
         cible.effacee = true;
-        if (Entrainement && mainJoueur.Contains(cible) && session.PremiereVisite("aide.effacee"))
-            MontrerAide(entrainement.aideCarteEffacee, entrainement.dureeAide);
+        BaisserTotal(chezJoueur, avant, Total(main));   // le total descend en s'animant
+        if (chezJoueur) TutoEffacee();
         Vector3 pos = cible.go.transform.position;
         StartCoroutine(Eclair(gomme.transform.position, pos, couleurEclair));
         StartCoroutine(Miettes(pos, gomme.couleurNormale, explosion ? miettesExplosion : 10));
         StartCoroutine(Coup(cible));
         if (!explosion) StartCoroutine(Tremblement(1f, 1f));
         AfficherCarte(cible);
+    }
+
+    // ---------- Quelle carte effacer ----------
+
+    // Total de la main si cette carte ne comptait plus
+    int TotalSans(List<Carte> main, Carte sans)
+    {
+        bool e = sans.effacee;
+        sans.effacee = true;
+        int t = Total(main);
+        sans.effacee = e;
+        return t;
+    }
+
+    // Jamais une carte qui ferait passer le joueur de "plus de 21" à "21 ou moins"
+    bool SauveraitLeJoueur(Carte c) => Total(mainJoueur) > 21 && TotalSans(mainJoueur, c) <= 21;
+
+    // null : rien à effacer (elle n'attaque pas)
+    Carte ChoisirCible(Carte cibleJoueur)
+    {
+        List<Carte> joueur = mainJoueur.FindAll(k => !k.effacee && k.Visible && !SauveraitLeJoueur(k));
+        List<Carte> croupier = mainCroupier.FindAll(k => !k.effacee && k.Visible);
+
+        if (!effacementMalin)
+        {
+            // Au hasard (comme avant), sauf une carte qui sauverait le joueur
+            if (croupier.Count > 0 && (joueur.Count == 0 || Random.value < chanceEffacerCroupier))
+                return croupier[Random.Range(0, croupier.Count)];
+            if (cibleJoueur != null && joueur.Contains(cibleJoueur)) return cibleJoueur;
+            return joueur.Count > 0 ? joueur[Random.Range(0, joueur.Count)] : null;
+        }
+
+        // Croupier : seulement quand ça l'avantage, c'est-à-dire quand ça lui évite de sauter
+        // (effacer une de ses cartes sinon ferait baisser son total : ce serait aider le joueur)
+        Carte pourCroupier = MeilleureCroupier(croupier);
+        if (pourCroupier != null && Total(mainCroupier) > 21 && TotalSans(mainCroupier, pourCroupier) <= 21) return pourCroupier;
+
+        // Joueur : la carte dont la disparition fait le plus baisser son total
+        Carte pire = null;
+        int baisseMax = int.MinValue, avant = Total(mainJoueur);
+        foreach (Carte c in joueur)
+        {
+            int baisse = avant - TotalSans(mainJoueur, c);
+            if (baisse > baisseMax) { baisseMax = baisse; pire = c; }
+        }
+        return pire;
+    }
+
+    // Croupier : le meilleur total qui lui reste (21 ou moins, le plus haut ; s'il saute quoi qu'il arrive, le plus bas)
+    Carte MeilleureCroupier(List<Carte> candidates)
+    {
+        Carte meilleure = null;
+        int score = int.MinValue;
+        foreach (Carte c in candidates)
+        {
+            int t = TotalSans(mainCroupier, c);
+            int s = t <= 21 ? t : -t;
+            if (s > score) { score = s; meilleure = c; }
+        }
+        return meilleure;
+    }
+
+    // ---------- Total qui descend après un effacement ----------
+
+    int baisseJoueur, baisseCroupier;                    // ce que l'effacement vient de retirer (affiché "-7")
+    float valeurAnimJoueur = -1f, valeurAnimCroupier = -1f; // < 0 : pas d'animation, on affiche le vrai total
+    Coroutine routineBaisseJoueur, routineBaisseCroupier;
+
+    void BaisserTotal(bool joueur, int avant, int apres)
+    {
+        if (apres >= avant) { AfficherTotaux(); return; }
+        if (joueur) { if (routineBaisseJoueur != null) StopCoroutine(routineBaisseJoueur); routineBaisseJoueur = StartCoroutine(RoutineBaisse(true, avant, apres)); }
+        else { if (routineBaisseCroupier != null) StopCoroutine(routineBaisseCroupier); routineBaisseCroupier = StartCoroutine(RoutineBaisse(false, avant, apres)); }
+    }
+
+    IEnumerator RoutineBaisse(bool joueur, int avant, int apres)
+    {
+        if (joueur) baisseJoueur = avant - apres; else baisseCroupier = avant - apres;
+        TMP_Text t = joueur ? totalJoueur : totalCroupier;
+        if (t != null) StartCoroutine(Pulsation(t));
+        float d = Mathf.Max(0.05f, dureeBaisseTotal);
+        for (float k = 0f; k < d; k += Time.deltaTime)
+        {
+            float v = Mathf.Lerp(avant, apres, k / d);
+            if (joueur) valeurAnimJoueur = v; else valeurAnimCroupier = v;
+            AfficherTotaux();
+            yield return null;
+        }
+        if (joueur) valeurAnimJoueur = -1f; else valeurAnimCroupier = -1f;
+        AfficherTotaux();
+        yield return new WaitForSeconds(1.2f);   // le "-7" reste un peu, puis disparaît
+        if (joueur) { baisseJoueur = 0; routineBaisseJoueur = null; } else { baisseCroupier = 0; routineBaisseCroupier = null; }
         AfficherTotaux();
     }
 
@@ -1031,6 +1056,7 @@ public class Blackjack : MonoBehaviour
 
     IEnumerator ResoudreSpeciale(Carte c)
     {
+        TutoSpeciale(c.speciale);
         switch (c.speciale)
         {
             case Speciale.Doree:
@@ -1084,7 +1110,7 @@ public class Blackjack : MonoBehaviour
         AfficherTotaux();
         yield return new WaitForSeconds(DelaiCroupier);
 
-        bool bjJoueur = Total(mainJoueur) == 21 && mainJoueur.Count == 2;
+        bool bjJoueur = EstBlackjack(mainJoueur);
         while (true)
         {
             while (GommeOccupee) yield return null;
@@ -1100,7 +1126,7 @@ public class Blackjack : MonoBehaviour
         }
 
         int j = Total(mainJoueur), cr = Total(mainCroupier);
-        bool bjCroupier = cr == 21 && mainCroupier.Count == 2;
+        bool bjCroupier = EstBlackjack(mainCroupier);
 
         if (j > 21) yield return Fin(0, false, true);
         else if (bjJoueur && bjCroupier) yield return Fin(misePlacee);
@@ -1118,7 +1144,7 @@ public class Blackjack : MonoBehaviour
         etat = Etat.Resultat;
         while (GommeOccupee) yield return null;
 
-        // On montre tout à la fin, cartes effacées et cachées comprises
+        // On retourne la carte cachée du croupier (les cartes effacées restent vierges : elles ne comptent plus)
         foreach (Carte k in mainJoueur) Devoiler(k);
         foreach (Carte k in mainCroupier) Devoiler(k);
         AfficherTotaux();
@@ -1192,6 +1218,8 @@ public class Blackjack : MonoBehaviour
         miseSurTable = 0;
         mainARegler = false;   // main réglée : si le chrono est écoulé, la partie peut se terminer
 
+        TutoFinDeMain(gainBrut, blackjack, saute);   // main guidée : pourquoi gagné / perdu ; puis série, dette...
+
         // On attend que le joueur appuie sur B1 (voir Update)
         if (retourAuCasinoApresTour) { yield return new WaitForSeconds(2f); if (session.EnCours) Retour(); }
     }
@@ -1202,6 +1230,12 @@ public class Blackjack : MonoBehaviour
         cartesSurTable.Clear();
         mainJoueur.Clear();
         mainCroupier.Clear();
+        // Plus d'animation de total en cours
+        if (routineBaisseJoueur != null) StopCoroutine(routineBaisseJoueur);
+        if (routineBaisseCroupier != null) StopCoroutine(routineBaisseCroupier);
+        routineBaisseJoueur = routineBaisseCroupier = null;
+        baisseJoueur = baisseCroupier = 0;
+        valeurAnimJoueur = valeurAnimCroupier = -1f;
         MasquerResultat();
         if (rappelPari != null) rappelPari.gameObject.SetActive(false);
         AfficherTotaux();
@@ -1217,12 +1251,12 @@ public class Blackjack : MonoBehaviour
 
     void Devoiler(Carte k)
     {
-        bool changeait = k.effacee || k.cachee;
-        k.effacee = k.cachee = false;
+        bool changeait = k.cachee;
+        k.cachee = false;
         if (changeait) StartCoroutine(Retourner(k)); else AfficherCarte(k);
     }
 
-    // Retour à la salle (B2 sur l'écran titre ou de mise). À l'entraînement, il prend fin avec la scène.
+    // Retour à la salle (B2 sur l'écran de mise). L'entraînement continue dans la salle (il s'arrête au hub).
     void Retour()
     {
         etat = Etat.Resultat;
@@ -1237,11 +1271,8 @@ public class Blackjack : MonoBehaviour
         switch (etat)
         {
             case Etat.Titre: return "";
-            case Etat.Menu:
-                string b3m = Partie.VraiePartieEnCours ? "<color=#8C8C8C>B3 entraînement (partie en cours)</color>" : "B3 entraînement";
-                return $"B1 jouer   ·   {b3m}   ·   B2 retour à la salle";
             case Etat.Commandes: return "B1 : jouer";
-            case Etat.Mise: return Entrainement ? "▲▼ jetons de mise   ·   B1 valider   ·   B2 retour à la salle"
+            case Etat.Mise: return Entrainement ? "▲▼ jetons de mise   ·   B1 valider   ·   ◄ revoir les règles   ·   B2 retour à la salle"
                                                 : "▲▼ jetons de mise   ·   B1 valider   ·   B2 quitter";
             case Etat.Pari: return $"◄► pari : tu la CONTRES pendant la main ? x{multiplicateurPari}   <color=#8C8C8C>elle efface = perdu · pas d'attaque = remboursé</color>   ·   B1 valider";
             case Etat.Joueur:
@@ -1316,6 +1347,7 @@ public class Blackjack : MonoBehaviour
             }
         }
         int niveauChauffe = chaleur >= seuilBrulante ? 3 : chaleur >= seuilChaude ? 2 : chaleur >= seuilTiede ? 1 : 0;
+        if (niveauChauffe >= 1 && s == session) TutoChauffe();
         if (texteChauffe != null && niveauChauffe != niveauChauffeAffiche)
         {
             niveauChauffeAffiche = niveauChauffe;
@@ -1340,7 +1372,7 @@ public class Blackjack : MonoBehaviour
 
     void MettreAJourPiles()
     {
-        bool enMise = etat == Etat.Mise || etat == Etat.Pari || etat == Etat.Titre || etat == Etat.Menu || etat == Etat.Commandes;
+        bool enMise = etat == Etat.Mise || etat == Etat.Pari || etat == Etat.Titre || etat == Etat.Commandes;
         if (session == null)
         {
             // Écran titre avant toute partie : piles vides
@@ -1630,8 +1662,8 @@ public class Blackjack : MonoBehaviour
         }
         if (c.effacee)
         {
-            // Carte vierge : même fond, pas de texte, pas de liseré, quelle que soit la carte
-            Palette.Peindre(c.rend, couleurEffacee);
+            // Carte vierge et grisée : pas de texte, pas de liseré, quelle que soit la carte (elle ne compte plus)
+            Palette.Peindre(c.rend, couleurCarteEffacee);
             Ecrire(c.texte, "");
             return;
         }
@@ -1660,14 +1692,14 @@ public class Blackjack : MonoBehaviour
 
     string Symbole(Carte c) => symboles != null && c.couleur < symboles.Length ? symboles[c.couleur] : "";
 
-    // Total "blackjack" des cartes connues : les As valent 11 tant qu'on ne dépasse pas 21.
-    // Les cartes effacées comptent (on ne voit juste plus leur valeur).
+    // Total "blackjack" des cartes visibles : les As valent 11 tant qu'on ne dépasse pas 21.
+    // Les cartes effacées ne comptent plus (un As effacé ne compte plus non plus : les As restants sont recalculés).
     int Total(List<Carte> main)
     {
         int total = 0, as_ = 0;
         foreach (Carte c in main)
         {
-            if (!c.Visible) continue;
+            if (!c.Visible || c.effacee) continue;
             total += c.Valeur;
             if (c.rang == 1) as_++;
         }
@@ -1681,16 +1713,18 @@ public class Blackjack : MonoBehaviour
         Ecrire(totalCroupier, TexteTotal(mainCroupier, "CROUPIER"));
     }
 
-    // Une carte effacée dans la main : le total est caché (toujours le même "?", rien ne le distingue)
-    static bool Brouillee(List<Carte> main) => main.Exists(k => k.effacee && k.Visible);
+    // Blackjack naturel : 2 cartes, aucune effacée, 21
+    bool EstBlackjack(List<Carte> main) => main.Count == 2 && !main.Exists(k => k.effacee) && Total(main) == 21;
 
     string TexteTotal(List<Carte> main, string nom)
     {
         if (main.Count == 0) return "";
-        bool brouille = Brouillee(main);
-        bool partiel = main.Exists(k => !k.Visible);
-        string v = brouille ? "?" : Total(main).ToString();
-        if (partiel && !brouille) v += " <size=60%>+ ?</size>";
+        bool joueur = main == mainJoueur;
+        float anim = joueur ? valeurAnimJoueur : valeurAnimCroupier;
+        int baisse = joueur ? baisseJoueur : baisseCroupier;
+        string v = anim >= 0f ? $"<color=#FF5050>{Mathf.RoundToInt(anim)}</color>" : Total(main).ToString();
+        if (main.Exists(k => !k.Visible)) v += " <size=60%>+ ?</size>";   // carte cachée du croupier
+        if (baisse > 0) v += $" <size=60%><color=#FF5050>-{baisse}</color></size>";
         return $"<size=55%>{nom}</size>\n<b>{v}</b>";
     }
 
@@ -1963,7 +1997,7 @@ public class Blackjack : MonoBehaviour
     // Bust : les cartes tremblent, puis s'effondrent l'une après l'autre (elles restent tombées jusqu'à B1)
     IEnumerator Effondrer(List<Carte> cartes)
     {
-        yield return new WaitForSeconds(dureeRetournement + 0.05f);   // le temps de dévoiler les cartes effacées
+        yield return new WaitForSeconds(dureeRetournement + 0.05f);   // le temps de retourner la carte cachée du croupier
         Vector3[] depart = new Vector3[cartes.Count];
         for (int i = 0; i < cartes.Count; i++) if (cartes[i].go != null) depart[i] = cartes[i].go.transform.localPosition;
         for (float t = 0f; t < 0.4f; t += Time.deltaTime)
