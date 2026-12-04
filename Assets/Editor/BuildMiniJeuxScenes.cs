@@ -542,13 +542,14 @@ public static class BuildMiniJeuxScenes
     // Rappel du pari pendant la main : petite gomme + montant, en haut à gauche (au-dessus du panneau AVANTAGES)
     static void ConstruireRappelPari(Blackjack b, Transform racine)
     {
-        RectTransform r = Groupe("Rappel pari", racine, Vector2.zero, new Vector2(240f, 110f));
+        // Assez large pour « PARI REMBOURSÉ » en fin de main (voir Blackjack.largeurRappelPari)
+        RectTransform r = Groupe("Rappel pari", racine, Vector2.zero, new Vector2(b.largeurRappelPari, 110f));
         r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
         r.pivot = new Vector2(0f, 1f);
         r.anchoredPosition = new Vector2(16f, -140f);
         RectTransform c = Cadre("Cadre", r, Vector2.zero, r.sizeDelta, violetPari);
-        IconeGomme("Gomme", c, new Vector2(-70f, 0f), 84f);
-        b.texteRappelPari = Etiquette("Montant", c, new Vector2(40f, 0f), new Vector2(140f, 90f), "", 56f, new Color(0.85f, 0.6f, 1f));
+        IconeGomme("Gomme", c, new Vector2(-r.sizeDelta.x / 2f + 50f, 0f), 84f);
+        b.texteRappelPari = Etiquette("Montant", c, new Vector2(50f, 0f), new Vector2(r.sizeDelta.x - 120f, 90f), "", 56f, new Color(0.85f, 0.6f, 1f));
         b.rappelPari = r;
         r.gameObject.SetActive(false);
     }
@@ -638,7 +639,7 @@ public static class BuildMiniJeuxScenes
         t.alignment = TextAlignmentOptions.Left;
     }
 
-    // Notification du pari : elle glisse avant la distribution. Étoile + gomme, "PARI ?", ◄ montant ►, B1.
+    // Notification du pari « je vais la contrer » : elle glisse avant la distribution. Étoile + gomme, "TU LA CONTRES ?", ◄ montant ►, B1.
     static void ConstruireNotifPari(Blackjack b, Transform racine)
     {
         RectTransform n = Groupe("Notification pari", racine, new Vector2(45f, 40f), new Vector2(1120f, 330f));
@@ -646,7 +647,7 @@ public static class BuildMiniJeuxScenes
         Eclat("Éclat", c, new Vector2(-400f, 0f), 250f, violetPari, out Image[] carres);
         b.eclatNotifPari = carres;
         IconeGomme("Gomme", c, new Vector2(-400f, 0f), 210f);
-        Etiquette("Mot", c, new Vector2(-50f, 0f), new Vector2(420f, 160f), "PARI ?", 110f, creme);
+        b.motNotifPari = Etiquette("Mot", c, new Vector2(-50f, 0f), new Vector2(420f, 160f), b.texteNotifPari, 110f, creme);
         Etiquette("Flèche gauche", c, new Vector2(180f, 0f), new Vector2(80f, 120f), "◄", 80f, new Color(0.37f, 0.89f, 1f));
         b.montantNotifPari = Etiquette("Montant", c, new Vector2(310f, 0f), new Vector2(180f, 160f), "0", 120f, new Color(0.85f, 0.6f, 1f));
         Etiquette("Flèche droite", c, new Vector2(440f, 0f), new Vector2(80f, 120f), "►", 80f, new Color(0.37f, 0.89f, 1f));

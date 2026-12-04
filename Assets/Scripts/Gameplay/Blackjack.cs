@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 // Blackjack : le joueur décide vite, la gomme brouille (elle n'aide jamais).
@@ -17,7 +18,7 @@ using UnityEngine.UI;
 //               (et son chrono), ENTRAÎNEMENT démarre une PartieEntrainement (aucune GameSession).
 //   COMMANDES : 1re visite de la partie (ou de l'entraînement) seulement : les commandes en icônes. B1 = jouer.
 //   MISE      : Haut/Bas = pousser / reprendre un jeton de mise, B1 = valider, B2 = quitter.
-//   PARI      : notification qui glisse : "PARI ?" sur la gomme. Gauche/Droite = montant (0 = pas de pari),
+//   PARI      : notification qui glisse : "TU LA CONTRES ?" sur la gomme. Gauche/Droite = montant (0 = pas de pari),
 //               B1 = valider ; elle repart en glissant et la distribution commence.
 //               Pendant la main, une petite icône de la gomme rappelle le pari (+X / -X à la fin).
 //   JOUEUR    : B1 = carte, B2 = rester, B3 = provoquer la gomme (hors attaque ; pendant une alerte,
@@ -33,8 +34,12 @@ using UnityEngine.UI;
 // Colère (HumeurGomme) : elle monte avec le temps et les cartes, explose au dernier palier.
 // Carte effacée : carte blanche, sans valeur ni couleur ni symbole ; le total de la main est caché tant
 // qu'une de ses cartes est effacée. Tout se dévoile à la fin de la main.
-// Gains : victoire x2, blackjack x2.5, égalité remboursée (mise comprise), multiplicateur de série appliqué,
-//         x2 de plus si une carte dorée est dans la main du joueur.
+// Gains : victoire x2, blackjack x2.5, égalité remboursée (mise comprise). Le multiplicateur de série,
+//         les effets de la roue et le x2 de la carte dorée s'appliquent au GAIN NET seulement (la mise est
+//         rendue telle quelle) : mise 10, victoire, x3 → 10 + 10 x 3 = 40 (avant : 20 x 3 = 60).
+// Pari sur la gomme, « je vais la contrer » : gagné si elle attaque pendant la main et qu'on la contre,
+//   perdu si elle réussit une attaque (carte effacée, ou B3 trop tôt / oublié), remboursé si elle n'attaque pas.
+// Fin du chrono pendant une main : la main se termine (GameSession.RetenirFin), puis la partie.
 public class Blackjack : MonoBehaviour
 {
     enum Etat { Titre, Menu, Commandes, Mise, Pari, Distribution, Joueur, Croupier, Resultat }
@@ -152,9 +157,16 @@ public class Blackjack : MonoBehaviour
     public int miseMax = 50;
     public int miseDepart = 10;          // mise proposée à l'arrivée d'un nouveau joueur
 
-    [Header("Pari annexe : la gomme va attaquer pendant la main")]
+    [Header("Pari annexe « je vais la contrer » : gagné si on la contre pendant la main")]
     public int pariMax = 25;
-    public int multiplicateurPari = 3;   // le pari rapporte x3 (mise du pari comprise) si elle attaque, même contrée
+    [Tooltip("Gagné (elle attaque et on la contre) : le pari rapporte ce multiple, mise du pari comprise. "
+           + "Perdu si elle réussit une attaque pendant la main. Remboursé si elle n'attaque pas.")]
+    public int multiplicateurPari = 3;
+    [Tooltip("Mot de la notification de pari (remplace « PARI ? » de la scène)")]
+    public string texteNotifPari = "TU LA\nCONTRES ?";
+    public TMP_Text motNotifPari;        // le mot de la notification (cherché sous notifPari s'il est vide)
+    [Tooltip("Largeur du rappel du pari (coin haut gauche), pour lire « PARI REMBOURSÉ »")]
+    public float largeurRappelPari = 380f;
     public Color couleurPari = new Color(0.62f, 0.25f, 0.85f);
 
     [Header("Provoquer la gomme (B3 pendant ton tour, hors attaque)")]
@@ -169,6 +181,10 @@ public class Blackjack : MonoBehaviour
 
     [Header("Équilibrage")]
     [Range(0f, 1f)] public float chanceGommeBase = 0.25f;  // par carte tirée, + jusqu'à 0.3 selon la mise
+    [Tooltip("Plafond de la chance d'attaque par carte (bug B5 : sans plafond, elle dépassait 1)")]
+    [Range(0f, 1f)] public float chanceGommeMax = 0.9f;
+    [Tooltip("Vrai : multiplicateur de série, effets de la roue et carte dorée ne multiplient que le gain net (la mise est rendue telle quelle). Faux : ancien calcul, mise comprise.")]
+    public bool multiplicateurSurGainNet = true;
     public bool retourAuCasinoApresTour = false;
 
     [Header("Chrono de décision")]
@@ -177,7 +193,10 @@ public class Blackjack : MonoBehaviour
     public float reductionParCranChaleur = 0.15f;   // secondes perdues par cran de chauffe (10 crans = -1.5 s)
 
     [Header("Avantages payants")]
-    public int coutVoirSuivante = 3;                 // joystick haut
+    [Tooltip("Voir la carte suivante (joystick haut) : coût = cette part de la mise, arrondie")]
+    [Range(0f, 1f)] public float coutVoirSuivantePartMise = 0.3f;
+    [Tooltip("Coût minimum de « voir la carte suivante »")]
+    [FormerlySerializedAs("coutVoirSuivante")] public int coutVoirSuivanteMin = 3;
     public float dureeVoirSuivante = 1.5f;
     public Color couleurFlashAchat = new Color(1f, 0.85f, 0.4f, 0.25f);
 
@@ -239,7 +258,9 @@ public class Blackjack : MonoBehaviour
     Etat etat = Etat.Titre;
     int miseChoisie, pariChoisi, misePlacee, miseSurTable, pariSurTable;
     bool aDouble, occupe, apercuEnCours, commandesVues, notifEnMouvement, reexplosionALaCarte;
-    bool provoqueeCetteMain, bonusProvocationDonne, attaqueCetteMain;
+    bool provoqueeCetteMain, bonusProvocationDonne;
+    bool contreeCetteMain, subieCetteMain;   // pari : au moins une pichenette réussie / une attaque réussie par elle
+    bool mainARegler;   // de la mise payée au règlement : retient la fin de partie si le chrono tombe (bug B6)
     float prochaineProvocation, bloqueAttaqueJusqua, prochainTic;
     // Mise et pari retenus d'une visite à l'autre, pour le même joueur (GameSession)
     static int memoMise = -1, memoPari;
@@ -287,6 +308,7 @@ public class Blackjack : MonoBehaviour
         if (bandeauEntrainement != null) bandeauEntrainement.gameObject.SetActive(false);
         if (blocAide != null) blocAide.gameObject.SetActive(false);
         if (gomme != null) { gomme.AFige += AideAttaque; gomme.ADefige += MasquerAide; }
+        PreparerAffichagePari();
         if (notifPari != null) notifPari.gameObject.SetActive(false);
         if (rappelPari != null) rappelPari.gameObject.SetActive(false);
         if (gomme != null) gomme.muette = true;   // au blackjack, elle ne parle jamais
@@ -307,7 +329,11 @@ public class Blackjack : MonoBehaviour
 
     // La barre du haut est dessinée ici : le HUD provisoire de GameSession se cache tant que le blackjack est là
     void OnEnable() => GameSession.HudExterne(this, true);
-    void OnDisable() => GameSession.HudExterne(this, false);
+    void OnDisable()
+    {
+        GameSession.HudExterne(this, false);
+        GameSession.RetenirFin(this, false);
+    }
 
     void OnDestroy()
     {
@@ -351,7 +377,8 @@ public class Blackjack : MonoBehaviour
                 && Time.time >= bloqueAttaqueJusqua)
                 LancerAttaque(null, true);
         }
-        if (EnMain && GommeOccupee) attaqueCetteMain = true;   // pour le pari (contrée ou non)
+        // Chrono de la partie écoulé : la fin attend la main en cours et l'attaque de la gomme (bug B6)
+        if (session is GameSession) GameSession.RetenirFin(this, mainARegler || GommeOccupee);
         MettreAJourTic();
         if (Entrainement && (VoirDispo || DoublerDispo) && session.PremiereVisite("aide.avantage"))
             MontrerAide(entrainement.aideAvantage, entrainement.dureeAide);
@@ -676,11 +703,14 @@ public class Blackjack : MonoBehaviour
     void LancerMain()
     {
         // Dette autorisée : on mise même sans les jetons
-        if (!session.MiserADette(miseChoisie)) { etat = Etat.Mise; return; }
+        // Refusé aussi quand le chrono de la partie est écoulé (plus de nouvelle main)
+        if (!session.MiserADette(miseChoisie)) { etat = Etat.Mise; Refus(); return; }
+        mainARegler = true;
+        if (session is GameSession) GameSession.RetenirFin(this, true);   // tout de suite, sans attendre Update
         if (pariChoisi > 0) session.PayerADette(pariChoisi);
         misePlacee = miseSurTable = miseChoisie;
         pariSurTable = pariChoisi;
-        aDouble = provoqueeCetteMain = bonusProvocationDonne = attaqueCetteMain = false;
+        aDouble = provoqueeCetteMain = bonusProvocationDonne = contreeCetteMain = subieCetteMain = false;
         prochainTic = Time.time + Random.Range(intervalleTicMin, intervalleTicMax);
         session.Chauffer(NomMachine);
         AfficherRappelPari();
@@ -804,11 +834,13 @@ public class Blackjack : MonoBehaviour
     void VoirSuivante()
     {
         if (!VoirDispo) return;
-        Acheter(avantageSuivante, coutVoirSuivante);
+        Acheter(avantageSuivante, CoutVoirSuivante(misePlacee));
         StartCoroutine(Apercu(paquet[paquet.Count - 1]));
         chronoTotal = chronoRestant = TempsDecision();   // le temps de digérer l'info
     }
 
+    // Proportionnel à la mise (avant : 3 jetons quelle que soit la mise)
+    int CoutVoirSuivante(int mise) => Mathf.Max(coutVoirSuivanteMin, Mathf.RoundToInt(coutVoirSuivantePartMise * mise));
 
     void Doubler()
     {
@@ -842,10 +874,11 @@ public class Blackjack : MonoBehaviour
     {
         // Les deux lignes ne sont reconstruites (chaînes, mise en page TMP) que si quelque chose a changé
         int prixDouble = etat == Etat.Mise ? miseChoisie : misePlacee;
-        int cle = (VoirDispo ? 1 : 0) | (DoublerDispo ? 2 : 0) | (prixDouble << 2);
+        int prixVoir = CoutVoirSuivante(prixDouble);
+        int cle = (VoirDispo ? 1 : 0) | (DoublerDispo ? 2 : 0) | ((prixDouble & 0x3FF) << 2) | ((prixVoir & 0x3FF) << 12);
         if (cle == cleAvantages) return;
         cleAvantages = cle;
-        Ligne(avantageSuivante, $"▲ Carte suivante <color=#F2CC4E>({coutVoirSuivante})</color>", VoirDispo);
+        Ligne(avantageSuivante, $"▲ Carte suivante <color=#F2CC4E>({prixVoir})</color>", VoirDispo);
 
         Ligne(avantageDoubler, $"► Doubler <color=#F2CC4E>(+{prixDouble})</color>", DoublerDispo);
     }
@@ -916,6 +949,7 @@ public class Blackjack : MonoBehaviour
         if (humeur != null && humeur.Furieuse) { LancerAttaque(c, true); return; }
         float chance = chanceGommeBase + 0.3f * Mathf.Clamp01(misePlacee / (float)Mathf.Max(1, miseMax)) + 0.07f * session.Chaleur(NomMachine)
                        + session.BonusChanceGomme + (humeur != null ? humeur.BonusChance : 0f);
+        chance = Mathf.Min(chance, chanceGommeMax);   // bug B5 : plafond
         if (Entrainement) chance *= entrainement.facteurChanceAttaque;
         if (Random.value < chance) LancerAttaque(c, false);
         else if (humeur != null) humeur.CarteTiree();
@@ -933,9 +967,15 @@ public class Blackjack : MonoBehaviour
             if (session.PremiereVisite("aide.attaque")) gomme.figerPourAide = true;
         }
         gomme.Attaquer(
-            () => { Effacer(cibleJoueur, explosion); if (humeur != null) humeur.Calmer(); },
             () =>
             {
+                subieCetteMain = true;     // pari perdu (même si aucune carte n'a pu être effacée)
+                Effacer(cibleJoueur, explosion);
+                if (humeur != null) humeur.Calmer();
+            },
+            () =>
+            {
+                contreeCetteMain = true;   // pari gagné, sauf si elle réussit une autre attaque
                 if (humeur != null) humeur.Monter();         // une pichenette l'énerve
                 if (explosion) reexplosionALaCarte = true;   // furieuse : elle réexplosera à la carte suivante
                 if (provoqueeCetteMain && !bonusProvocationDonne && bonusProvocation > 0)
@@ -1086,12 +1126,24 @@ public class Blackjack : MonoBehaviour
 
         if (gainBrut > misePlacee)
         {
-            int gain = session.GainAvecEffets(gainBrut * session.Multiplicateur);
             bool doree = mainJoueur.Exists(k => k.speciale == Speciale.Doree);
-            if (doree) gain *= multiplicateurDoree;
+            int gain;   // ce que la table rend, mise comprise
+            if (multiplicateurSurGainNet)
+            {
+                // La mise revient telle quelle ; seul le gain net est multiplié (série, roue, carte dorée)
+                int net = session.GainAvecEffets((gainBrut - misePlacee) * session.Multiplicateur);
+                if (doree) net *= multiplicateurDoree;
+                gain = misePlacee + net;
+            }
+            else
+            {
+                gain = session.GainAvecEffets(gainBrut * session.Multiplicateur);   // ancien calcul (mise comprise)
+                if (doree) gain *= multiplicateurDoree;
+            }
             session.Encaisser(gain);
             session.Victoire();          // son de victoire
-            string chiffre = $"+{gain}" + (doree ? $" <size=60%>x{multiplicateurDoree}</size>" : "");
+            // Le chiffre affiché est le bénéfice de la main (la perte affiche déjà -mise)
+            string chiffre = $"+{gain - misePlacee}" + (doree ? $" <size=60%>x{multiplicateurDoree}</size>" : "");
             if (blackjack)
             {
                 Geste(Croupier.Geste.Blackjack);
@@ -1138,6 +1190,7 @@ public class Blackjack : MonoBehaviour
             StartCoroutine(Aspirer(SommetMise, croupier != null ? croupier.PointJetons : SommetRack, misePlacee, CouleurSolde));
         }
         miseSurTable = 0;
+        mainARegler = false;   // main réglée : si le chrono est écoulé, la partie peut se terminer
 
         // On attend que le joueur appuie sur B1 (voir Update)
         if (retourAuCasinoApresTour) { yield return new WaitForSeconds(2f); if (session.EnCours) Retour(); }
@@ -1190,7 +1243,7 @@ public class Blackjack : MonoBehaviour
             case Etat.Commandes: return "B1 : jouer";
             case Etat.Mise: return Entrainement ? "▲▼ jetons de mise   ·   B1 valider   ·   B2 retour à la salle"
                                                 : "▲▼ jetons de mise   ·   B1 valider   ·   B2 quitter";
-            case Etat.Pari: return "◄► pari sur la gomme (0 = aucun)   ·   B1 valider";
+            case Etat.Pari: return $"◄► pari : tu la CONTRES pendant la main ? x{multiplicateurPari}   <color=#8C8C8C>elle efface = perdu · pas d'attaque = remboursé</color>   ·   B1 valider";
             case Etat.Joueur:
                 string b3 = PeutProvoquer ? "B3 provoquer la gomme" : "<color=#8C8C8C>B3 (déjà provoquée)</color>";
                 return $"B1 carte   ·   B2 rester   ·   {b3}   ·   joystick : avantages (à gauche)";
@@ -1218,11 +1271,16 @@ public class Blackjack : MonoBehaviour
         // Chaque texte n'est réécrit que si sa valeur a changé (avant : 4 chaînes neuves et 4 mises en page par image)
         if (texteChronoPartie != null)
         {
-            int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
+            int sec = s is GameSession g ? (g.TempsEcoule ? -2 : Mathf.CeilToInt(g.TempsRestant)) : -1;   // -1 : entraînement
             if (sec != secAffichee)
             {
                 secAffichee = sec;
-                if (sec >= 0)
+                if (sec == -2)
+                {
+                    texteChronoPartie.text = "<size=70%>DERNIÈRE MAIN</size>";   // chrono écoulé, la main se termine
+                    texteChronoPartie.color = new Color(1f, 0.25f, 0.25f);
+                }
+                else if (sec >= 0)
                 {
                     texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
                     texteChronoPartie.color = sec <= 15 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
@@ -1301,24 +1359,71 @@ public class Blackjack : MonoBehaviour
         }
     }
 
-    // Pari annexe réglé en fin de main, indépendamment du blackjack : l'icône de rappel affiche +X ou -X
+    // Pari « je vais la contrer », réglé en fin de main, indépendamment du blackjack.
+    // Perdu si elle a réussi une attaque (même si on l'a contrée une autre fois), gagné si on l'a contrée,
+    // remboursé si elle n'a pas attaqué. Le rappel (coin haut gauche) affiche PARI GAGNÉ / PERDU / REMBOURSÉ.
     void ReglerPari()
     {
         if (pariSurTable <= 0) return;
         int p = pariSurTable;
         pariSurTable = 0;
-        if (attaqueCetteMain)
+        if (subieCetteMain)
         {
-            int g = p * multiplicateurPari;
+            EcrireRappelPari("PARI PERDU", $"-{p}", new Color(1f, 0.38f, 0.38f));
+            if (rappelPari != null) StartCoroutine(Secouer(rappelPari, 0.45f, 14f));     // il tremble
+            if (humeur != null) humeur.Exprimer(HumeurGomme.Expression.Rire, 0.8f);
+        }
+        else if (contreeCetteMain)
+        {
+            int g = p * Mathf.Max(1, multiplicateurPari);
             session.Encaisser(g);
             JetonsVolent(SommetRack, SommetSolde, g, couleurPari);
-            if (texteRappelPari != null) { texteRappelPari.text = $"+{g}"; texteRappelPari.color = new Color(0.49f, 1f, 0.6f); }
+            EcrireRappelPari("PARI GAGNÉ", $"+{g - p}", new Color(0.49f, 1f, 0.6f));
             if (rappelPari != null) StartCoroutine(Surgir(rappelPari, 1.6f));   // il regonfle
             if (humeur != null) humeur.Exprimer(HumeurGomme.Expression.Grimace, 0.8f);
-            return;
         }
-        if (texteRappelPari != null) { texteRappelPari.text = $"-{p}"; texteRappelPari.color = new Color(1f, 0.38f, 0.38f); }
-        if (rappelPari != null) StartCoroutine(Secouer(rappelPari, 0.45f, 14f));     // il tremble
+        else
+        {
+            session.Encaisser(p);   // elle n'a pas attaqué : la mise du pari revient
+            JetonsVolent(SommetRack, SommetSolde, p, couleurPari);
+            EcrireRappelPari("PARI REMBOURSÉ", $"{p}", new Color(0.85f, 0.85f, 0.9f));
+            if (rappelPari != null) StartCoroutine(Surgir(rappelPari, 1.2f));
+        }
+    }
+
+    void EcrireRappelPari(string mot, string chiffre, Color couleur)
+    {
+        if (texteRappelPari == null) return;
+        texteRappelPari.text = $"<size=45%>{mot}</size>\n{chiffre}";
+        texteRappelPari.color = couleur;
+    }
+
+    // La scène a été construite avec un rappel étroit (montant seul) et « PARI ? » dans la notification :
+    // on élargit le rappel pour « PARI REMBOURSÉ » et on écrit le mot du pari « je vais la contrer ».
+    void PreparerAffichagePari()
+    {
+        if (motNotifPari == null && notifPari != null)
+        {
+            Transform t = notifPari.Find("Cadre/Mot");
+            if (t != null) motNotifPari = t.GetComponent<TMP_Text>();
+        }
+        if (motNotifPari != null && !string.IsNullOrEmpty(texteNotifPari)) motNotifPari.text = texteNotifPari;
+
+        if (rappelPari == null || largeurRappelPari <= rappelPari.sizeDelta.x) return;
+        float w = largeurRappelPari, h = rappelPari.sizeDelta.y;
+        rappelPari.sizeDelta = new Vector2(w, h);   // ancré en haut à gauche : il s'élargit vers la droite
+        if (rappelPari.Find("Cadre") is RectTransform cadre)
+        {
+            cadre.sizeDelta = new Vector2(w, h);
+            if (cadre.Find("Fond") is RectTransform fond) fond.sizeDelta = new Vector2(w - 10f, h - 10f);
+            if (cadre.Find("Gomme") is RectTransform icone) icone.anchoredPosition = new Vector2(-w / 2f + 50f, icone.anchoredPosition.y);
+        }
+        if (texteRappelPari != null)
+        {
+            RectTransform rt = texteRappelPari.rectTransform;
+            rt.sizeDelta = new Vector2(w - 120f, rt.sizeDelta.y);
+            rt.anchoredPosition = new Vector2(50f, rt.anchoredPosition.y);
+        }
     }
 
     // ---------- Provocation ----------

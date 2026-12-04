@@ -56,7 +56,11 @@ public abstract class Partie : MonoBehaviour
 
     // --- Argent ---
 
-    public bool PeutMiser(int mise) => EnCours && mise > 0 && Jetons >= mise;
+    // Un nouveau tour peut-il commencer ? Faux une fois le chrono de la vraie partie écoulé, même si la
+    // dernière main se termine encore (voir GameSession.TempsEcoule) : on finit la main, on n'en recommence pas.
+    public virtual bool PeutCommencerTour => EnCours;
+
+    public bool PeutMiser(int mise) => PeutCommencerTour && mise > 0 && Jetons >= mise;
 
     public bool Miser(int mise)
     {
@@ -68,7 +72,7 @@ public abstract class Partie : MonoBehaviour
     // Comme Miser, mais accepte de passer sous zéro (dette). Utilisé par le blackjack.
     public bool MiserADette(int mise)
     {
-        if (!EnCours || mise <= 0) return false;
+        if (!PeutCommencerTour || mise <= 0) return false;
         DebuterTour(mise);
         return true;
     }

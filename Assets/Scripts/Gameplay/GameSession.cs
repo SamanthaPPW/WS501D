@@ -66,9 +66,60 @@ public class GameSession : Partie
             return;
         }
 
-        TempsRestant -= Time.deltaTime;
+        TempsRestant = Mathf.Max(0f, TempsRestant - Time.deltaTime);
         EcoulerEffet(Time.deltaTime);
-        if (TempsRestant <= 0f) Terminer();
+        if (TempsRestant > 0f) return;
+
+        // Bug B6 : chrono écoulé pendant une main (ou une attaque de la gomme). On ne coupe plus :
+        // la main en cours se termine (le joueur décide encore, le croupier joue, la mise est réglée),
+        // aucune nouvelle main ne peut commencer (PeutCommencerTour), puis la partie se termine.
+        if (!TempsEcoule)
+        {
+            TempsEcoule = true;
+            prolongation = attenteApresMain = 0f;
+            prolongee = FinRetenue;
+        }
+        prolongation += Time.deltaTime;
+        if (FinRetenue && prolongation < prolongationMax)
+        {
+            prolongee = true;
+            attenteApresMain = 0f;
+            return;
+        }
+        attenteApresMain += Time.deltaTime;
+        // Pas de main en cours au moment où le chrono tombe : fin immédiate, comme avant.
+        // Sinon on laisse voir le résultat de la dernière main un court instant.
+        if (!prolongee || attenteApresMain >= delaiApresDerniereMain || prolongation >= prolongationMax) Terminer();
+    }
+
+    // --- Fin du chrono pendant une main (bug B6) ---
+
+    [Header("Fin du chrono pendant une main")]
+    [Tooltip("Secondes pendant lesquelles le résultat de la dernière main reste visible avant l'écran de fin")]
+    public float delaiApresDerniereMain = 2f;
+    [Tooltip("Sécurité : au-delà de ce temps après la fin du chrono, la partie se termine quoi qu'il arrive")]
+    public float prolongationMax = 30f;
+
+    // Vrai dès que le chrono est à 0 : plus de nouvelle main, seule la main en cours se termine
+    public bool TempsEcoule { get; private set; }
+    public override bool PeutCommencerTour => enCours && !TempsEcoule;
+    float prolongation, attenteApresMain;
+    bool prolongee;
+
+    // Un mini-jeu retient la fin tant qu'une main (ou une attaque de la gomme) est en cours.
+    // Statique comme hudsExternes : un objet détruit avec sa scène ne retient plus rien.
+    static readonly System.Collections.Generic.HashSet<Object> retenues = new System.Collections.Generic.HashSet<Object>();
+    public static void RetenirFin(Object qui, bool retenir)
+    {
+        if (retenir) retenues.Add(qui); else retenues.Remove(qui);
+    }
+    static bool FinRetenue
+    {
+        get
+        {
+            retenues.RemoveWhere(o => o == null);
+            return retenues.Count > 0;
+        }
     }
 
     // --- Le gros pic de rage : la gomme efface un chiffre du score ---
@@ -87,7 +138,8 @@ public class GameSession : Partie
 
     void TenterAttaqueScore()
     {
-        if (scoreDejaAttaque || Jetons < seuilAttaqueScore || Random.value > chanceAttaqueScore) return;
+        // Chrono écoulé : la dernière main se termine, mais pas de nouvelle attaque du score
+        if (TempsEcoule || scoreDejaAttaque || Jetons < seuilAttaqueScore || Random.value > chanceAttaqueScore) return;
         if (!GommePresente()) return;
         const string annonce = "Il est joli, ton score...";
 
@@ -106,12 +158,16 @@ public class GameSession : Partie
         gb.Attaquer(EffacerUnChiffre, null, annonce, facteurAlerteScore);
     }
 
+    // Bug B4 : le premier chiffre n'est jamais retiré, donc pas de zéro en tête et jamais 0
+    // (1 250 → 250 → 0 avant ; maintenant 1 250 → 250 est impossible : 150, 120 ou 125).
     void EffacerUnChiffre()
     {
         string avant = Jetons.ToString();
-        if (avant.Length < 2) return;
-        string apres = avant.Remove(Random.Range(0, avant.Length), 1).TrimStart('0');
-        Jetons = apres.Length == 0 ? 0 : int.Parse(apres);
+        int signe = Jetons < 0 ? 1 : 0;              // garde le "-" d'un score négatif (en principe jamais attaqué)
+        string chiffres = avant.Substring(signe);
+        if (chiffres.Length < 2) return;
+        int i = Random.Range(1, chiffres.Length);    // jamais l'indice 0 (le premier chiffre)
+        Jetons = int.Parse(avant.Substring(0, signe) + chiffres.Remove(i, 1));
         Serie = 0;
         flash = $"{avant}  ->  {Jetons}";
         finFlash = Time.time + 3f;
