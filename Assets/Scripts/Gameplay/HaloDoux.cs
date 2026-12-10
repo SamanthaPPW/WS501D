@@ -8,7 +8,7 @@ using UnityEngine;
 //     le spot de la table, sans redessiner chaque objet pour une lumière de plus.
 // La texture (dégradé radial) est calculée une fois au chargement et partagée entre les halos identiques.
 [RequireComponent(typeof(SpriteRenderer))]
-public class Halo : MonoBehaviour
+public class HaloDoux : MonoBehaviour
 {
     public Color couleur = new Color(1f, 0.85f, 0.65f, 0.3f);
     public bool inverse = false;

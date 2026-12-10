@@ -176,13 +176,13 @@ public static class BuildMiniJeuxScenes
         // maintenant son corps et son visage brillent un peu (émissif) et un halo chaud éclaire le bord de table derrière elle.
         g.lueur = LueurGomme;
         foreach (Couleur c in visage.GetComponentsInChildren<Couleur>()) c.lueur = LueurGomme;
-        Halo halo = new GameObject("Halo gomme").AddComponent<Halo>();
+        HaloDoux halo = new GameObject("Halo gomme").AddComponent<HaloDoux>();
         halo.couleur = new Color(1f, 0.88f, 0.75f, 0.08f);
         halo.rayonInterieur = 0.05f;
         halo.ordre = -10;   // dessiné avant les textes 3D transparents (sinon il passerait par-dessus)
         halo.transform.localScale = new Vector3(5f, 5f, 1f);
         Ancrer(halo.transform, new Vector2(0.915f, 0.27f), 8.3f);   // juste devant le bord de la table, derrière elle
-        Halo ombre = Ombre("Ombre gomme", null, Vector3.zero, new Vector2(1.3f, 2.2f));
+        HaloDoux ombre = Ombre("Ombre gomme", null, Vector3.zero, new Vector2(1.3f, 2.2f));
         Ancrer(ombre.transform, new Vector2(0.885f, 0.2f), 8.3f);
         return g;
     }
@@ -254,7 +254,7 @@ public static class BuildMiniJeuxScenes
     // le mur, le bord de la table et les marges (les cartes, jetons et personnages sont devant lui : non touchés)
     static void HaloSpot()
     {
-        Halo h = new GameObject("Halo spot (zone éclairée)").AddComponent<Halo>();
+        HaloDoux h = new GameObject("Halo spot (zone éclairée)").AddComponent<HaloDoux>();
         h.inverse = true;
         h.couleur = new Color(0f, 0f, 0f, 0.85f);
         h.rayonInterieur = 0.12f;
@@ -265,7 +265,7 @@ public static class BuildMiniJeuxScenes
         h.transform.localScale = new Vector3(26f, 22f, 1f);
 
         // Le point le plus éclairé du spot, en haut du feutre (devant le croupier) : une lueur claire posée sur le feutre
-        Halo chaud = new GameObject("Halo spot (point chaud)").AddComponent<Halo>();
+        HaloDoux chaud = new GameObject("Halo spot (point chaud)").AddComponent<HaloDoux>();
         chaud.couleur = new Color(1f, 0.97f, 0.88f, 0.22f);
         chaud.rayonInterieur = 0.05f;
         chaud.ordre = -18;
@@ -274,9 +274,9 @@ public static class BuildMiniJeuxScenes
     }
 
     // Ombre factice : une tache sombre et floue posée juste devant le feutre (un seul quad, aucune passe d'ombre)
-    static Halo Ombre(string nom, Transform parent, Vector3 position, Vector2 taille)
+    static HaloDoux Ombre(string nom, Transform parent, Vector3 position, Vector2 taille)
     {
-        Halo h = new GameObject(nom).AddComponent<Halo>();
+        HaloDoux h = new GameObject(nom).AddComponent<HaloDoux>();
         h.couleur = new Color(0f, 0f, 0f, 0.5f);
         h.rayonInterieur = 0.25f;
         h.ordre = -15;      // après le halo du spot, avant les textes 3D

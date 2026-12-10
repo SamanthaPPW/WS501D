@@ -32,7 +32,7 @@ public class HUDCasino : MonoBehaviour
     void Start()
     {
         GameSession s = GameSession.Get();
-        if (texteSolde != null) s.masquerHUD = true;   // la barre du haut est dessinée ici
+        if (texteSolde != null) GameSession.HudExterne(this, true);   // la barre du haut est dessinée ici
         if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
         if (cameraJeu != null) positionCamera = cameraJeu.position;
         if (flash != null) flash.color = Transparent(flash.color);
@@ -41,7 +41,7 @@ public class HUDCasino : MonoBehaviour
 
     void OnDestroy()
     {
-        if (GameSession.Instance != null) GameSession.Instance.masquerHUD = false;
+        GameSession.HudExterne(this, false);
     }
 
     void Update()
