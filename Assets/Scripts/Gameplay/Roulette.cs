@@ -19,7 +19,8 @@ public class Roulette : MonoBehaviour
 
     [Header("Références (remplies par Tools > Construire la scène Roulette)")]
     public Transform centre;
-    public TextMeshPro info;
+    public TMP_Text info;                       // consignes (bandeau du bas si le HUD existe)
+    public HUDCasino hud;                       // HUD façon blackjack (optionnel)
     public Gomme gomme;
     public Transform jauge;             // inutilisée, cachée au lancement
 
@@ -30,7 +31,8 @@ public class Roulette : MonoBehaviour
     [Header("Réglages")]
     public int prix = 10;
     public float secondesDeBase = 20f;          // durée de l'effet gagné
-    public float rayon = 2.2f;
+    public float rayon = 2.2f;                  // milieu des cases
+    public float epaisseurCases = 1.4f;         // largeur de l'anneau des cases
     public float vitesseRoue = 120f;            // degrés par seconde au 1er lancer de la partie
     public float accelParLancer = 1.2f;         // x1.2 à chaque lancer suivant dans la partie
     public float vitesseRoueMax = 300f;
@@ -105,6 +107,7 @@ public class Roulette : MonoBehaviour
                 }
                 else if (Input.GetButtonDown(boutonA) && nbDoubles < anglesQuitteOuDouble.Length)
                 {
+                    if (hud != null) hud.MasquerResultat();
                     HabillageDouble();
                     vitesseTour = Mathf.Min(vitesseRoueMax, VitesseLancer * Mathf.Pow(accelParDouble, nbDoubles + 1));
                     etat = Etat.ViseDouble;
@@ -123,6 +126,13 @@ public class Roulette : MonoBehaviour
 
     void TexteAccueil()
     {
+        if (hud != null && hud.panneau != null)
+        {
+            Effet e = session.EffetTour;
+            hud.panneau.text = e == Effet.Aucun
+                ? $"ROUE\n<size=160%><color=#F2CC4E>{prix}</color></size>\n<size=70%>jetons le lancer</size>"
+                : $"EFFET\n<size=110%><color={(GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A")}>{NomCourt(e).Replace("\n", "").Replace("-", "")}</color></size>\n<size=180%>{session.ToursEffet} s</size>";
+        }
         if (!session.RoueOuverte)
             info.text = $"La gomme dort sur la roue... encore <b>{session.ToursEffet} s</b>\n<size=60%>Profite de ton effet sur les autres machines !   B2 : partir</size>";
         else
@@ -134,6 +144,7 @@ public class Roulette : MonoBehaviour
 
     void LancerVisee()
     {
+        if (hud != null) hud.MasquerResultat();
         nbDoubles = 0;
         vitesseTour = VitesseLancer;
         lancersPartie++;
@@ -184,12 +195,25 @@ public class Roulette : MonoBehaviour
         {
             bonusEnJeu = e;
             secondesEnJeu = secondesDeBase;
+            if (hud != null)
+            {
+                bool jackpot = e == Effet.Jackpot;
+                hud.AfficherResultat(jackpot ? "JACKPOT !" : "BONUS !", HUDCasino.Or, NomCourt(e).Replace("\n", "").Replace("-", ""), jackpot);
+                hud.LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
+                hud.Trembler(jackpot ? 1.8f : 1f);
+            }
             ProposerDouble();
         }
         else
         {
             session.DonnerEffet(e, secondesDeBase);
             Sons.Jouer(Son.Perte);
+            if (hud != null)
+            {
+                hud.AfficherResultat("MALUS...", HUDCasino.Rouge, NomCourt(e).Replace("\n", "").Replace("-", ""), false);
+                hud.LancerFlash(new Color(1f, 0.1f, 0.1f, 0.5f));
+                hud.Trembler(0.8f);
+            }
             info.text = $"<color=#FF5555>{GameSession.NomEffet(e)}</color>\npendant {secondesDeBase:0} s. Hihi.";
             StartCoroutine(RetourAccueil());
         }
@@ -211,6 +235,12 @@ public class Roulette : MonoBehaviour
         {
             secondesEnJeu *= 2;
             nbDoubles++;
+            if (hud != null)
+            {
+                hud.AfficherResultat("DOUBLÉ !", HUDCasino.Or, $"{secondesEnJeu:0} s", true);
+                hud.LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
+                hud.Trembler(1.3f);
+            }
             ProposerDouble();
         }
         else
@@ -218,6 +248,12 @@ public class Roulette : MonoBehaviour
             Effet malus = GameSession.Miroir(bonusEnJeu);
             session.DonnerEffet(malus, secondesEnJeu);
             Sons.Jouer(Son.Perte);
+            if (hud != null)
+            {
+                hud.AfficherResultat("RATÉ !", HUDCasino.Rouge, NomCourt(malus).Replace("\n", "").Replace("-", ""), true);
+                hud.LancerFlash(new Color(1f, 0.1f, 0.1f, 0.6f));
+                hud.Trembler(1.5f);
+            }
             info.text = $"<color=#FF5555>RATÉ ! {GameSession.NomEffet(malus)}</color>\npendant {secondesEnJeu:0} s.";
             StartCoroutine(RetourAccueil());
         }
@@ -227,6 +263,7 @@ public class Roulette : MonoBehaviour
     {
         etat = Etat.Fini;
         yield return new WaitForSeconds(2.5f);
+        if (hud != null) hud.MasquerResultat();
         AfficherAccueil();
     }
 
@@ -279,42 +316,32 @@ public class Roulette : MonoBehaviour
     void ConstruireCases(string[] noms, Color[] couleurs)
     {
         foreach (GameObject c in cubes) if (c != null) Destroy(c);
+        foreach (GameObject c in separations) if (c != null) Destroy(c);
         cubes = new GameObject[anglesTour.Length];
+        separations = new GameObject[anglesTour.Length];
         etiquettes = new TextMeshPro[anglesTour.Length];
+        float r0 = rayon - epaisseurCases / 2f, r1 = rayon + epaisseurCases / 2f;
 
         float debut = 0f;
         for (int i = 0; i < anglesTour.Length; i++)
         {
             float a = anglesTour[i];
-            // Une grosse case est faite de plusieurs morceaux pour suivre le cercle
-            int morceaux = Mathf.Max(1, Mathf.CeilToInt(a / 30f));
-            GameObject parent = new GameObject("Case " + noms[i].Replace("\n", " "));
-            parent.transform.SetParent(centre, false);
-            cubes[i] = parent;
+            // Une part de roue d'un seul tenant (pas de coupure à l'intérieur d'une case)
+            GameObject part = Secteur("Case " + noms[i].Replace("\n", " "), centre, r0, r1, debut, debut + a, couleurs[i], 0f);
+            cubes[i] = part;
 
-            for (int m = 0; m < morceaux; m++)
-            {
-                float da = a / morceaux;
-                float milieu = (debut + da * (m + 0.5f)) * Mathf.Deg2Rad;
-                GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(c.GetComponent<Collider>());
-                c.transform.SetParent(parent.transform, false);
-                c.transform.localPosition = new Vector3(Mathf.Sin(milieu), Mathf.Cos(milieu), 0f) * rayon;
-                c.transform.localRotation = Quaternion.Euler(0f, 0f, -milieu * Mathf.Rad2Deg);
-                float largeur = 2f * rayon * Mathf.Sin(da * Mathf.Deg2Rad / 2f) * 0.97f;
-                c.transform.localScale = new Vector3(largeur, 1.3f, 0.1f);
-                Palette.Peindre(c.GetComponent<Renderer>(), couleurs[i]);   // matériau partagé
-            }
+            // Fine séparation sombre au début de la case
+            separations[i] = Secteur("Séparation", centre, r0, r1, debut - 0.6f, debut + 0.6f, new Color(0.06f, 0.03f, 0.04f), -0.01f);
 
             float mid = (debut + a / 2f) * Mathf.Deg2Rad;
             GameObject t = new GameObject("Etiquette");
-            t.transform.SetParent(parent.transform, false);
-            t.transform.localPosition = new Vector3(Mathf.Sin(mid) * rayon, Mathf.Cos(mid) * rayon, -0.08f);
+            t.transform.SetParent(part.transform, false);
+            t.transform.localPosition = new Vector3(Mathf.Sin(mid) * rayon, Mathf.Cos(mid) * rayon, -0.03f);
             t.transform.localRotation = Quaternion.Euler(0f, 0f, -mid * Mathf.Rad2Deg);
             TextMeshPro tmp = t.AddComponent<TextMeshPro>();
             tmp.text = noms[i];
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.6f, 2f * rayon * Mathf.Sin(a * Mathf.Deg2Rad / 2f)), 1.1f);
+            tmp.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.6f, 2f * rayon * Mathf.Sin(a * Mathf.Deg2Rad / 2f)), epaisseurCases * 0.85f);
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 0.3f;
             tmp.fontSizeMax = 3f;
@@ -323,6 +350,56 @@ public class Roulette : MonoBehaviour
 
             debut += a;
         }
+    }
+
+    GameObject[] separations = new GameObject[0];
+    static Material materielBase;
+
+    // Matériau éclairé standard (celui des cubes par défaut), recoloré
+    static Material Materiel(Color c)
+    {
+        if (materielBase == null)
+        {
+            GameObject tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            materielBase = tmp.GetComponent<Renderer>().sharedMaterial;
+            Destroy(tmp);
+        }
+        return new Material(materielBase) { color = c };
+    }
+
+    // Part d'anneau entre les rayons r0 et r1, de a0 à a1 degrés (sens horaire depuis le haut), face à la caméra
+    static GameObject Secteur(string nom, Transform parent, float r0, float r1, float a0, float a1, Color couleur, float z)
+    {
+        int n = Mathf.Max(2, Mathf.CeilToInt((a1 - a0) / 3f));   // un sommet tous les 3° : bord bien rond
+        Vector3[] v = new Vector3[(n + 1) * 2];
+        Vector3[] normales = new Vector3[v.Length];
+        int[] tri = new int[n * 6];
+        for (int k = 0; k <= n; k++)
+        {
+            float ang = Mathf.Lerp(a0, a1, k / (float)n) * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Sin(ang), Mathf.Cos(ang), 0f);
+            v[k * 2] = dir * r0 + new Vector3(0f, 0f, z);
+            v[k * 2 + 1] = dir * r1 + new Vector3(0f, 0f, z);
+            normales[k * 2] = normales[k * 2 + 1] = Vector3.back;   // face tournée vers la caméra (-Z)
+            if (k < n)
+            {
+                int b = k * 2, o = k * 6;
+                // Sens horaire vu depuis -Z (la caméra) : triangles visibles
+                tri[o] = b; tri[o + 1] = b + 1; tri[o + 2] = b + 3;
+                tri[o + 3] = b; tri[o + 4] = b + 3; tri[o + 5] = b + 2;
+            }
+        }
+        Mesh m = new Mesh { name = nom };
+        m.vertices = v;
+        m.normals = normales;
+        m.triangles = tri;
+        m.RecalculateBounds();
+
+        GameObject go = new GameObject(nom);
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = m;
+        go.AddComponent<MeshRenderer>().sharedMaterial = Materiel(couleur);
+        return go;
     }
 
     // Fait clignoter brièvement la case gagnante (on la cache/montre)
@@ -344,13 +421,18 @@ public class Roulette : MonoBehaviour
 
     void CreerPointeur()
     {
+        float r0 = rayon - epaisseurCases / 2f, r1 = rayon + epaisseurCases / 2f;
+        Secteur("Anneau doré", centre, r1, r1 + 0.18f, 0f, 360f, new Color(0.95f, 0.80f, 0.30f) * 0.85f, 0f);
+        Secteur("Moyeu", centre, 0f, r0, 0f, 360f, new Color(0.30f, 0.05f, 0.06f), 0f);
+        Secteur("Bord moyeu", centre, r0 - 0.08f, r0, 0f, 360f, new Color(0.95f, 0.80f, 0.30f) * 0.85f, -0.005f);
+
         GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(p.GetComponent<Collider>());
         p.name = "Pointeur";
-        p.transform.position = centre.position + new Vector3(0f, rayon + 1.05f, -0.2f);
+        p.transform.position = centre.position + new Vector3(0f, rayon + epaisseurCases / 2f + 0.35f, -0.2f);
         p.transform.rotation = Quaternion.Euler(0f, 0f, 45f);
         p.transform.localScale = new Vector3(0.45f, 0.45f, 0.1f);
-        Palette.Peindre(p.GetComponent<Renderer>(), Color.white);
+        Palette.Peindre(p.GetComponent<Renderer>(), new Color(0.95f, 0.91f, 0.85f));   // couleur de Tristan, matériau partagé
     }
 
     static string NomCourt(Effet e)

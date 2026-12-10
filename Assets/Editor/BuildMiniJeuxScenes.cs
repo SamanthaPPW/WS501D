@@ -19,23 +19,7 @@ public static class BuildMiniJeuxScenes
     [MenuItem("Tools/Construire la scène Roulette")]
     public static void ConstruireRoulette()
     {
-        Scene scene = NouvelleScene("Assets/Scenes/Roulette.unity", "Roulette", new Vector3(0f, -0.3f, -10f));
-        if (!scene.IsValid()) return;
-
-        Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(24f, 14f, 0.2f), noir);
-        Cube("Plateau", new Vector3(0f, 0.6f, 0.2f), new Vector3(6.4f, 6.4f, 0.2f), bordeaux);
-
-        Roulette r = new GameObject("Roulette").AddComponent<Roulette>();
-        GameObject centre = new GameObject("Centre cylindre");
-        centre.transform.position = new Vector3(0f, 0.6f, 0f);
-        r.centre = centre.transform;
-
-        r.jauge = Cube("Jauge", new Vector3(0f, -3.2f, -0.3f), new Vector3(4f, 0.3f, 0.1f), dore).transform;
-        Cube("Fond jauge", new Vector3(0f, -3.2f, -0.25f), new Vector3(4.1f, 0.4f, 0.05f), noir);
-        r.info = Texte("Info", new Vector3(0f, -4.2f, -0.3f), new Vector2(9f, 1.2f), "", creme);
-        r.gomme = CreerGomme(new Vector3(4.2f, -1.5f, -0.6f));
-
-        Sauver(scene, "Assets/Scenes/Roulette.unity");
+        BuildRouletteScene.Construire();   // nouvelle scène de la roue, style blackjack
     }
 
     // Disposition : la caméra est décalée vers la droite (x = 1.6) pour que la table occupe la gauche de l'écran
