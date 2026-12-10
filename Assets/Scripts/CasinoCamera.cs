@@ -21,7 +21,7 @@ public class CasinoCamera : MonoBehaviour
     [Header("Mode entraînement")]
     public PartieEntrainement.Reglages reglagesEntrainement = new PartieEntrainement.Reglages();
     [Tooltip("Mini-jeux qui savent jouer en entraînement (Partie.Obtenir au lieu de GameSession.Get)")]
-    public string[] scenesAvecEntrainement = { "Blackjack" };
+    public string[] scenesAvecEntrainement = { "Slot", "Roulette", "Blackjack" };
     public string messagePartieEnCours = "Termine ta partie avant de t'entraîner !";
     public string messageMachineSansEntrainement = "Pas encore d'entraînement sur cette machine";
 

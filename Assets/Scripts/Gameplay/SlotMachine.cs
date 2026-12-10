@@ -16,7 +16,8 @@ using UnityEngine.UI;
 //   (FRÉNÉSIE : désactivée par défaut, case "activerFrenesie" dans l'Inspector.)
 //   QUITTE OU DOUBLE : après un gain, B1 = doubler (barre de timing, la zone verte rétrécit),
 //              B2 = encaisser. Rater = tout perdre.
-public class SlotMachine : MonoBehaviour
+// Entraînement : rythme ralenti et tutoriel pas à pas (SlotMachineTutoriel.cs).
+public partial class SlotMachine : MonoBehaviour
 {
     enum Etat { Mise, Rotation, Resultat, Frenesie, QuitteOuDouble, Fini }
 
@@ -93,11 +94,11 @@ public class SlotMachine : MonoBehaviour
     int gainEnJeu;
     int nbDoubles;
     bool joystickRelache = true;
-    GameSession session;
+    Partie session;      // vraie partie ou entraînement (choisi dans le hub)
 
     void Start()
     {
-        session = GameSession.Get();
+        session = Partie.Obtenir();
         if (sessionMemo != session)   // nouvelle partie : la cadence repart du niveau débutant
         {
             sessionMemo = session;
@@ -127,6 +128,7 @@ public class SlotMachine : MonoBehaviour
 
         AfficherRouleaux();
         AfficherMise();
+        DebutEntrainement();
     }
 
     void OnDestroy()
@@ -137,7 +139,7 @@ public class SlotMachine : MonoBehaviour
     void Update()
     {
         MettreAJourHUD();
-        if (!session.EnCours) { session.RetourHubSiTerminee(); return; }   // bug B2
+        if (session is GameSession g && !g.EnCours) { g.RetourHubSiTerminee(); return; }   // bug B2
 
         switch (etat)
         {
@@ -167,13 +169,13 @@ public class SlotMachine : MonoBehaviour
             AfficherMise();
         }
 
-        if (Input.GetButtonDown(boutonB))
+        if (Appui(boutonB))
         {
             Retour();
             return;
         }
 
-        if (Input.GetButtonDown(boutonA))
+        if (Appui(boutonA))
         {
             int mise = mises[indexMise];
             // Dette autorisée (comme au blackjack) : on peut toujours miser, le solde peut passer sous zéro
@@ -208,6 +210,8 @@ public class SlotMachine : MonoBehaviour
         session.Chauffer(NomMachine);
         float chaleur = session.Chaleur(NomMachine);
         vitesse = Mathf.Min(vitesseMaxi, vitesseBase + accelChauffe * (chaleur - 1f));
+        if (Entrainement) vitesse *= entrainement.facteurVitesse;
+        TutoArret();
         info.text = $"Arrête les rouleaux sur {Couleur(Cible)} !  (B1)\n<size=60%>B3 : pichenette quand la gomme tremble</size>";
         Surbrillance(0);
 
@@ -217,6 +221,7 @@ public class SlotMachine : MonoBehaviour
                        + (0.08f * indexMise + 0.04f * chaleur) * Progression   // mise et chauffe ne pèsent qu'avec le temps
                        + session.BonusChanceGomme;
         chance = Mathf.Min(chance, chanceMax);
+        if (Entrainement) chance = PremiereAttaqueAFaire ? 1f : chance * entrainement.facteurChanceAttaque;
         if (PeutAttaquer() && Random.value < chance)
             StartCoroutine(GommeEnEmbuscade());
     }
@@ -224,13 +229,13 @@ public class SlotMachine : MonoBehaviour
     // ---------- CADENCE DE LA GOMME ----------
 
     // Compteurs propres à la partie en cours (remis à zéro quand un nouveau joueur commence)
-    static GameSession sessionMemo;
+    static Partie sessionMemo;
     static int toursSurMachine;
     static float derniereAttaque = -999f;
     bool attaqueCeTour;
 
-    // 0 au début de la partie, 1 au bout de rampeSecondes
-    float Progression => Mathf.Clamp01((session.dureePartie - session.TempsRestant) / Mathf.Max(1f, rampeSecondes));
+    // 0 au début de la partie, 1 au bout de rampeSecondes (toujours 0 à l'entraînement)
+    float Progression => !(session is GameSession g) ? 0f : Mathf.Clamp01((g.dureePartie - g.TempsRestant) / Mathf.Max(1f, rampeSecondes));
 
     // Une seule attaque par tour, un délai minimum entre deux attaques, et rien pendant les tours de grâce
     bool PeutAttaquer(bool ignorerLimiteParTour = false)
@@ -246,7 +251,9 @@ public class SlotMachine : MonoBehaviour
     {
         attaqueCeTour = true;
         derniereAttaque = Time.time;
-        gomme.Attaquer(sabotage, null, null, Mathf.Lerp(alerteDebut, 1f, Progression), false, alerteMinMachine);
+        PreparerAttaqueEntrainement();
+        float facteur = Entrainement ? entrainement.facteurAlerteGomme : Mathf.Lerp(alerteDebut, 1f, Progression);
+        gomme.Attaquer(sabotage, null, null, facteur, false, alerteMinMachine);
     }
 
     IEnumerator GommeEnEmbuscade()
@@ -266,15 +273,17 @@ public class SlotMachine : MonoBehaviour
             for (int i = 0; i < bandes[cible].Count; i++)
                 if (bandes[cible][i] == Cible) bandes[cible][i] = Efface;
             AfficherRouleaux();
+            TutoEffacee();
         });
     }
 
     void UpdateRotation()
     {
+        if (GommeFigee) return;   // aide de la 1re attaque à l'entraînement : on attend B3
         for (int r = 0; r < 3; r++)
             if (!arretes[r]) positions[r] = (positions[r] + vitesse * Time.deltaTime) % bandes[r].Count;
 
-        if (Input.GetButtonDown(boutonA))
+        if (Appui(boutonA))
         {
             int r = prochainRouleau;
             positions[r] = Mathf.Round(positions[r]) % bandes[r].Count; // se cale sur le symbole le plus proche
@@ -316,6 +325,8 @@ public class SlotMachine : MonoBehaviour
             LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
             StartCoroutine(Tremblement(indexCible == 0 ? 1.8f : 1f));
             yield return new WaitForSeconds(1.2f);
+            TutoTouches();
+            yield return Tutoriel.Attendre();
             RemettreSymboles();
             if (activerFrenesie) yield return Frenesie();
             nbDoubles = 0;
@@ -329,6 +340,8 @@ public class SlotMachine : MonoBehaviour
             AfficherResultat(PresqueGagne() ? "PRESQUE !" : "REMBOURSÉ", Gris, "", false);
             LancerFlash(new Color(0.85f, 0.85f, 0.9f, 0.35f));
             yield return new WaitForSeconds(1.5f);
+            TutoTouches();
+            yield return Tutoriel.Attendre();
             FinDuTour();
         }
         else
@@ -340,6 +353,8 @@ public class SlotMachine : MonoBehaviour
             if (touches == 0) StartCoroutine(Tremblement(0.8f));
             yield return new WaitForSeconds(1.5f);
             session.Defaite(mise - gainBrut);
+            TutoTouches();
+            yield return Tutoriel.Attendre();
             FinDuTour();
         }
     }
@@ -397,7 +412,7 @@ public class SlotMachine : MonoBehaviour
                 for (int r = 0; r < 3; r++)
                     if (!arretes[r]) positions[r] = (positions[r] + vit * Time.deltaTime) % bandes[r].Count;
 
-                if (Input.GetButtonDown(boutonA))
+                if (Appui(boutonA))
                 {
                     int r = prochainRouleau;
                     positions[r] = Mathf.Round(positions[r]) % bandes[r].Count;
@@ -441,17 +456,19 @@ public class SlotMachine : MonoBehaviour
     IEnumerator QuitteOuDouble()
     {
         etat = Etat.QuitteOuDouble;
+        TutoDouble();
+        yield return Tutoriel.Attendre();
         while (true)
         {
             info.text = $"<b>{gainEnJeu}</b> en jeu\n<size=60%>B1 : QUITTE OU DOUBLE   B2 : encaisser</size>";
             yield return null;
-            while (!Input.GetButtonDown(boutonA) && !Input.GetButtonDown(boutonB))
+            while (!Appui(boutonA) && !Appui(boutonB))
             {
                 if (!session.EnCours) yield break;
                 yield return null;
             }
 
-            if (Input.GetButtonDown(boutonB))
+            if (Appui(boutonB))
             {
                 session.Encaisser(gainEnJeu);
                 info.text = $"<color=#F2CC4E>+{gainEnJeu} encaissés</color>";
@@ -492,6 +509,8 @@ public class SlotMachine : MonoBehaviour
         float centre = Random.Range(-0.5f + largeur / 2f, 0.5f - largeur / 2f);
         PlacerZone(centre, largeur);
         info.text = "B1 dans le vert !";
+        TutoBarre();
+        yield return Tutoriel.Attendre();
 
         // La gomme adore ce moment
         if (PeutAttaquer(true) && Random.value < Mathf.Min(chanceMax, Mathf.Lerp(0.2f, 0.5f, Progression) + session.BonusChanceGomme))
@@ -499,19 +518,21 @@ public class SlotMachine : MonoBehaviour
             {
                 largeur *= 0.5f; // elle efface la moitié de la zone verte
                 PlacerZone(centre, largeur);
+                TutoZoneEffacee();
             });
 
-        float vitesseCurseur = 1.2f + 0.4f * nbDoubles;
+        float vitesseCurseur = (1.2f + 0.4f * nbDoubles) * (Entrainement ? entrainement.facteurVitesse : 1f);
         float t = Random.value * 2f;
         yield return null;
         while (true)
         {
+            if (GommeFigee) { yield return null; continue; }   // aide de la 1re attaque (entraînement)
             t += Time.deltaTime * vitesseCurseur;
             float x = Mathf.PingPong(t, 1f) - 0.5f;
             curseurDouble.localPosition = new Vector3(x, 0f, -0.6f);
 
             // Seul B1 compte ici (B3 sert à la pichenette)
-            if (Input.GetButtonDown(boutonA))
+            if (Appui(boutonA))
             {
                 resultat(Mathf.Abs(x - centre) <= largeur / 2f);
                 break;
@@ -550,6 +571,7 @@ public class SlotMachine : MonoBehaviour
         etat = Etat.Mise;
         AfficherRouleaux();
         AfficherMise();
+        TutoEntreDeuxTours();
     }
 
     void Retour()
@@ -665,19 +687,19 @@ public class SlotMachine : MonoBehaviour
 
     void MettreAJourHUD()
     {
-        GameSession s = GameSession.Instance;
+        Partie s = session;
         if (s == null) return;
-        int sec = Mathf.CeilToInt(s.TempsRestant);
+        int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
         if (texteChronoPartie != null && sec != secAffichee)
         {
             secAffichee = sec;
-            texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
-            texteChronoPartie.color = sec <= 15 ? Rouge : Creme;
+            texteChronoPartie.text = sec < 0 ? HUDCasino.TexteIllimite : $"{sec / 60}:{sec % 60:00}";
+            texteChronoPartie.color = sec < 0 ? HUDCasino.Cyan : sec <= 15 ? Rouge : Creme;
         }
         if (texteSolde != null && s.Jetons != jetonsAffiches)
         {
             jetonsAffiches = s.Jetons;
-            texteSolde.text = $"{s.Jetons} jetons";
+            texteSolde.text = HUDCasino.TexteSolde(s);
             texteSolde.color = s.Jetons < 0 ? Rouge : Or;
         }
         int m = Mathf.Min(s.Multiplicateur, multiplicateurMaxMachine);
@@ -799,6 +821,7 @@ public class SlotMachine : MonoBehaviour
     // -1, 0 ou +1, une seule fois par poussée de joystick
     int DirectionJoystick(string axe, bool horizontal = false)
     {
+        if (AttractMode.EntreesBloquees) return 0;   // démonstration ou étape de tutoriel
         float v = Input.GetAxisRaw(axe);
         // Un seul relâchement partagé : on attend que les deux axes soient au repos
         bool auRepos = Mathf.Abs(Input.GetAxisRaw(axeH)) < deadZone && Mathf.Abs(Input.GetAxisRaw(axeV)) < deadZone;
@@ -807,6 +830,9 @@ public class SlotMachine : MonoBehaviour
         joystickRelache = false;
         return v > 0 ? 1 : -1;
     }
+
+    // Bouton appuyé, sauf pendant la démonstration ou une étape de tutoriel
+    static bool Appui(string bouton) => !AttractMode.EntreesBloquees && Input.GetButtonDown(bouton);
 
     static void Melanger(List<string> l)
     {

@@ -70,6 +70,9 @@ public class PartieEntrainement : Partie
         gameObject.AddComponent<Sons>();
     }
 
+    // Jetons fictifs épuisés : on remet la réserve de départ
+    public void RechargerJetons() => Jetons = reglages.jetonsFictifs;
+
     void Update()
     {
         EcoulerEffet(Time.deltaTime);   // les effets de la roue durent aussi en secondes à l'entraînement

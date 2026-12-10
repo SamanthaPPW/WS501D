@@ -23,8 +23,8 @@ using UnityEngine.UI;
 //   Partie a tout ce qu'il faut : Jetons, Miser / MiserADette / Payer / Encaisser, Victoire / Defaite,
 //   Multiplicateur, GainAvecEffets, Chauffer / Chaleur, la gomme (TailleGomme, GommeAAgi...), EnCours.
 //   Ce qui n'existe qu'en vraie partie (TempsRestant, attaque du score...) : tester "partie is GameSession g".
-//   Tant qu'un mini-jeu appelle encore GameSession.Get(), le hub refuse d'y entrer en entraînement :
-//   ajouter le nom de sa scène dans CasinoCamera.scenesAvecEntrainement une fois le mini-jeu adapté.
+//   Les trois mini-jeux sont adaptés. Pour un nouveau : ajouter sa scène dans CasinoCamera.scenesAvecEntrainement
+//   (générateur BuildCasinoScene), sinon le hub refuse d'y entrer en entraînement.
 //
 // ---- 2. Ajouter des étapes de tutoriel -----------------------------------------------------------------
 //

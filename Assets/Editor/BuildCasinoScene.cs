@@ -58,7 +58,7 @@ public static class BuildCasinoScene
         casinoCam.vuesHub = vuesHub;
         casinoCam.indexJouer = 1;
         casinoCam.indexEntrainement = 2;
-        casinoCam.scenesAvecEntrainement = new[] { "Blackjack" };   // à compléter quand la machine à sous et la roue sauront s'entraîner
+        casinoCam.scenesAvecEntrainement = (string[])machines.Clone();   // les trois mini-jeux savent s'entraîner
         casinoCam.vuePorte = vuePorte;
         casinoCam.vuesMachines = vuesMachines;
         casinoCam.scenesMachines = (string[])machines.Clone();

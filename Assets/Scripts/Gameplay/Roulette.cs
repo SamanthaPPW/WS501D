@@ -13,7 +13,8 @@ using Effet = GameSession.Effet;
 //   - Sur un bonus : UN seul quitte ou double, à l'adresse (case x2, roue plus rapide) : 40 s ou malus.
 //   - Un seul effet à la fois : tant qu'il dure, la roue est fermée.
 // Commandes : B1 = lancer / arrêter / quitte ou double, B2 = garder le bonus / partir.
-public class Roulette : MonoBehaviour
+// Entraînement : roue ralentie et tutoriel pas à pas (RouletteTutoriel.cs).
+public partial class Roulette : MonoBehaviour
 {
     enum Etat { Pret, Vise, Choix, ViseDouble, Fini }
 
@@ -58,34 +59,36 @@ public class Roulette : MonoBehaviour
     Effet bonusEnJeu;
     float secondesEnJeu;
     int nbDoubles;
-    GameSession session;
+    Partie session;                     // vraie partie ou entraînement (choisi dans le hub)
 
     // Lancers de la partie en cours (la roue accélère) ; remis à zéro pour un nouveau joueur
-    static GameSession sessionMemo;
+    static Partie sessionMemo;
     static int lancersPartie;
-    float VitesseLancer => Mathf.Min(vitesseRoueMax, vitesseRoue * Mathf.Pow(accelParLancer, lancersPartie));
+    float VitesseLancer => Entrainement ? vitesseRoue * entrainement.facteurVitesse : Mathf.Min(vitesseRoueMax, vitesseRoue * Mathf.Pow(accelParLancer, lancersPartie));
 
     void Start()
     {
-        session = GameSession.Get();
+        session = Partie.Obtenir();
         if (sessionMemo != session) { sessionMemo = session; lancersPartie = 0; }
         if (jauge != null) jauge.gameObject.SetActive(false);
         CreerPointeur();
         HabillageEffets();
         AfficherAccueil();
+        DebutEntrainement();
     }
 
     void Update()
     {
-        if (!session.EnCours) { session.RetourHubSiTerminee(); return; }   // bug B2
+        if (session is GameSession g && !g.EnCours) { g.RetourHubSiTerminee(); return; }   // bug B2
 
         switch (etat)
         {
             case Etat.Pret:
                 TexteAccueil();   // compte à rebours en direct, puis réouverture
-                if (Input.GetButtonDown(boutonB)) { Retour(); return; }
-                if (Input.GetButtonDown(boutonA) && session.RoueOuverte)
+                if (Appui(boutonB)) { Retour(); return; }
+                if (Appui(boutonA) && session.RoueOuverte)
                 {
+                    RechargerSiBesoin();
                     if (!session.Payer(prix)) { info.text = $"Il faut {prix} jetons !"; return; }
                     LancerVisee();
                 }
@@ -93,25 +96,27 @@ public class Roulette : MonoBehaviour
 
             case Etat.Vise:
             case Etat.ViseDouble:
+                if (GommeFigee) break;   // aide de la 1re attaque à l'entraînement : on attend B3
                 angleRoue = (angleRoue + vitesseTour * Time.deltaTime) % 360f;
                 centre.localRotation = Quaternion.Euler(0f, 0f, angleRoue);
-                if (Input.GetButtonDown(boutonA)) StartCoroutine(Arret());
+                if (Appui(boutonA)) StartCoroutine(Arret());
                 break;
 
             case Etat.Choix:
-                if (Input.GetButtonDown(boutonB))
+                if (Appui(boutonB))
                 {
                     session.DonnerEffet(bonusEnJeu, secondesEnJeu);
                     info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color>\npendant {secondesEnJeu:0} s sur toutes les machines. Fonce !";
-                    StartCoroutine(RetourAccueil());
+                    StartCoroutine(RetourAccueil(bonusEnJeu));
                 }
-                else if (Input.GetButtonDown(boutonA) && nbDoubles < anglesQuitteOuDouble.Length)
+                else if (Appui(boutonA) && nbDoubles < anglesQuitteOuDouble.Length)
                 {
                     if (hud != null) hud.MasquerResultat();
                     HabillageDouble();
                     vitesseTour = Mathf.Min(vitesseRoueMax, VitesseLancer * Mathf.Pow(accelParDouble, nbDoubles + 1));
                     etat = Etat.ViseDouble;
                     info.text = "Arrête-la sur <b>x2</b> !  (B1)";
+                    TutoViseDouble();
                 }
                 break;
         }
@@ -151,8 +156,12 @@ public class Roulette : MonoBehaviour
         etat = Etat.Vise;
         info.text = "Arrête-la au bon moment !  (B1)\n<size=60%>B3 : pichenette si la gomme tremble</size>";
 
+        TutoVise();
+
         // La gomme vise le Jackpot pendant que tu vises
-        if (gomme != null && Random.value < chanceGomme + session.BonusChanceGomme)
+        float chance = chanceGomme + session.BonusChanceGomme;
+        if (Entrainement) chance = lancersPartie < 2 ? 0f : PremiereAttaqueAFaire ? 1f : chance * entrainement.facteurChanceAttaque;
+        if (gomme != null && Random.value < chance)
             StartCoroutine(GommeEffaceJackpot());
     }
 
@@ -160,6 +169,7 @@ public class Roulette : MonoBehaviour
     {
         yield return new WaitForSeconds(Random.Range(0.3f, 1.2f));
         if (etat != Etat.Vise) yield break;
+        PreparerAttaqueEntrainement();
         gomme.Attaquer(() =>
         {
             int j = System.Array.IndexOf(effetsTour, Effet.Jackpot);
@@ -169,7 +179,8 @@ public class Roulette : MonoBehaviour
                 if (r.GetComponent<TextMeshPro>() == null) Palette.Peindre(r, couleurEfface);
             etiquettes[j].text = "---";
             etiquettes[j].color = Color.white;
-        });
+            TutoEfface();
+        }, null, null, Entrainement ? entrainement.facteurAlerteGomme : 1f);
     }
 
     IEnumerator Arret()
@@ -202,7 +213,7 @@ public class Roulette : MonoBehaviour
                 hud.LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
                 hud.Trembler(jackpot ? 1.8f : 1f);
             }
-            ProposerDouble();
+            StartCoroutine(BonusGagne(e));
         }
         else
         {
@@ -215,8 +226,21 @@ public class Roulette : MonoBehaviour
                 hud.Trembler(0.8f);
             }
             info.text = $"<color=#FF5555>{GameSession.NomEffet(e)}</color>\npendant {secondesDeBase:0} s. Hihi.";
-            StartCoroutine(RetourAccueil());
+            StartCoroutine(RetourAccueil(e));
         }
+    }
+
+    // Entraînement : le résultat reste visible un instant, puis le tutoriel ; en vraie partie, tout de suite
+    IEnumerator BonusGagne(Effet e)
+    {
+        if (Entrainement)
+        {
+            yield return new WaitForSeconds(1.2f);
+            TutoEffet(e);
+            TutoDouble();
+            yield return Tutoriel.Attendre();
+        }
+        ProposerDouble();
     }
 
     void ProposerDouble()
@@ -255,14 +279,18 @@ public class Roulette : MonoBehaviour
                 hud.Trembler(1.5f);
             }
             info.text = $"<color=#FF5555>RATÉ ! {GameSession.NomEffet(malus)}</color>\npendant {secondesEnJeu:0} s.";
-            StartCoroutine(RetourAccueil());
+            StartCoroutine(RetourAccueil(malus));
         }
     }
 
-    IEnumerator RetourAccueil()
+    // e : l'effet qui vient d'être donné
+    IEnumerator RetourAccueil(Effet e)
     {
         etat = Etat.Fini;
         yield return new WaitForSeconds(2.5f);
+        TutoEffet(e);
+        TutoPartout();
+        yield return Tutoriel.Attendre();
         if (hud != null) hud.MasquerResultat();
         AfficherAccueil();
     }
@@ -272,6 +300,9 @@ public class Roulette : MonoBehaviour
         etat = Etat.Fini;
         SceneManager.LoadScene(session.sceneHub);
     }
+
+    // Bouton appuyé, sauf pendant la démonstration ou une étape de tutoriel
+    static bool Appui(string bouton) => !AttractMode.EntreesBloquees && Input.GetButtonDown(bouton);
 
     // ---------- Géométrie ----------
 

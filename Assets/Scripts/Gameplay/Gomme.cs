@@ -37,6 +37,11 @@ public class Gomme : MonoBehaviour
 
     public bool Occupee { get; private set; }
 
+    // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
+    // et attend B3 (les appuis trop tôt sont ignorés). Comme GommeBlackjack.
+    [NonSerialized] public bool figerPourAide;
+    public bool Figee { get; private set; }
+
     static readonly string[] phrasesSabotage = { "EFFACÉ !", "Oups... hihi", "Ça, ça part.", "T'avais pas besoin de ça." };
     static readonly string[] phrasesTropTot = { "TROP TÔT !", "Arrête de spammer !", "Tu crois que j'suis bête ?" };
     static readonly string[] phrasesColere = { "GRRRR !", "Tu vas me le payer.", "Là je m'énerve." };
@@ -83,6 +88,8 @@ public class Gomme : MonoBehaviour
         if (lectureAvant) duree = Mathf.Max(dureeAlerteGrosseMin, duree);
         float t = 0f;
         bool contree = false, tropTot = false;
+        bool figer = figerPourAide;
+        figerPourAide = false;
 
         if (lectureAvant && annonce != null)
         {
@@ -102,7 +109,7 @@ public class Gomme : MonoBehaviour
         Vector3 echelleAlerte = transform.localScale;
         while (t < duree)
         {
-            t += Time.deltaTime;
+            if (!Figee) t += Time.deltaTime;
             bool fenetre = t >= duree * partieTropTot;
             if (fenetre && !fenetreOuverte)
             {
@@ -119,7 +126,12 @@ public class Gomme : MonoBehaviour
             transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement * force;
             Colorer(fenetre ? 1f : 0.45f);
 
-            if (Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees)
+            if (figer)
+            {
+                if (fenetre && !Figee) { Figee = true; Dire("B3 !"); }
+                if (Figee && Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees) { contree = true; Figee = false; break; }
+            }
+            else if (Input.GetButtonDown(boutonPichenette) && !AttractMode.EntreesBloquees)
             {
                 if (t >= duree * partieTropTot) contree = true;
                 else tropTot = true;
