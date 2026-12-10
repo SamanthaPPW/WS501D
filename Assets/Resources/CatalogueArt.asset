@@ -1,0 +1,102 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9298dd376a3c9fa468dff1c972037d4f, type: 3}
+  m_Name: CatalogueArt
+  m_EditorClassIdentifier: Assembly-CSharp::CatalogueArt
+  images:
+  - cle: cartes/dos
+    sprite: {fileID: 21300000, guid: a65455055e4917947b5ce56b599f293e, type: 3}
+  - cle: cartes/face
+    sprite: {fileID: 21300000, guid: fc4072db2cd62e5489ac45c06ef0eb13, type: 3}
+  - cle: croupier/atontour
+    sprite: {fileID: 21300000, guid: 0ea8b289042cad540bdd3a1bd1e97e23, type: 3}
+  - cle: croupier/blackjack
+    sprite: {fileID: 21300000, guid: 74dbec081ad32d44dbd57ceeb923db62, type: 3}
+  - cle: croupier/bust
+    sprite: {fileID: 21300000, guid: 0e387a3c10f90c94ea183c1a9515b6ef, type: 3}
+  - cle: croupier/distribuer
+    sprite: {fileID: 21300000, guid: 131a2b8f3c169e24a839062d8312baec, type: 3}
+  - cle: croupier/egalite
+    sprite: {fileID: 21300000, guid: 5dfc2dd35248d0246820382a84b16c90, type: 3}
+  - cle: croupier/inviter
+    sprite: {fileID: 21300000, guid: fd67a6ab8a19f93438e977a9d782f953, type: 3}
+  - cle: croupier/jouer
+    sprite: {fileID: 21300000, guid: a77f6cb4ba2873a40ab27ceaa7dea090, type: 3}
+  - cle: croupier/paie
+    sprite: {fileID: 21300000, guid: f94a38cab98b4984d9e3d8daa972dd8d, type: 3}
+  - cle: croupier/ramasse
+    sprite: {fileID: 21300000, guid: 6c18194e322fa044ea70d1b8713bf18c, type: 3}
+  - cle: croupier/refuser
+    sprite: {fileID: 21300000, guid: 26baffb4e0323a04fa9e34bec2625c1a, type: 3}
+  - cle: croupier/repos
+    sprite: {fileID: 21300000, guid: 157df5027d162bb47bbd47f21df791c2, type: 3}
+  - cle: croupier/saluer
+    sprite: {fileID: 21300000, guid: d51162e7a50625f4ab5be8147c956ebc, type: 3}
+  - cle: croupier/stop
+    sprite: {fileID: 21300000, guid: edf874d118203b34bb87194a2d4be3e5, type: 3}
+  - cle: decors/facade
+    sprite: {fileID: 21300000, guid: ce1c622249c43f94a811647829af209c, type: 3}
+  - cle: decors/fond_blackjack
+    sprite: {fileID: 21300000, guid: 5139b578b0c8e6642afb0d63031d6326, type: 3}
+  - cle: decors/fond_roulette
+    sprite: {fileID: 21300000, guid: 274a9cf23bf29ce43ac699a17fe27c11, type: 3}
+  - cle: decors/fond_slot
+    sprite: {fileID: 21300000, guid: bad3a88476b8c5f409ed5867656e855b, type: 3}
+  - cle: decors/machine
+    sprite: {fileID: 21300000, guid: dc8b6339d446b3f409fea13ffe12637f, type: 3}
+  - cle: decors/machine_blackjack
+    sprite: {fileID: 21300000, guid: 32aed7370b5eccb4eb1fcee4ccda05cd, type: 3}
+  - cle: decors/machine_roulette
+    sprite: {fileID: 21300000, guid: 7ea6bcfc33753cc468efb68a49d49444, type: 3}
+  - cle: decors/machine_slot
+    sprite: {fileID: 21300000, guid: a09b7da05f078d54fb27b477981755f4, type: 3}
+  - cle: decors/plateau_roue
+    sprite: {fileID: 21300000, guid: e32f971501e0a1747b58c04acefc8393, type: 3}
+  - cle: decors/salle
+    sprite: {fileID: 21300000, guid: f9c2a8689eb55ab4aba015282d7179dd, type: 3}
+  - cle: decors/table_blackjack
+    sprite: {fileID: 21300000, guid: 6bd6bd04d02373f49b3255399a785116, type: 3}
+  - cle: gomme/agacee
+    sprite: {fileID: 21300000, guid: 61a503dd15769974a95d2bb684dd4ff5, type: 3}
+  - cle: gomme/aie
+    sprite: {fileID: 21300000, guid: ed291edbd81465148b8b004201ab2adf, type: 3}
+  - cle: gomme/alerte
+    sprite: {fileID: 21300000, guid: e321f063814d62a4c90fe1382486cf1c, type: 3}
+  - cle: gomme/calme
+    sprite: {fileID: 21300000, guid: 8318481db4b42c547ba1f95c46d31dbd, type: 3}
+  - cle: gomme/enervee
+    sprite: {fileID: 21300000, guid: 9a5f19ba3dfd65e42954d0dc6d32029c, type: 3}
+  - cle: gomme/frappe
+    sprite: {fileID: 21300000, guid: d6b5a4664f9fd8042804ee00e26b43f3, type: 3}
+  - cle: gomme/furieuse
+    sprite: {fileID: 21300000, guid: 40ae94465e0a26c46b0ae9394ad51ba8, type: 3}
+  - cle: gomme/normale
+    sprite: {fileID: 21300000, guid: 90633cf70ac3aa0429e8ac7269331a54, type: 3}
+  - cle: jetons/jeton
+    sprite: {fileID: 21300000, guid: 0e8754c73b4b42e469562040d4668f9e, type: 3}
+  - cle: symboles/bar
+    sprite: {fileID: 21300000, guid: e0ccb50c8aa4b344f921c74443914d43, type: 3}
+  - cle: symboles/cerise
+    sprite: {fileID: 21300000, guid: adbd6034ddb75d046b133c2fb5356bb0, type: 3}
+  - cle: symboles/citron
+    sprite: {fileID: 21300000, guid: 4fae7b97067a07b4893fe76f405868e6, type: 3}
+  - cle: symboles/cloche
+    sprite: {fileID: 21300000, guid: a733b773525671740a61ad733fa79a3d, type: 3}
+  - cle: symboles/efface
+    sprite: {fileID: 21300000, guid: 9db45dafcd247ce48bafbed8dda03264, type: 3}
+  - cle: symboles/sept
+    sprite: {fileID: 21300000, guid: 0ec520e550de4bc4089dc6ace65adab8, type: 3}
+  - cle: ui/titre
+    sprite: {fileID: 21300000, guid: 83ddd1e41eebcb84ba7b18402e13c2ad, type: 3}
+  sequences: []
+  sons: []
+  musique: {fileID: 0}

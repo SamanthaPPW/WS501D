@@ -69,7 +69,7 @@ public class AttractMode : MonoBehaviour
     CanvasGroup groupe;
     RectTransform rtTitre, rtGomme, rtFrappe, rtInvite;
     TextMeshProUGUI txtTitre, txtOmbre, txtFrappe, txtInvite;
-    Image corps, eclair;
+    Image corps, eclair, imageTitre;   // imageTitre : logo de la créa (Assets/Art/UI/titre.png), s'il existe
     RectTransform[] sourcils = new RectTransform[2];
     RectTransform bouche;
     static readonly Vector2 posTitre = new Vector2(0f, 230f);
@@ -164,6 +164,7 @@ public class AttractMode : MonoBehaviour
         float echelle = Mathf.Lerp(2.6f, 1f, 1f - (1f - k) * (1f - k));
         txtTitre.alpha = k;
         txtOmbre.alpha = 0.6f * k;
+        if (imageTitre != null) imageTitre.color = new Color(1f, 1f, 1f, k);
         rtTitre.localScale = Vector3.one * echelle;
         rtTitre.anchoredPosition = posTitre;
 
@@ -252,6 +253,14 @@ public class AttractMode : MonoBehaviour
         txtTitre = Texte("Titre", r, posTitre, new Vector2(1600f, 300f), titre, 230f, couleurTitre);
         txtOmbre.transform.SetParent(txtTitre.transform, true);   // l'ombre suit le titre (échelle, tremblement)
         rtTitre = txtTitre.rectTransform;
+        Sprite logo = Art.Image("ui/titre");
+        if (logo != null)
+        {
+            txtTitre.text = txtOmbre.text = "";
+            imageTitre = Forme("Logo (créa)", rtTitre, Vector2.zero, new Vector2(1400f, 400f), Color.white, null);
+            imageTitre.sprite = logo;
+            imageTitre.preserveAspect = true;
+        }
 
         // La gomme (même dessin que les icônes du blackjack, en grand)
         const float h = 380f;
@@ -267,6 +276,18 @@ public class AttractMode : MonoBehaviour
             sourcils[i] = Forme("Sourcil", rtGomme, new Vector2(s * h * 0.13f, h * 0.31f), new Vector2(h * 0.2f, h * 0.035f), sombre, null).rectTransform;
         }
         bouche = Forme("Bouche", rtGomme, new Vector2(0f, h * 0.01f), new Vector2(h * 0.26f, h * 0.04f), sombre, null).rectTransform;
+
+        Sprite dessin = Art.Image("gomme/alerte");
+        if (dessin == null) dessin = Art.Image("gomme/normale");
+        if (dessin != null)
+        {
+            foreach (Transform t in rtGomme) if (t != corps.transform) t.gameObject.SetActive(false);
+            corps.sprite = dessin;
+            corps.type = Image.Type.Simple;
+            corps.preserveAspect = true;
+            corps.rectTransform.sizeDelta = new Vector2(h, h);
+            couleurGomme = Color.white;
+        }
 
         txtFrappe = Texte("Frappe", r, posTitre + new Vector2(0f, -190f), new Vector2(1200f, 160f), motFrappe, 120f, couleurColere);
         txtFrappe.transform.localRotation = Quaternion.Euler(0f, 0f, 8f);

@@ -5,10 +5,8 @@ using UnityEngine.SceneManagement;
 //   - Sons.Jouer(Son.Alerte) etc. depuis n'importe quel script.
 //   - Un beat de fond dont le tempo monte avec la chauffe de la machine en cours,
 //     et encore plus sur les 30 dernières secondes du chrono.
-// Pour une vraie musique : mettre un fichier "Musique" dans un dossier Assets/Resources.
-// Le beat est alors remplacé par cette musique, accélérée de la même façon (pitch).
-// Pour un vrai bruitage : mettre un fichier nommé comme le son (ex. "Rire") dans Assets/Resources/Sons :
-// il remplace le son généré.
+// Vraie musique : un fichier dans Assets/Art/Musique (voir Musique.cs), le beat se coupe alors tout seul.
+// Vrai bruitage : un fichier nommé comme le son (ex. "Rire.wav") dans Assets/Art/Sons remplace le son généré.
 // Créé automatiquement par la partie (GameSession ou PartieEntrainement), rien à poser dans les scènes.
 public enum Son
 {
@@ -31,7 +29,7 @@ public class Sons : MonoBehaviour
     [Range(0f, 1f)] public float volumeEffets = 0.7f;
 
     const int Freq = 44100;
-    AudioSource effets, beat, musique;
+    AudioSource effets, beat;
     AudioClip[] clips;
     AudioClip kick, hat;
     float prochainTemps;
@@ -102,25 +100,15 @@ public class Sons : MonoBehaviour
         clips[(int)Son.Claque] = Creer("Claque", 0.3f, (t, d) =>
             (t < 0.03f ? Bruit() * (1f - t / 0.03f) : 0f) + Sinus(Mathf.Lerp(160f, 55f, t / d), t) * 0.7f * Mathf.Pow(1f - t / d, 3f));
 
-        // Bruitages des créas (Resources/Sons/<Nom>) : remplacent les sons générés
+        // Bruitages des créas (Assets/Art/Sons/<Nom>) : remplacent les sons générés
         foreach (Son s in System.Enum.GetValues(typeof(Son)))
         {
-            AudioClip vrai = Resources.Load<AudioClip>("Sons/" + s);
+            AudioClip vrai = Art.Son(s.ToString().ToLowerInvariant());
             if (vrai != null) clips[(int)s] = vrai;
         }
 
         kick = Creer("Kick", 0.15f, (t, d) => Sinus(Mathf.Lerp(120f, 45f, t / d), t) * (1f - t / d));
         hat = Creer("Hat", 0.03f, (t, d) => Bruit() * 0.3f * (1f - t / d));
-
-        AudioClip vraieMusique = Resources.Load<AudioClip>("Musique");
-        if (vraieMusique != null)
-        {
-            musique = gameObject.AddComponent<AudioSource>();
-            musique.clip = vraieMusique;
-            musique.loop = true;
-            musique.volume = volumeBeat;
-            musique.Play();
-        }
     }
 
     void OnDestroy()
@@ -131,23 +119,16 @@ public class Sons : MonoBehaviour
     void Update()
     {
         if (Instance != this) return;   // une seule source de beat
+        if (Musique.Presente) return;   // une vraie musique joue : pas de beat
         Partie s = Partie.Active;
-        if (s == null || !s.EnCours)
-        {
-            if (musique != null) musique.pitch = 1f;
-            return;
-        }
+        if (s == null || !s.EnCours) return;
 
         // Chauffe de la machine de la scène en cours (les scènes s'appellent comme les machines : Slot, Roulette, Blackjack)
         float chaleur = s.Chaleur(SceneManager.GetActiveScene().name);
         bool finProche = s is GameSession g && g.TempsRestant < dureeFin;   // pas de fin à l'entraînement
         float bpm = bpmDepart + bpmParCranDeChauffe * chaleur + (finProche ? bpmBonusFin : 0f);
 
-        if (musique != null)
-        {
-            musique.pitch = bpm / bpmDepart;
-            return;
-        }
+        bpm *= Musique.VitesseActuelle;   // Musique.Vitesse() agit aussi sur le beat
 
         // Beat provisoire : kick sur les temps, charleston entre deux
         float demiTemps = 30f / bpm;

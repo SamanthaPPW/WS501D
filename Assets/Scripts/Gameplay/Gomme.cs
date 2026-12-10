@@ -35,6 +35,8 @@ public class Gomme : MonoBehaviour
     public Sprite poseFrappe;                   // elle efface
     public Sprite poseAie;                      // pichenette reçue
 
+    public float hauteurDessin = 1.4f;          // hauteur du dessin de la créa (Assets/Art/Gomme)
+
     public bool Occupee { get; private set; }
 
     // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
@@ -56,6 +58,21 @@ public class Gomme : MonoBehaviour
         positionRepos = transform.localPosition;
         echelleBase = transform.localScale;
         rend = GetComponent<Renderer>();
+        // Dessins de la créa (Assets/Art/Gomme), s'ils existent : ils remplacent le cube
+        if (sprite == null)
+        {
+            Sprite dessin = Art.Image("gomme/normale");
+            if (dessin == null) dessin = Art.Image("gomme/calme");
+            if (dessin != null)
+            {
+                poseNormale = dessin;
+                poseAlerte = Art.Image("gomme/alerte");
+                poseFrappe = Art.Image("gomme/frappe");
+                poseAie = Art.Image("gomme/aie");
+                sprite = Art.Habiller(transform, dessin, hauteurDessin);
+                if (bulle != null) bulle.transform.position += Vector3.up * (hauteurDessin - echelleBase.y);   // au-dessus du dessin
+            }
+        }
         couleurNormale = GameConfig.CouleurGomme(couleurNormale);   // couleur réglée sur le site
         generationVue = Partie.Active != null ? Partie.Active.GenerationGomme : 0;
         AppliquerTaille();

@@ -40,6 +40,7 @@ public class Croupier : MonoBehaviour
     public Sprite poseRepos;                   // pose par défaut (gestes sans sprite)
     public Pose[] poses = { };
     public Animator animateur;                 // si rempli : SetTrigger(nom du geste) à chaque geste
+    public float hauteurDessin = 1.6f;         // hauteur des dessins de la créa (Assets/Art/Croupier)
     public bool animationParCode = true;       // anime les cubes du placeholder
 
     [Header("Placeholder (rempli par l'Editor)")]
@@ -75,6 +76,7 @@ public class Croupier : MonoBehaviour
         echelleYeux = new Vector3[yeux != null ? yeux.Length : 0];
         for (int i = 0; i < echelleYeux.Length; i++) if (yeux[i] != null) echelleYeux[i] = yeux[i].localScale;
         prochainClin = Time.time + Random.Range(2f, 4f);
+        DessinsCrea();
         pret = true;
         AppliquerPose();
     }
@@ -97,6 +99,24 @@ public class Croupier : MonoBehaviour
         debut = Time.time;
         if (animateur != null) animateur.SetTrigger(g.ToString());
         AppliquerPose();
+    }
+
+    // Dessins de la créa (Assets/Art/Croupier) : repos.png, et une image par geste (le nom du geste en minuscules)
+    void DessinsCrea()
+    {
+        Sprite repos = Art.Image("croupier/repos");
+        if (repos == null || sprite == null) return;
+        poseRepos = repos;
+        var liste = new System.Collections.Generic.List<Pose>();
+        foreach (Geste g in System.Enum.GetValues(typeof(Geste)))
+        {
+            Sprite s = Art.Image("croupier/" + g.ToString().ToLowerInvariant());
+            if (s != null) liste.Add(new Pose { geste = g, sprite = s });
+        }
+        poses = liste.ToArray();
+        sprite.transform.localScale = Vector3.one * (hauteurDessin / Mathf.Max(0.001f, repos.bounds.size.y));
+        Transform cubes = transform.Find("Corps placeholder");
+        if (cubes != null) foreach (Renderer r in cubes.GetComponentsInChildren<Renderer>()) r.enabled = false;
     }
 
     void AppliquerPose()

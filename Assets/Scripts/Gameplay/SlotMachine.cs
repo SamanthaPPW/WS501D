@@ -595,12 +595,14 @@ public partial class SlotMachine : MonoBehaviour
     const float Interligne = 0.62f;     // écart vertical entre deux symboles
     const float HauteurVisible = 0.95f; // au-delà, la ligne est invisible (sort du cadre)
     TextMeshPro[,] lignes;
+    SpriteRenderer[,] dessins;    // symboles de la créa (Assets/Art/Symboles), à la place du texte s'ils existent
     string[,] symbolesAffiches;   // le texte d'une case n'est réécrit que si son symbole (ou la cible) change
     string cibleAffichee;
 
     void CreerLignes()
     {
         lignes = new TextMeshPro[3, 5];
+        dessins = new SpriteRenderer[3, 5];
         symbolesAffiches = new string[3, 5];
         for (int r = 0; r < 3; r++)
         {
@@ -619,6 +621,11 @@ public partial class SlotMachine : MonoBehaviour
                 t.color = rouleaux[r].color;
                 t.richText = true;
                 lignes[r, k] = t;
+                SpriteRenderer d = new GameObject("Dessin (créa)").AddComponent<SpriteRenderer>();
+                d.transform.SetParent(t.transform, false);
+                d.sortingOrder = 1;
+                d.enabled = false;
+                dessins[r, k] = d;
             }
         }
     }
@@ -643,8 +650,23 @@ public partial class SlotMachine : MonoBehaviour
                 t.alpha = Mathf.Abs(y) > HauteurVisible ? 0f : Mathf.Lerp(0.35f, 1f, proche);
                 t.transform.localScale = Vector3.one * Mathf.Lerp(0.7f, 1.15f, proche);
                 string sym = Symbole(r, decalage);
+                if (dessins[r, k].enabled)   // la cible en couleurs vives, le reste atténué
+                {
+                    Color c = sym == Cible ? Color.white : new Color(0.72f, 0.72f, 0.72f);
+                    c.a = t.alpha;
+                    dessins[r, k].color = c;
+                }
                 if (!cibleChangee && sym == symbolesAffiches[r, k]) continue;   // texte inchangé : pas de nouvelle mise en page
                 symbolesAffiches[r, k] = sym;
+                Sprite image = Art.Image("symboles/" + (sym == Efface ? "efface" : sym == "7" ? "sept" : sym.ToLowerInvariant()));
+                dessins[r, k].enabled = image != null;
+                if (image != null)
+                {
+                    dessins[r, k].sprite = image;
+                    dessins[r, k].transform.localScale = Vector3.one * Mathf.Min(1f / image.bounds.size.x, 0.5f / image.bounds.size.y);
+                    t.text = "";
+                    continue;
+                }
                 t.text = sym == Cible ? $"<mark=#FFE06655><b>{Couleur(sym)}</b></mark>" : $"<b>{Couleur(sym)}</b>";
             }
         }

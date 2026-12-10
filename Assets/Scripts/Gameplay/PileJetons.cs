@@ -189,7 +189,23 @@ public class PileJetons : MonoBehaviour
     }
 
     // Jetons volants (d'une pile à l'autre, aspirés par le croupier) : une réserve partagée, réutilisée
-    public static readonly Reserve ReserveVol = new Reserve(() => CreerJeton(0.5f, 0.06f, Color.white, Color.white));
+    public static readonly Reserve ReserveVol = new Reserve(CreerJetonVolant);
+
+    // Avec le dessin de la créa (Assets/Art/Jetons/jeton.png) à la place du cylindre, s'il existe
+    static GameObject CreerJetonVolant()
+    {
+        GameObject j = CreerJeton(0.5f, 0.06f, Color.white, Color.white);
+        Sprite s = Art.Image("jetons/jeton");
+        if (s == null) return j;
+        Vector3 e = j.transform.localScale;
+        SpriteRenderer sr = new GameObject("Dessin (créa)").AddComponent<SpriteRenderer>();
+        sr.sprite = s;
+        sr.transform.SetParent(j.transform, false);
+        Vector3 k = Art.Echelle(s, Vector2.one * 0.5f);
+        sr.transform.localScale = new Vector3(k.x / e.x, k.y / e.y, 1f);
+        foreach (MeshRenderer r in j.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
+        return j;
+    }
 
     public static GameObject PrendreJetonVolant(Color couleur)
     {
@@ -197,6 +213,8 @@ public class PileJetons : MonoBehaviour
         j.transform.localScale = new Vector3(0.5f, 0.06f * 0.5f * 0.92f, 0.5f);
         j.transform.rotation = Quaternion.identity;
         Peindre(j, couleur, Color.white);
+        SpriteRenderer dessin = j.GetComponentInChildren<SpriteRenderer>(true);
+        if (dessin != null) dessin.color = couleur;
         return j;
     }
 

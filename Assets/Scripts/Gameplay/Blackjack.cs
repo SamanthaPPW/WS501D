@@ -1641,7 +1641,33 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         texte.fontSizeMin = 0.5f;
         texte.fontSizeMax = 8f;
         texte.richText = true;
+
+        // Dessin de la créa (Assets/Art/Cartes), enfant 2 : devant le cube, derrière le texte
+        if (DessinDos != null || DessinFace != null)
+        {
+            SpriteRenderer d = new GameObject("Dessin (créa)").AddComponent<SpriteRenderer>();
+            d.transform.SetParent(go.transform, false);
+            d.transform.localPosition = new Vector3(0f, 0f, -0.55f);
+            d.sortingOrder = -5;
+            d.enabled = false;
+        }
         return go;
+    }
+
+    static Sprite DessinDos => Art.Image("cartes/dos");
+    static Sprite DessinFace => Art.Image("cartes/face");
+
+    // Le dessin de la créa sur une carte ; faux s'il n'existe pas (le cube coloré reste visible)
+    static bool Dessiner(Carte c, Sprite s, Color teinte)
+    {
+        if (c.go.transform.childCount < 3) return false;
+        SpriteRenderer d = c.go.transform.GetChild(2).GetComponent<SpriteRenderer>();
+        d.enabled = s != null;
+        if (s == null) return false;
+        d.sprite = s;
+        d.color = teinte;
+        d.transform.localScale = Art.Echelle(s, Vector2.one);   // la carte est un cube de côté 1, mis à l'échelle
+        return true;
     }
 
     static void Ecrire(TMP_Text t, string s)
@@ -1657,13 +1683,14 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         if (dos)
         {
             Palette.Peindre(c.rend, couleurDos);
-            Ecrire(c.texte, DosCarte);
+            Ecrire(c.texte, Dessiner(c, DessinDos, Color.white) ? "" : DosCarte);
             return;
         }
         if (c.effacee)
         {
             // Carte vierge et grisée : pas de texte, pas de liseré, quelle que soit la carte (elle ne compte plus)
             Palette.Peindre(c.rend, couleurCarteEffacee);
+            Dessiner(c, DessinFace, couleurCarteEffacee);
             Ecrire(c.texte, "");
             return;
         }
@@ -1683,6 +1710,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
                                    : c.speciale == Speciale.Gomme ? couleurCarteGomme : couleurMiroir);
         }
         Palette.Peindre(c.rend, fond);
+        Dessiner(c, DessinFace, c.speciale == Speciale.Aucune ? Color.white : fond);
         string encre = c.couleur < 2 ? "#C81E1E" : "#141414";   // rouge pour cœur/carreau, noir sinon
         string haut = etiquette != "" ? $"<size=35%>{etiquette}</size>\n" : "";
         Ecrire(c.texte, $"{haut}<color={encre}><b>{c.Nom}</b>\n<size=70%>{Symbole(c)}</size></color>");

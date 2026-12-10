@@ -79,6 +79,7 @@ public class HumeurGomme : MonoBehaviour
     const float DureeSursaut = 0.45f;
     Expression expression;
     float debutExpression, finExpression;
+    readonly Sprite[] dessins = new Sprite[4];   // dessins de la créa par humeur (Assets/Art/Gomme), null si absents
 
     struct Bouffee { public Transform t; public Vector3 vitesse; public float vie, duree; }
     readonly List<Bouffee> fumee = new List<Bouffee>();
@@ -96,6 +97,8 @@ public class HumeurGomme : MonoBehaviour
         echelleYeux = new Vector3[yeux != null ? yeux.Length : 0];
         for (int i = 0; i < echelleYeux.Length; i++) echelleYeux[i] = yeux[i].localScale;
         if (bouche != null) echelleBouche = bouche.localScale;
+        string[] humeurs = { "calme", "agacee", "enervee", "furieuse" };
+        for (int i = 0; i < humeurs.Length; i++) dessins[i] = Art.Image("gomme/" + humeurs[i]);
         palierAffiche = Palier;
         lisse = Palier;
         // Fumée : au plus ~14 bouffées par seconde, chacune vit moins d'une seconde
@@ -199,7 +202,13 @@ public class HumeurGomme : MonoBehaviour
         if (gomme.Occupee) return;
 
         Color couleur = Color.Lerp(p.couleur, q.couleur, k);
-        if (gomme.sprite != null) gomme.sprite.color = Color.Lerp(Color.white, couleur, 0.5f);
+        Sprite dessin = dessins[Mathf.Min(Palier, dessins.Length - 1)];
+        if (gomme.sprite != null && dessin != null)
+        {
+            gomme.poseNormale = gomme.sprite.sprite = dessin;
+            gomme.sprite.color = Color.white;   // l'humeur est dans le dessin : pas de teinte
+        }
+        else if (gomme.sprite != null) gomme.sprite.color = Color.Lerp(Color.white, couleur, 0.5f);
         else if (rend != null) Palette.Teinter(rend, couleur, gomme != null ? gomme.lueur : 0f);   // sans créer de matériau
 
         Vector3 decalage = Vector3.zero;
