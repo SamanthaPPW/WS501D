@@ -1288,6 +1288,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
 
     void MettreAJourBarreHaut()
     {
+        FinalPartie.AnimerChrono(texteChronoPartie);
         Partie s = session != null ? session : Partie.Active;
         if (s == null)
         {
@@ -1314,7 +1315,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
                 else if (sec >= 0)
                 {
                     texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
-                    texteChronoPartie.color = sec <= 15 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
+                    texteChronoPartie.color = sec <= GameSession.DureeFinal ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
                 }
                 else
                 {

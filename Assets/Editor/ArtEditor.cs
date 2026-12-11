@@ -146,6 +146,13 @@ public class ArtEditor : AssetPostprocessor
             EditorApplication.delayCall += () => Cataloguer();
     }
 
+    // Après une recompilation aussi : un fichier importé en même temps que des scripts serait oublié sinon
+    [InitializeOnLoadMethod]
+    static void AuChargement() => EditorApplication.delayCall += () =>
+    {
+        if (!EditorApplication.isPlayingOrWillChangePlaymode) Cataloguer();
+    };
+
     class AvantBuild : IPreprocessBuildWithReport
     {
         public int callbackOrder => 0;
@@ -271,7 +278,7 @@ public class ArtEditor : AssetPostprocessor
         foreach (string s in System.Enum.GetNames(typeof(Son)))
             Ligne(c.sons.Exists(x => x.cle == Cle(s)), "Sons/" + s + ".wav", "");
         b.AppendLine().AppendLine("--- MUSIQUE ---");
-        Ligne(c.musique != null, "Musique/ambiance.ogg", c.musique != null ? c.musique.name : "(beat généré à la place)");
+        Ligne(c.musique != null, "Musique/ (musique de partie)", c.musique != null ? c.musique.name : "(beat généré à la place)");
         if (inconnus.Count > 0)
         {
             b.AppendLine().AppendLine("--- FICHIERS NON RECONNUS (mal nommés ou mal rangés : ignorés par le jeu) ---");

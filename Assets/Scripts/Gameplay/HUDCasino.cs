@@ -53,6 +53,7 @@ public class HUDCasino : MonoBehaviour
 
     void Update()
     {
+        FinalPartie.AnimerChrono(texteChronoPartie);   // chaque image : pulsation des dernières secondes
         Partie s = Partie.Active;
         if (s == null || Time.unscaledTime < prochaineMaj) return;
         prochaineMaj = Time.unscaledTime + 0.1f;   // dix fois par seconde suffisent (borne)
@@ -60,7 +61,7 @@ public class HUDCasino : MonoBehaviour
         {
             int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
             texteChronoPartie.text = sec < 0 ? TexteIllimite : $"{sec / 60}:{sec % 60:00}";
-            texteChronoPartie.color = sec < 0 ? Cyan : sec <= 15 ? Rouge : Creme;
+            texteChronoPartie.color = sec < 0 ? Cyan : sec <= GameSession.DureeFinal ? Rouge : Creme;
         }
         if (texteSolde != null)
         {

@@ -46,6 +46,13 @@ public class GameSession : Partie
 
     public float TempsRestant { get; private set; }
     bool enCours;
+
+    // Le final : les dernières secondes de la vraie partie, jusqu'à sa fin (dernière main comprise). Jamais en entraînement.
+    //   if (GameSession.EnFinal) ...
+    // L'affichage et les sons sont dans FinalPartie.cs.
+    public const float DureeFinal = 30f;
+    public static bool EnFinal => Instance != null && Instance.enCours && Instance.TempsRestant <= DureeFinal;
+
     public override bool EnCours => enCours;
     public override float BonusChanceGomme => base.BonusChanceGomme + GameConfig.BonusChance;
 
@@ -75,12 +82,22 @@ public class GameSession : Partie
         useGUILayout = false;   // OnGUI une fois de moins par image (pas de GUILayout ici)
 
         gameObject.AddComponent<Sons>();
+        gameObject.AddComponent<FinalPartie>();
         GameConfig.Appliquer(this);   // réglages du site
+#if UNITY_EDITOR
+        // Tools > Partie de test
+        float dureeTest = UnityEditor.SessionState.GetFloat(CleDureeTest, 0f);
+        if (dureeTest > 0f) dureePartie = dureeTest;
+#endif
         Jetons = jetonsDepart;
         TempsRestant = dureePartie;
         SiteStats.DebutPartie();   // site du jeu : une partie est lancée
         enCours = true;
     }
+
+#if UNITY_EDITOR
+    public const string CleDureeTest = "Casino.DureeTest";
+#endif
 
     void OnDestroy()
     {
@@ -309,9 +326,14 @@ public class GameSession : Partie
         {
             int s = Mathf.CeilToInt(TempsRestant);
             Color creme = new Color(0.95f, 0.91f, 0.85f), dore = GameConfig.CouleurAccent(new Color(0.95f, 0.80f, 0.30f));
-            Color c = s <= 15 ? Color.red : creme;
+            Color c = s <= DureeFinal ? Color.red : creme;
             style.normal.textColor = c;
-            GUI.Label(new Rect(20, 10, 300, 40), $"{s / 60}:{s % 60:00}", style);
+            // Final : le chrono grossit et pulse (depuis son coin, la ligne du dessous se décale)
+            bool final = EnFinal;
+            Matrix4x4 matrice = GUI.matrix;
+            if (final) GUIUtility.ScaleAroundPivot(Vector2.one * (FinalPartie.EchelleChrono * 1.4f), new Vector2(24, 14));
+            GUI.Label(new Rect(final ? 24 : 20, final ? 14 : 10, 300, 40), $"{s / 60}:{s % 60:00}", style);
+            GUI.matrix = matrice;
 
             // Effet de la roue en cours ou à venir
             Effet affiche = ToursEffet > 0 ? EffetEnAttente : EffetTour;
@@ -319,7 +341,7 @@ public class GameSession : Partie
             {
                 style.normal.textColor = EstBonus(affiche) ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.35f, 0.35f);
                 string tours = $"  ({ToursEffet} s)";
-                GUI.Label(new Rect(20, 50, Screen.width, 40), NomEffet(affiche) + tours, style);
+                GUI.Label(new Rect(20, final ? 100 : 50, Screen.width, 40), NomEffet(affiche) + tours, style);
             }
             style.normal.textColor = Jetons < 0 ? new Color(1f, 0.2f, 0.2f) : dore;   // en rouge quand on est endetté
             GUI.Label(new Rect(Screen.width / 2f - 150, 10, 300, 40), $"{Jetons} jetons", style);

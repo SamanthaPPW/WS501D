@@ -153,11 +153,13 @@ WAV, OGG ou MP3, courts (moins de 2 secondes) :
 | `Bust` | le joueur dépasse 21 |
 | `Egalite` | égalité |
 | `Refus` | action impossible |
+| `Urgence` | jingle "DERNIÈRES 30 SECONDES !" (environ 1,5 s, la musique baisse pendant ce temps) |
+| `Tic` | chaque seconde, les 10 dernières secondes |
 
 ## Musique (`Musique/`)
 
-`ambiance.ogg` (ou .mp3, .wav) : **une seule piste, qui boucle sans coupure**. Elle joue du hub jusqu'à la fin de la partie, et peut être accélérée par le jeu (elle devient alors plus aiguë). Sans fichier, un rythme provisoire joue pendant les parties.
+**Un seul fichier** (MP3, OGG ou WAV, nom libre) : la musique de **partie**. Elle est **composée pour 3 minutes** et accélère d'elle-même sur ses 30 dernières secondes : le jeu ne change pas sa vitesse, il cale ces 30 secondes sur les 30 dernières de la partie (partie plus courte : lecture commencée plus loin ; plus longue : le début boucle). Tempo actuel : 115,23, inscrit dans `Musique.cs` (`Mesure`) : le mettre à jour si la musique change. Hors partie : silence. En entraînement : un rythme doux généré.
 
 ---
 
-*Pour les devs : `Art.cs` (lecture), `HabillageArt.cs` (décors), `Musique.cs` (musique, `Musique.Vitesse()`), `ArtEditor.cs` (liste des fichiers et menus). `Tools > Art > Poser des images de test` met un damier à la place de chaque image manquante, pour voir où elle apparaît ; `Retirer les images de test` avant de commiter.*
+*Pour les devs : `Art.cs` (lecture), `HabillageArt.cs` (décors), `Musique.cs` (musique), `ArtEditor.cs` (liste des fichiers et menus). `Tools > Art > Poser des images de test` met un damier à la place de chaque image manquante, pour voir où elle apparaît ; `Retirer les images de test` avant de commiter.*

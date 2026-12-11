@@ -3,9 +3,9 @@ using UnityEngine.SceneManagement;
 
 // Sons provisoires, générés par le code (aucun fichier audio nécessaire).
 //   - Sons.Jouer(Son.Alerte) etc. depuis n'importe quel script.
-//   - Un beat de fond dont le tempo monte avec la chauffe de la machine en cours,
+//   - Un beat de fond (en entraînement, doux ; en partie seulement s'il n'y a pas de vraie musique) dont le tempo monte avec la chauffe de la machine en cours,
 //     et encore plus sur les 30 dernières secondes du chrono.
-// Vraie musique : un fichier dans Assets/Art/Musique (voir Musique.cs), le beat se coupe alors tout seul.
+// Vraie musique : un fichier dans Assets/Art/Musique (voir Musique.cs) : elle remplace le beat pendant les parties.
 // Vrai bruitage : un fichier nommé comme le son (ex. "Rire.wav") dans Assets/Art/Sons remplace le son généré.
 // Créé automatiquement par la partie (GameSession ou PartieEntrainement), rien à poser dans les scènes.
 public enum Son
@@ -14,6 +14,7 @@ public enum Son
     // Blackjack : la gomme muette s'exprime par des sons, les résultats ont chacun leur son
     Rire, Grimace, Grogne, Explosion, Bust, Egalite, Fanfare, Refus,
     Claque,   // une forme qui claque à l'écran (titre, notification de pari)
+    Urgence, Tic,   // les 30 dernières secondes (FinalPartie) : jingle, puis un tic par seconde
 }
 
 public class Sons : MonoBehaviour
@@ -26,6 +27,7 @@ public class Sons : MonoBehaviour
     public float bpmBonusFin = 30f;          // ajouté sur les dernières secondes
     public float dureeFin = 30f;
     [Range(0f, 1f)] public float volumeBeat = 0.35f;
+    [Range(0f, 1f)] public float attenuationEntrainement = 0.4f;   // beat doux à l'entraînement
     [Range(0f, 1f)] public float volumeEffets = 0.7f;
 
     const int Freq = 44100;
@@ -45,6 +47,9 @@ public class Sons : MonoBehaviour
         }
         Instance.effets.PlayOneShot(Instance.clips[(int)s], Instance.volumeEffets);
     }
+
+    // Durée d'un son, fichier de la créa compris (0 si aucun son n'est encore chargé)
+    public static float Duree(Son s) => Instance != null ? Instance.clips[(int)s].length : 0f;
 
     bool provisoire;   // créé par Jouer() sans partie : cède la place dès qu'une partie apporte les siens
 
@@ -100,6 +105,19 @@ public class Sons : MonoBehaviour
         clips[(int)Son.Claque] = Creer("Claque", 0.3f, (t, d) =>
             (t < 0.03f ? Bruit() * (1f - t / 0.03f) : 0f) + Sinus(Mathf.Lerp(160f, 55f, t / d), t) * 0.7f * Mathf.Pow(1f - t / d, 3f));
 
+        // Urgence : alerte d'arcade, trois appels pressés de plus en plus hauts puis une note tenue qui tremble
+        clips[(int)Son.Urgence] = Creer("Urgence", 1.5f, (t, d) =>
+        {
+            const float pas = 0.09f, tenue = 12 * pas;
+            if (t >= tenue) return Carre(t % 0.08f < 0.04f ? 1319f : 1175f, t) * 0.4f * (1f - (t - tenue) / (d - tenue));
+            int n = Mathf.FloorToInt(t / pas);
+            if (n % 4 == 3 || t - n * pas > pas * 0.8f) return 0f;   // trois notes piquées, un silence
+            float hauteur = Mathf.Pow(2f, (n / 4) * 2f / 12f);       // chaque appel monte d'un ton
+            return Carre((n % 4 == 2 ? 988f : 784f) * hauteur, t) * 0.4f;
+        });
+        // Tic : petit coup sec et aigu
+        clips[(int)Son.Tic] = Creer("Tic", 0.06f, (t, d) => Sinus(1800f, t) * 0.7f * Mathf.Pow(1f - t / d, 3f));
+
         // Bruitages des créas (Assets/Art/Sons/<Nom>) : remplacent les sons générés
         foreach (Son s in System.Enum.GetValues(typeof(Son)))
         {
@@ -119,9 +137,10 @@ public class Sons : MonoBehaviour
     void Update()
     {
         if (Instance != this) return;   // une seule source de beat
-        if (Musique.Presente) return;   // une vraie musique joue : pas de beat
+        if (Musique.Joue) return;       // jamais en même temps que la musique (fondu de fin compris)
         Partie s = Partie.Active;
         if (s == null || !s.EnCours) return;
+        if (Musique.Presente && !s.Entrainement) return;   // une vraie partie a la vraie musique
 
         // Chauffe de la machine de la scène en cours (les scènes s'appellent comme les machines : Slot, Roulette, Blackjack)
         float chaleur = s.Chaleur(SceneManager.GetActiveScene().name);
@@ -134,7 +153,7 @@ public class Sons : MonoBehaviour
         float demiTemps = 30f / bpm;
         if (Time.time >= prochainTemps)
         {
-            beat.PlayOneShot(temps % 2 == 0 ? kick : hat, volumeBeat);
+            beat.PlayOneShot(temps % 2 == 0 ? kick : hat, volumeBeat * Musique.Attenuation * (s.Entrainement ? attenuationEntrainement : 1f));
             temps++;
             prochainTemps = Time.time + demiTemps;
         }
