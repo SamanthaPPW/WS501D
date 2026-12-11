@@ -33,7 +33,12 @@ public class FacadeHub : MonoBehaviour
     readonly List<SpriteRenderer> ampoules = new List<SpriteRenderer>();
     readonly List<SpriteRenderer> lueurs = new List<SpriteRenderer>();
     int choixVu = -1;
-    bool partieVue, presVu;
+    bool partieVue, presVu, salleVisible = true;
+    GameObject salle;
+    int pasVu = -1;
+    float alphaVu = -1f;
+    MaterialPropertyBlock blocTitre;
+    static readonly int idFace = Shader.PropertyToID("_FaceColor");
     float debutChoix;
 
     public static void Poser(Sprite s, Camera cam)
@@ -106,7 +111,7 @@ public class FacadeHub : MonoBehaviour
         }
         else
         {
-            titre = Texte("Titre", 632f, 198f, 480f, 92f, Or, true);
+            titre = Texte("Titre", 632f, 198f, 480f, 92f, Color.white, true);
             titre.text = "CASI-NO!";
             titre.characterSpacing = 8f;
         }
@@ -127,6 +132,10 @@ public class FacadeHub : MonoBehaviour
             foreach (Transform t in transform) t.gameObject.SetActive(visible);
         }
         if (sol != null && sol.enabled != alpha < 1f) sol.enabled = alpha < 1f;   // le sol en cube couperait l'image
+        // Façade opaque : la salle derrière est invisible, inutile de la dessiner
+        if (salle == null && salleVisible) salle = GameObject.Find("/Casino");
+        bool montrer = alpha < 1f || Time.timeSinceLevelLoad < 0.5f;   // le temps que tout soit posé
+        if (salle != null && salleVisible != montrer) { salleVisible = montrer; salle.SetActive(montrer); }
         if (!visible) return;
         rendu.color = Avec(Color.white, alpha);
         float temps = Time.unscaledTime;
@@ -156,10 +165,19 @@ public class FacadeHub : MonoBehaviour
         float base_ = logo != null ? Mathf.Min(480f * Px / logo.sprite.bounds.size.x, 96f * Px / logo.sprite.bounds.size.y) : 1f;
         enseigne.localScale = Vector3.one * base_ * (1f + 0.04f * pouls);
         if (logo != null) logo.color = Avec(gresille ? Color.gray : Color.white, alpha);
-        else titre.color = Avec(gresille ? Or * 0.4f : Color.Lerp(Or, Rose, pouls * 0.6f), alpha);
+        else
+        {
+            // Couleur par bloc de propriétés : le texte n'est pas recalculé
+            if (blocTitre == null) blocTitre = new MaterialPropertyBlock();
+            blocTitre.SetColor(idFace, Avec(gresille ? Or * 0.4f : Color.Lerp(Or, Rose, pouls * 0.6f), alpha));
+            titre.renderer.SetPropertyBlock(blocTitre);
+        }
 
         int pas = (int)(temps * 5f);
-        for (int i = 0; i < ampoules.Count; i++)
+        bool change = pas != pasVu || alpha != alphaVu;   // les ampoules ne bougent que 5 fois par seconde
+        pasVu = pas;
+        alphaVu = alpha;
+        for (int i = 0; change && i < ampoules.Count; i++)
             ampoules[i].color = Avec((i + pas) % 3 == 0 ? new Color(1f, 0.95f, 0.75f) : new Color(0.45f, 0.28f, 0.1f), alpha);
         foreach (SpriteRenderer l in lueurs) l.color = Avec(Rose, (0.10f + 0.10f * pouls) * alpha);
     }
@@ -218,6 +236,7 @@ public class FacadeHub : MonoBehaviour
         t.fontSizeMin = 0.5f;
         t.fontSizeMax = 20f;
         t.sortingOrder = 3;
+        t.isTextObjectScaleStatic = true;   // pulse sans être recalculé
         return t;
     }
 

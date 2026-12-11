@@ -634,6 +634,8 @@ public partial class SlotMachine : MonoBehaviour
     const float HauteurVisible = 0.95f; // au-delà, la ligne est invisible (sort du cadre)
     TextMeshPro[,] lignes;
     SpriteRenderer[,] dessins;    // symboles de la créa (Assets/Art/Symboles), à la place du texte s'ils existent
+    MaterialPropertyBlock blocAlpha;   // transparence des symboles sans refaire leur texte
+    static readonly int idFace = Shader.PropertyToID("_FaceColor");
     string[,] symbolesAffiches;   // le texte d'une case n'est réécrit que si son symbole (ou la cible) change
     string cibleAffichee;
 
@@ -658,6 +660,7 @@ public partial class SlotMachine : MonoBehaviour
                 t.fontSizeMax = 3.5f;
                 t.color = rouleaux[r].color;
                 t.richText = true;
+                t.isTextObjectScaleStatic = true;   // grossi sans être recalculé
                 lignes[r, k] = t;
                 SpriteRenderer d = new GameObject("Dessin (créa)").AddComponent<SpriteRenderer>();
                 d.transform.SetParent(t.transform, false);
@@ -681,27 +684,38 @@ public partial class SlotMachine : MonoBehaviour
             {
                 int decalage = k - 2;                         // -2 .. +2 autour du symbole du centre
                 float y = (decalage - frac) * Interligne;     // descend quand la position augmente
-                TextMeshPro t = lignes[r, k];
+                // Chaque texte suit SON symbole de haut en bas, et n'est réécrit qu'en revenant en haut
+                // (avant : les cinq textes étaient réécrits à chaque cran)
+                int o = (((int)Mathf.Floor(positions[r]) + decalage) % 5 + 5) % 5;
+                TextMeshPro t = lignes[r, o];
                 t.transform.localPosition = new Vector3(0f, y, 0f);
 
                 float proche = 1f - Mathf.Clamp01(Mathf.Abs(y) / HauteurVisible);  // 1 au centre, 0 au bord
-                t.alpha = Mathf.Abs(y) > HauteurVisible ? 0f : Mathf.Lerp(0.35f, 1f, proche);
+                float alpha = Mathf.Abs(y) > HauteurVisible ? 0f : Mathf.Lerp(0.35f, 1f, proche);
+                bool visible = alpha > 0f;
+                if (t.renderer.enabled != visible) t.renderer.enabled = visible;
+                if (visible)
+                {
+                    if (blocAlpha == null) blocAlpha = new MaterialPropertyBlock();
+                    blocAlpha.SetColor(idFace, new Color(1f, 1f, 1f, alpha));
+                    t.renderer.SetPropertyBlock(blocAlpha);
+                }
                 t.transform.localScale = Vector3.one * Mathf.Lerp(0.7f, 1.15f, proche);
                 string sym = Symbole(r, decalage);
-                if (dessins[r, k].enabled)   // la cible en couleurs vives, le reste atténué
+                if (dessins[r, o].enabled)   // la cible en couleurs vives, le reste atténué
                 {
                     Color c = sym == Cible ? Color.white : new Color(0.72f, 0.72f, 0.72f);
-                    c.a = t.alpha;
-                    dessins[r, k].color = c;
+                    c.a = alpha;
+                    dessins[r, o].color = c;
                 }
-                if (!cibleChangee && sym == symbolesAffiches[r, k]) continue;   // texte inchangé : pas de nouvelle mise en page
-                symbolesAffiches[r, k] = sym;
+                if (!cibleChangee && sym == symbolesAffiches[r, o]) continue;   // texte inchangé : pas de nouvelle mise en page
+                symbolesAffiches[r, o] = sym;
                 Sprite image = Art.Image("symboles/" + (sym == Efface ? "efface" : sym == "7" ? "sept" : sym.ToLowerInvariant()));
-                dessins[r, k].enabled = image != null;
+                dessins[r, o].enabled = image != null;
                 if (image != null)
                 {
-                    dessins[r, k].sprite = image;
-                    dessins[r, k].transform.localScale = Vector3.one * Mathf.Min(1f / image.bounds.size.x, 0.5f / image.bounds.size.y);
+                    dessins[r, o].sprite = image;
+                    dessins[r, o].transform.localScale = Vector3.one * Mathf.Min(1f / image.bounds.size.x, 0.5f / image.bounds.size.y);
                     t.text = "";
                     continue;
                 }

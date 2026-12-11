@@ -44,6 +44,8 @@ public class HUDCasino : MonoBehaviour
         if (blocResultat != null) blocResultat.gameObject.SetActive(false);
     }
 
+    float prochaineMaj;
+
     void OnDestroy()
     {
         GameSession.HudExterne(this, false);
@@ -52,7 +54,8 @@ public class HUDCasino : MonoBehaviour
     void Update()
     {
         Partie s = Partie.Active;
-        if (s == null) return;
+        if (s == null || Time.unscaledTime < prochaineMaj) return;
+        prochaineMaj = Time.unscaledTime + 0.1f;   // dix fois par seconde suffisent (borne)
         if (texteChronoPartie != null)
         {
             int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement

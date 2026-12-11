@@ -20,7 +20,7 @@ public class PreparationBorne : IPostprocessBuildWithReport
     public const string cheminPrefab = "Assets/Anatidae/Prefabs/AnatidaeInterface.prefab";
     public const string cheminPrefabAttract = "Assets/Prefabs/AttractMode.prefab";
     const string dossierTemplate = "Assets/WebGLTemplates/RageCasino";
-    const string dossierBuild = "Builds/RageCasino";
+    const string dossierBuild = "Builds/CasiNO";
 
     static readonly string[] scenesDuJeu =
     {
@@ -86,7 +86,7 @@ public class PreparationBorne : IPostprocessBuildWithReport
     [MenuItem("Tools/Borne/Appliquer les réglages du build WebGL")]
     public static void AppliquerReglages()
     {
-        PlayerSettings.productName = "Casi-NO!";   // nom affiché ; le dossier / identifiant des scores reste RageCasino
+        PlayerSettings.productName = "Casi-NO!";   // nom affiché ; le dossier / identifiant des scores est CasiNO (= HighscoreManager.GameName)
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.defaultWebScreenWidth = 1920;
         PlayerSettings.defaultWebScreenHeight = 1080;
@@ -106,7 +106,7 @@ public class PreparationBorne : IPostprocessBuildWithReport
                   "qualité WebGL \"" + NomQualiteBorne + "\", batching statique, écrans de score lisibles).");
     }
 
-    [MenuItem("Tools/Borne/Construire le build WebGL (Builds/RageCasino)")]
+    [MenuItem("Tools/Borne/Construire le build WebGL (Builds/CasiNO)")]
     public static void Construire()
     {
         AppliquerReglages();

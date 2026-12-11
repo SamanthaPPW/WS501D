@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -84,7 +85,12 @@ public partial class Roulette : MonoBehaviour
         DebutEntrainement();
     }
 
-    void OnDestroy() => GameSession.RetenirFin(this, false);
+    void OnDestroy()
+    {
+        GameSession.RetenirFin(this, false);
+        // Les formes de la roue sont créées en jeu : sans ça elles resteraient en mémoire à chaque visite
+        if (centre != null) foreach (MeshFilter f in centre.GetComponentsInChildren<MeshFilter>(true)) Destroy(f.sharedMesh);
+    }
 
     bool TempsEcoule => session is GameSession g && g.TempsEcoule;
 
@@ -147,11 +153,17 @@ public partial class Roulette : MonoBehaviour
     {
         etat = Etat.Pret;
         HabillageEffets();
+        accueilVu = null;
         TexteAccueil();
     }
 
+    string accueilVu;   // n'est réécrit que si quelque chose change (il était recalculé à chaque image)
+
     void TexteAccueil()
     {
+        string etatVu = (int)session.EffetTour + "/" + session.ToursEffet + "/" + session.RoueOuverte;
+        if (etatVu == accueilVu) return;
+        accueilVu = etatVu;
         if (hud != null && hud.panneau != null)
         {
             Effet e = session.EffetTour;
@@ -380,25 +392,48 @@ public partial class Roulette : MonoBehaviour
         ConstruireCases(new[] { "x2", "MALUS" }, new[] { couleurBonus, couleurMalus });
     }
 
+    // Les deux habillages (effets, quitte ou double) sont construits une seule fois, puis montrés à tour de rôle
+    class Habillage
+    {
+        public GameObject racine;
+        public GameObject[] cases;
+        public TextMeshPro[] textes;
+    }
+    readonly Dictionary<int, Habillage> habillages = new Dictionary<int, Habillage>();
+
     void ConstruireCases(string[] noms, Color[] couleurs)
     {
-        foreach (GameObject c in cubes) if (c != null) Destroy(c);
-        foreach (GameObject c in separations) if (c != null) Destroy(c);
-        cubes = new GameObject[anglesTour.Length];
-        separations = new GameObject[anglesTour.Length];
-        etiquettes = new TextMeshPro[anglesTour.Length];
+        int cle = noms.Length * 1000 + Mathf.RoundToInt(anglesTour[0]);
+        foreach (KeyValuePair<int, Habillage> autre in habillages) autre.Value.racine.SetActive(autre.Key == cle);
+        if (!habillages.TryGetValue(cle, out Habillage h)) habillages[cle] = h = Construire(noms, couleurs);
+        cubes = h.cases;
+        etiquettes = h.textes;
+        for (int i = 0; i < noms.Length; i++)   // remise à neuf : la gomme a pu effacer une case
+        {
+            cubes[i].SetActive(true);
+            Palette.Peindre(cubes[i].GetComponent<Renderer>(), couleurs[i]);
+            etiquettes[i].text = noms[i];
+            etiquettes[i].color = couleurs[i] == couleurBonus ? new Color(0.12f, 0.05f, 0.06f) : Color.white;
+        }
+    }
+
+    Habillage Construire(string[] noms, Color[] couleurs)
+    {
+        Habillage h = new Habillage { racine = new GameObject("Cases"), cases = new GameObject[noms.Length], textes = new TextMeshPro[noms.Length] };
+        h.racine.transform.SetParent(centre, false);
         float r0 = rayon - epaisseurCases / 2f, r1 = rayon + epaisseurCases / 2f;
 
+        CombineInstance[] traits = new CombineInstance[noms.Length];
         float debut = 0f;
-        for (int i = 0; i < anglesTour.Length; i++)
+        for (int i = 0; i < noms.Length; i++)
         {
             float a = anglesTour[i];
             // Une part de roue d'un seul tenant (pas de coupure à l'intérieur d'une case)
-            GameObject part = Secteur("Case " + noms[i].Replace("\n", " "), centre, r0, r1, debut, debut + a, couleurs[i], 0f);
-            cubes[i] = part;
+            GameObject part = h.cases[i] = Secteur("Case " + noms[i].Replace("\n", " "), h.racine.transform, r0, r1, debut, debut + a, couleurs[i], 0f);
 
             // Fine séparation sombre au début de la case
-            separations[i] = Secteur("Séparation", centre, r0, r1, debut - 0.6f, debut + 0.6f, new Color(0.06f, 0.03f, 0.04f), -0.01f);
+            traits[i].mesh = MeshSecteur("Séparation", r0, r1, debut - 0.6f, debut + 0.6f, -0.01f);
+            traits[i].transform = Matrix4x4.identity;
 
             float mid = (debut + a / 2f) * Mathf.Deg2Rad;
             GameObject t = new GameObject("Etiquette");
@@ -406,36 +441,38 @@ public partial class Roulette : MonoBehaviour
             t.transform.localPosition = new Vector3(Mathf.Sin(mid) * rayon, Mathf.Cos(mid) * rayon, -0.03f);
             t.transform.localRotation = Quaternion.Euler(0f, 0f, -mid * Mathf.Rad2Deg);
             TextMeshPro tmp = t.AddComponent<TextMeshPro>();
-            tmp.text = noms[i];
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.6f, 2f * rayon * Mathf.Sin(a * Mathf.Deg2Rad / 2f)), epaisseurCases * 0.85f);
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 0.3f;
             tmp.fontSizeMax = 3f;
-            tmp.color = couleurs[i] == couleurBonus ? new Color(0.12f, 0.05f, 0.06f) : Color.white;
-            etiquettes[i] = tmp;
+            tmp.isTextObjectScaleStatic = true;
+            h.textes[i] = tmp;
 
             debut += a;
         }
-    }
-
-    GameObject[] separations = new GameObject[0];
-    static Material materielBase;
-
-    // Matériau éclairé standard (celui des cubes par défaut), recoloré
-    static Material Materiel(Color c)
-    {
-        if (materielBase == null)
-        {
-            GameObject tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            materielBase = tmp.GetComponent<Renderer>().sharedMaterial;
-            Destroy(tmp);
-        }
-        return new Material(materielBase) { color = c };
+        // Toutes les séparations en un seul objet
+        Mesh fusion = new Mesh { name = "Séparations" };
+        fusion.CombineMeshes(traits);
+        foreach (CombineInstance t in traits) Destroy(t.mesh);
+        Objet("Séparations", h.racine.transform, fusion, new Color(0.06f, 0.03f, 0.04f));
+        return h;
     }
 
     // Part d'anneau entre les rayons r0 et r1, de a0 à a1 degrés (sens horaire depuis le haut), face à la caméra
-    static GameObject Secteur(string nom, Transform parent, float r0, float r1, float a0, float a1, Color couleur, float z)
+    static GameObject Secteur(string nom, Transform parent, float r0, float r1, float a0, float a1, Color couleur, float z) =>
+        Objet(nom, parent, MeshSecteur(nom, r0, r1, a0, a1, z), couleur);
+
+    static GameObject Objet(string nom, Transform parent, Mesh m, Color couleur)
+    {
+        GameObject go = new GameObject(nom);
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().mesh = m;
+        Palette.Peindre(go.AddComponent<MeshRenderer>(), couleur);   // matériau partagé : un par couleur
+        return go;
+    }
+
+    static Mesh MeshSecteur(string nom, float r0, float r1, float a0, float a1, float z)
     {
         int n = Mathf.Max(2, Mathf.CeilToInt((a1 - a0) / 3f));   // un sommet tous les 3° : bord bien rond
         Vector3[] v = new Vector3[(n + 1) * 2];
@@ -461,12 +498,7 @@ public partial class Roulette : MonoBehaviour
         m.normals = normales;
         m.triangles = tri;
         m.RecalculateBounds();
-
-        GameObject go = new GameObject(nom);
-        go.transform.SetParent(parent, false);
-        go.AddComponent<MeshFilter>().sharedMesh = m;
-        go.AddComponent<MeshRenderer>().sharedMaterial = Materiel(couleur);
-        return go;
+        return m;
     }
 
     // Fait clignoter brièvement la case gagnante (on la cache/montre)
@@ -489,9 +521,17 @@ public partial class Roulette : MonoBehaviour
     void CreerPointeur()
     {
         float r0 = rayon - epaisseurCases / 2f, r1 = rayon + epaisseurCases / 2f;
-        Secteur("Anneau doré", centre, r1, r1 + 0.18f, 0f, 360f, new Color(0.95f, 0.80f, 0.30f) * 0.85f, 0f);
         Secteur("Moyeu", centre, 0f, r0, 0f, 360f, new Color(0.30f, 0.05f, 0.06f), 0f);
-        Secteur("Bord moyeu", centre, r0 - 0.08f, r0, 0f, 360f, new Color(0.95f, 0.80f, 0.30f) * 0.85f, -0.005f);
+        // Les deux cercles dorés en un seul objet
+        CombineInstance[] ors = new CombineInstance[2];
+        ors[0].mesh = MeshSecteur("Anneau", r1, r1 + 0.18f, 0f, 360f, 0f);
+        ors[1].mesh = MeshSecteur("Bord moyeu", r0 - 0.08f, r0, 0f, 360f, -0.005f);
+        ors[0].transform = ors[1].transform = Matrix4x4.identity;
+        Mesh dores = new Mesh { name = "Cercles dorés" };
+        dores.CombineMeshes(ors);
+        Destroy(ors[0].mesh);
+        Destroy(ors[1].mesh);
+        Objet("Cercles dorés", centre, dores, new Color(0.95f, 0.80f, 0.30f) * 0.85f);
 
         GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(p.GetComponent<Collider>());

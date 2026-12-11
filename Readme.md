@@ -1,149 +1,83 @@
-# Anatidae Toolkit
+# Casi-NO!
 
-Anatidae Toolkit contient tous les éléments nécessaires pour créer un jeu compatible avec la borne d'arcade MMI grâce au moteur Unity.
+> Ne jouez pas, vous allez perdre.
 
-## 0. Contenu du toolkit
+Casi-NO! est un jeu d'arcade pour la borne MMI (Anatidae) : un casino où la maison a engagé une **gomme**.
+Tu as 3 minutes et 100 jetons, et elle fait tout pour effacer tes cartes, tes symboles ou tes bonus.
+Une **pichenette** au bon moment l'en empêche, mais l'énerve.
 
-Ce repo contient les éléments pour démarrer un projet compatible Anatidae ou pour ajouter les fonctionnalités Anatidae à un jeu existant :
+Par Sam, Tristan et Ethan (2026). Fait avec Unity **6000.3.25f1**, build WebGL, 1 joueur.
 
-- **Un projet Unity** configuré pour créer un jeu compatible avec Anatidae
-- **Anatidae_toolkit.unitypackage** (onglet Releases) : Pour rendre un jeu Unity existant compatible avec la borne (de la configuration supplémentaire sera nécessaire, c.f [**2. Anatidae Toolkit pour Unity**](#3-anatidae-toolkit-pour-unity)).
+- **Machine à sous** : choisis une cible, puis arrête les rouleaux un par un dessus.
+- **La roue** : paie 10 jetons et arrête-la sur un bonus. L'effet dure 20 secondes, sur toutes les machines.
+- **Blackjack** : approche 21 sans dépasser, pendant que la gomme surveille tes cartes.
 
-## 1. Fonctionnement de Anatidae
+Pas assez de jetons ? On joue à crédit, et le solde devient négatif : il y a un classement des meilleurs, et un des pires.
+Le mode **Entraînement** explique les règles pas à pas, sans limite de temps.
 
-Anatidae est une interface qui permet de sélectionner des jeux WebGL stockés dans un dossier, ainsi que de stocker des informations supplémentaires au jeu à l'aide de l'[API](#4-anatidae-api). Son code source est disponible ici : [**anatidae-arcade**](https://github.com/XariusExcl/anatidae-arcade)
+## Commandes
 
-## 2. Anatidae Toolkit pour Unity
+| Borne | Clavier | Action |
+|---|---|---|
+| Joystick | W A S D | choisir (machine, mise, cible, avantages) |
+| B1 | F | valider, jouer |
+| B2 | G | retour, rester, encaisser |
+| B3 | H | pichenette (quand la gomme tremble et rougit) |
+| Bouton blanc, maintenu 1,5 s | Échap | quitter vers le menu de la borne |
 
-- [**Input**](#Input)
-- [**Prefab AnatidaeInterface**](#Prefab-AnatidaeInterface)
-- [**Anatidae namespace (C#)**](#anatidae-namespace-c)
-  - [**HighscoreManager**](#highscoremanager)
-  - [**Anatidae Proxy**](#anatidae-proxy)
+Sans rien toucher : démonstration après 20 s, retour au menu de la borne après 60 s.
 
-### Input
+## Ouvrir le projet
 
-Le toolkit actuel utilise l’ancien Input Manager. Des axes et des boutons sont créés pour correspondre aux contrôleurs de la borne.
+1. Installer Unity **6000.3.25f1** avec le module **WebGL Build Support**.
+2. Ouvrir ce dossier dans Unity Hub.
+3. Ouvrir `Assets/Scenes/Casino.unity` (le hub) et lancer Play.
 
-Si vous utilisez le .unitypackage pour rendre compatible un jeu existant, remplacez le fichier `InputManager.asset` du dossier `ProjectSettings/` de votre projet existant par celui téléchargé.
+## Structure
 
-Dans le projet exemple, les boutons et axes sont attribués aux touches du clavier suivantes :
+| Dossier | Contenu |
+|---|---|
+| `Assets/Scenes` | les 4 scènes : `Casino` (hub), `Slot`, `Roulette`, `Blackjack` |
+| `Assets/Scripts` | hub, caméra, musique, lien avec le site |
+| `Assets/Scripts/Gameplay` | les 3 jeux, la gomme, la partie (`Partie`, `GameSession`), les tutoriels |
+| `Assets/Editor` | générateurs de scènes, outils de la borne et de la créa |
+| `Assets/Art` | images, sons et musique de la créa |
+| `Assets/gomme~` | fichiers originaux de la gomme (ignorés par Unity) |
+| `Assets/Anatidae` | le toolkit de la borne : scores, bouton blanc, proxy |
+| `Assets/WebGLTemplates/RageCasino` | page web du build, `info.json` (fiche du jeu), `thumbnail.png`, `config.json` |
+| `site` | le site des scores et des statistiques (Node.js), indépendant d'Unity |
+| `Docs` | documentation |
 
-<img src="2.png" height="320px"/>
+**Les scènes sont générées.** Une modification faite à la main dans une scène est perdue à la prochaine génération :
+changer plutôt le générateur dans `Assets/Editor`, puis relancer `Tools > Construire la scène ...`.
 
-| Type | Nom |
-|:---:|-----|
-| Axes | P1_Vertical, P1_Horizontal, P2_Vertical, P2_Horizontal |
-| Boutons | P1_Start, P1_B1, P1_B2, P1_B3, P1_B4, P1_B5, P1_B6, P2_Start, P2_B1, P2_B2, P2_B3, P2_B4, P2_B5, P2_B6, Coin|
+## Faire le build
 
-Pour les utiliser dans vos scripts, vous pouvez écrire `Input.GetAxis("P1_Horizontal")` ou `Input.GetButtonDown("P2_B4")` par exemple.
+Dans Unity : **`Tools > Borne > Construire le build WebGL (Builds/CasiNO)`**. Les réglages sont appliqués tout seuls.
 
-### Prefab AnatidaeInterface
+Pour l'essayer, passer par un serveur web (double-cliquer sur `index.html` ne suffit pas), par exemple
+[Anatidae Arcade](https://github.com/XariusExcl/anatidae-arcade) en local.
 
-Le prefab AnatidaeInterface doit se trouver dans chaque scène de votre jeu. Il contient différents GameObjects :
+## Déployer sur la borne
 
-- `HighscoreNameInput` Est le menu de saisie d’un highscore par le joueur.
-- `HighscoreUI` Est l’écran d’affichage des highscores existants. Les highscores affichés utilisent le prefab `HighscoreEntry`.
+1. Copier le dossier `Builds/CasiNO` dans le dossier `public/` d'Anatidae Arcade.
+   Il doit s'appeler exactement **`CasiNO`** : c'est le nom sous lequel les scores sont enregistrés.
+2. **Mise à jour d'une version déjà installée** : remplacer les fichiers, mais **garder `public/CasiNO/data.json`**,
+   qui contient les meilleurs scores de la borne.
+3. Régler l'adresse et la clé du site dans `public/CasiNO/config.json` : voir [Docs/CONFIG_SITE.md](Docs/CONFIG_SITE.md).
+   À refaire après chaque mise à jour.
+4. Vérifier que l'accélération graphique de Firefox est active (page `about:support`, ligne « Compositing » : WebRender,
+   sans la mention « Software »). Sans elle, le jeu est injouable.
 
-Vous pouvez modifier l’esthétique de ces objets librement.
+## Documentation
 
-<img src="3.png" height="320px"/>
+- [Adresse et clé du site](Docs/CONFIG_SITE.md)
+- [Ajouter des visuels et des sons](Assets/Art/LISEZMOI.md) (pour la créa)
+- [Le site : scores, statistiques, réglages](site/README.md)
+- [Rapport d'analyse du projet](Docs/Rapport_Analyse.md)
+- Statistiques de fin de partie : en tête de [GameSession.cs](Assets/Scripts/Gameplay/GameSession.cs)
 
-### Anatidae namespace (C#)
+## Toolkit d'origine
 
-Tous les scripts du package sont dans un namespace appelé `Anatidae`, que vous pouvez importer dans vos scripts avec `using Anatidae;`, ou les utiliser directement en préfixant les méthodes et champs par `Anatidae.` .
-
-#### HighscoreManager
-
-La gestion des highscores est faite par `HighscoreManager`.  Cette classe gère également l’affichage des différents menus intégrés au toolkit (`HighscoreUI` et `HighscoreNameInput`).
-
-Il est également nécessaire d'assigner la variable `GAME_NAME` de `HighscoreManager` avec le nom de votre jeu (sans espaces ni accents). Ce nom doit être le même nom que le dossier qui contiendra votre Build.
-
-![Untitled](4.png)
-
-Voici les différentes méthodes utilisables dans vos scripts :
-
-**Méthodes :**
-
-- `bool Anatidae.HighscoreManager.IsHighscore(string name, int score)`
-    - Retourne `true` si le record est un highscore pour le joueur `name`.
-- `bool Anatidae.HighscoreManager.IsHighscore(int score)`
-    - Retourne `true` si le record est dans le top 10 de la borne.
-- `void Anatidae.HighscoreManager.ShowHighscoreInput()`
-    - Affiche l'écran de saisie de nom pour un highscore. Le score s'envoie après la saisie de "END" et le menu se ferme automatiquement.
-- `IEnumerator Anatidae.HighscoreManager.SetHighscore(string name, int score)`
-    - Méthode asynchrone qui permet d’envoyer un score à la borne sans passer par le menu `HighscoreNameInput`.
-- `IEnumerator Anatidae.HighscoreManager.FetchHighscores()`
-    - Méthode asynchrone pour récupérer les highscores de la borne sans passer par `HighscoreUI`.
-
-**Champs :**
-
-- `bool Anatidae.HighscoreManager.IsHighscoreInputScreenShown`
-    - Retourne `true` si le menu HighscoreNameInput est visible. Sert à bloquer l'interaction de vos menus lorsque le joueur saisit son pseudo.
-- `string Anatidae.HighscoreManager.PlayerName`
-    - Le nom que le joueur a saisi. Permet d’envoyer un record sans faire saisir à nouveau le nom du joueur.
-
-Supposons que le joueur vient de terminer sa partie. Nous n’avons pas encore son pseudo, mais avant d’afficher `HighscoreInputManager` pour qu'il puisse le saisir, nous pouvons vérifier si ce score sera affiché ou non sur la borne (c’est-à-dire, s’il est dans le top 10 ou non).
-
-Nous pouvons donc écrire une méthode comme ceci :
-
-```csharp
-if (Anatidae.HighscoreManager.IsHighscore(score))
-{
-  Anatidae.HighscoreManager.ShowHighscoreInput(score);
-}
-```
-
-Le prefab s’occupera d’envoyer le score avec le pseudo saisi (stocké ensuite dans `Anatidae.HighscoreManager.PlayerName`) et de se fermer automatiquement lorsque l’envoi est réussi.
-
-Maintenant, supposons que le joueur termine sa partie avec un nouveau record personnel et a déjà saisi son nom précédemment. Vous pouvez choisir d’envoyer le nouveau record sans afficher le menu de saisie de pseudo.
-
-Vous pouvez ajouter cette fonctionnalité au code précédent comme ceci :
-
-```csharp
-if (Anatidae.HighscoreManager.IsHighscore(score))
-{
-  if (Anatidae.HighscoreManager.PlayerName == null) { // Vérifier si le joueur a saisi un pseudo ou non
-    Anatidae.HighscoreManager.ShowHighscoreInput(score); // Lui afficher le menu de saisie de pseudo
-  }
-  else {
-    // Enregistrer directement un nouveau record avec le pseudo précédemment saisi
-    StartCoroutine(Anatidae.HighscoreManager.SetHighscore(Anatidae.HighscoreManager.PlayerName, score)); 
-  }
-}
-```
-
-
-#### Anatidae Proxy
-
-Pour rendre compatible certaines requêtes à effectuer vers l'extérieur (appel API par exemple), il est possible d'utiliser la classe `AnatidaeProxyWebRequest`.
-
-Elle est syntaxiquement identique à `UnityWebRequest` `.Get()` et `.Post()`, et retourne un objet de type `UnityWebRequest`.
-
-Pour l'utiliser, prenez un code typique utilisant UnityWebRequest, et remplacez uniquement les `UnityWebRequest.Get` et `UnityWebRequest.Post` par `AnatidaeProxyWebRequest.Get` et `AnatidaeProxyWebRequest.Post`.
-
-```diff
-public IEnumerator GetData()
-{
--    UnityWebRequest request = UnityWebRequest.Get(/* url */);
-+    UnityWebRequest request = AnatidaeProxyWebRequest.Get(/* url */);
-    yield return request.SendWebRequest();
-    if (request.result == UnityWebRequest.Result.ConnectionError || request.result == UnityWebRequest.Result.ProtocolError) {
-        // Debug.LogError(request.error);
-    } else {
-        // Debug.Log(request.downloadHandler.text);
-    }
-}
-
-public IEnumerator SendData()
-{
--    UnityWebRequest request = UnityWebRequest.Post(/* url */, /* body */, "application/json");
-+    UnityWebRequest request = AnatidaeProxyWebRequest.Post(/* url */, /* body */, "application/json");
-    yield return request.SendWebRequest();
-    if (request.result == UnityWebRequest.Result.ConnectionError || request.result == UnityWebRequest.Result.ProtocolError) {
-        // Debug.LogError($"{request.result} {request.error}");
-    } else {
-        // Debug.Log(request.downloadHandler.text);
-    }
-}
-```
+Le projet est construit sur le [toolkit Anatidae](https://github.com/XariusExcl/anatidae-toolkit) : son README explique les entrées,
+les scores et le proxy de la borne. La borne elle-même fait tourner [Anatidae Arcade](https://github.com/XariusExcl/anatidae-arcade).

@@ -51,7 +51,7 @@ public static class BuildRouletteScene
         spot.spotAngle = 60f;
         spot.intensity = 3.2f;
         spot.color = new Color(1f, 0.93f, 0.8f);
-        spot.shadows = LightShadows.Soft;
+        spot.shadows = LightShadows.None;   // coûteuses sur la borne (voir Allegement.cs)
 
         // --- Décor : mur sombre, plateau bordeaux dans un cadre doré ---
         Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(34f, 18f, 0.2f), new Color(0.06f, 0.03f, 0.04f));

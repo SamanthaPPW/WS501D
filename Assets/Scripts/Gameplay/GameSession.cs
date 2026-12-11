@@ -72,6 +72,7 @@ public class GameSession : Partie
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        useGUILayout = false;   // OnGUI une fois de moins par image (pas de GUILayout ici)
 
         gameObject.AddComponent<Sons>();
         GameConfig.Appliquer(this);   // réglages du site
