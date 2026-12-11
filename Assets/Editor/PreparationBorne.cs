@@ -352,5 +352,10 @@ public class PreparationBorne : IPostprocessBuildWithReport
         string destination = Path.Combine(report.summary.outputPath, "thumbnail.png");
         if (File.Exists(source)) File.Copy(source, destination, true);
         else Debug.LogWarning("thumbnail.png introuvable dans " + dossierTemplate);
+
+        // Adresse et clé du site, modifiables dans le build sans recompiler (Docs/CONFIG_SITE.md)
+        string config = Path.Combine(report.summary.outputPath, SiteConfig.Fichier);
+        if (File.Exists(SiteConfig.CheminEditeur)) File.Copy(SiteConfig.CheminEditeur, config, true);
+        Debug.Log("Site du jeu : vérifier l'adresse et la clé dans " + Path.GetFullPath(config));
     }
 }

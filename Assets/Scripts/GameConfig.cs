@@ -44,6 +44,7 @@ public static class GameConfig
 
     static IEnumerator Charger()
     {
+        yield return SiteConfig.Attendre();   // l'adresse vient de config.json
         string url = SiteStats.SiteUrl + "/api/config";
         UnityWebRequest requete;
 #if UNITY_WEBGL && !UNITY_EDITOR

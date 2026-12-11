@@ -10,7 +10,8 @@ using UnityEngine.Networking;
 // Si le site est injoignable, le jeu continue normalement (simple avertissement dans la console).
 public static class SiteStats
 {
-    // Adresse du site, telle que la voit la borne. À changer quand le site est hébergé.
+    // Valeurs par défaut, remplacées au lancement par celles de config.json (voir SiteConfig.cs et Docs/CONFIG_SITE.md).
+    // Adresse du site, telle que la voit la borne.
     public static string SiteUrl = "http://localhost:4000";
     public static bool Actif = true;
     // Clé du jeu : doit être identique à GAME_KEY sur le serveur (laisser vide en local). Barrière simple : elle est lisible dans un build WebGL.
@@ -56,7 +57,7 @@ public static class SiteStats
                 effetTours = Mathf.Clamp(s.ToursEffet, 0, 100),
                 gomme = Mathf.Clamp01(s.TailleGomme)
             };
-            yield return Poster(SiteUrl + "/api/live", AvecCle(JsonUtility.ToJson(corps)));
+            yield return Poster("/api/live", JsonUtility.ToJson(corps));
             yield return new WaitForSecondsRealtime(1f);
         }
     }
@@ -100,11 +101,14 @@ public static class SiteStats
     static void Envoyer(string route, string json)
     {
         if (!Actif) return;
-        Executer(Poster(SiteUrl + route, AvecCle(json)));
+        Executer(Poster(route, json));
     }
 
-    static IEnumerator Poster(string url, string json)
+    static IEnumerator Poster(string route, string json)
     {
+        yield return SiteConfig.Attendre();   // l'adresse et la clé viennent de config.json
+        string url = SiteUrl + route;
+        json = AvecCle(json);
         UnityWebRequest requete;
 #if UNITY_WEBGL && !UNITY_EDITOR
         // Sur la borne, le jeu passe par le proxy d'Anatidae (évite les blocages CORS vers un autre site).
