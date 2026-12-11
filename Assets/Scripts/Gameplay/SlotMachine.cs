@@ -106,6 +106,7 @@ public partial class SlotMachine : MonoBehaviour
             derniereAttaque = -999f;
             indexCibleMemo = 3;
         }
+        if (gomme != null && gomme.bulle != null) gomme.bulle.transform.position += Vector3.right * 0.6f;   // ne déborde plus sur la machine
         indexCible = Mathf.Clamp(indexCibleMemo, 0, symboles.Length - 1);
         indexMise = Mathf.Clamp(session.IndexMise, 0, mises.Length - 1);
 
@@ -134,11 +135,14 @@ public partial class SlotMachine : MonoBehaviour
     void OnDestroy()
     {
         GameSession.HudExterne(this, false);
+        GameSession.RetenirFin(this, false);
     }
 
     void Update()
     {
         MettreAJourHUD();
+        // Chrono écoulé pendant un tour : le tour se termine, puis la partie (comme au blackjack)
+        if (session is GameSession) GameSession.RetenirFin(this, (etat != Etat.Mise && etat != Etat.Fini) || (gomme != null && gomme.Occupee));
         if (session is GameSession g && !g.EnCours) { g.RetourHubSiTerminee(); return; }   // bug B2
 
         switch (etat)
@@ -158,6 +162,7 @@ public partial class SlotMachine : MonoBehaviour
         {
             indexCible = (indexCible + dx + symboles.Length) % symboles.Length;
             indexCibleMemo = indexCible;
+            Sons.Jouer(Son.Clac);
             AfficherMise();
             AfficherRouleaux();   // la cible est surlignée sur les rouleaux
             return;
@@ -165,7 +170,9 @@ public partial class SlotMachine : MonoBehaviour
         int dy = DirectionJoystick(axeV);
         if (dy != 0)
         {
+            int avant = indexMise;
             indexMise = Mathf.Clamp(indexMise + dy, 0, mises.Length - 1); session.IndexMise = indexMise;
+            Sons.Jouer(indexMise != avant ? Son.Clac : Son.Refus);
             AfficherMise();
         }
 
@@ -182,11 +189,18 @@ public partial class SlotMachine : MonoBehaviour
             if (!session.MiserADette(mise))
             {
                 info.text = "Impossible de miser.";
+                Sons.Jouer(Son.Refus);
                 return;
             }
+            if (session is GameSession) GameSession.RetenirFin(this, true);   // tout de suite, sans attendre Update
+            JetonsVolants.Miser(this, PointMachine, mise);
             LancerRotation();
         }
     }
+
+    // D'où partent et où arrivent les jetons
+    static readonly Vector3 PointMachine = new Vector3(0f, 0.2f, -1f);
+    bool TempsEcoule => session is GameSession g && g.TempsEcoule;
 
     const string NomMachine = "Slot";
 
@@ -195,7 +209,7 @@ public partial class SlotMachine : MonoBehaviour
         int m = mises[indexMise];
         string pasAssez = session.Jetons < m ? "  <color=#FF5050>(à crédit)</color>" : "";
         info.text = $"CIBLE : <b>[ {Couleur(Cible)} ]</b> (3 touches x{gain3Touches[indexCible]:0.#})   MISE : <b>{m}</b>{pasAssez}   {session.TexteChaleur(NomMachine)}\n" +
-                    "<size=60%>Gauche/Droite : cible   Haut/Bas : mise   B1 : lancer   B2 : partir</size>";
+                    "<size=75%>Gauche/Droite : cible   Haut/Bas : mise   B1 : lancer   B2 : partir</size>";
     }
 
     // ---------- ROTATION ----------
@@ -212,7 +226,7 @@ public partial class SlotMachine : MonoBehaviour
         vitesse = Mathf.Min(vitesseMaxi, vitesseBase + accelChauffe * (chaleur - 1f));
         if (Entrainement) vitesse *= entrainement.facteurVitesse;
         TutoArret();
-        info.text = $"Arrête les rouleaux sur {Couleur(Cible)} !  (B1)\n<size=60%>B3 : pichenette quand la gomme tremble</size>";
+        info.text = $"Arrête les rouleaux sur {Couleur(Cible)} !  (B1)\n<size=75%>B3 : pichenette quand la gomme tremble</size>";
         Surbrillance(0);
 
         attaqueCeTour = false;
@@ -253,7 +267,14 @@ public partial class SlotMachine : MonoBehaviour
         derniereAttaque = Time.time;
         PreparerAttaqueEntrainement();
         float facteur = Entrainement ? entrainement.facteurAlerteGomme : Mathf.Lerp(alerteDebut, 1f, Progression);
-        gomme.Attaquer(sabotage, null, null, facteur, false, alerteMinMachine);
+        gomme.Attaquer(sabotage, () => FlashGomme(0.6f), null, facteur, false, alerteMinMachine);
+    }
+
+    // La gomme a frappé, ou vient d'être contrée : flash rose et secousse
+    void FlashGomme(float force)
+    {
+        LancerFlash(new Color(1f, 0.62f, 0.85f, 0.35f));
+        StartCoroutine(Tremblement(force));
     }
 
     IEnumerator GommeEnEmbuscade()
@@ -273,6 +294,7 @@ public partial class SlotMachine : MonoBehaviour
             for (int i = 0; i < bandes[cible].Count; i++)
                 if (bandes[cible][i] == Cible) bandes[cible][i] = Efface;
             AfficherRouleaux();
+            FlashGomme(1f);
             TutoEffacee();
         });
     }
@@ -289,7 +311,9 @@ public partial class SlotMachine : MonoBehaviour
             positions[r] = Mathf.Round(positions[r]) % bandes[r].Count; // se cale sur le symbole le plus proche
             arretes[r] = true;
             prochainRouleau++;
-            Sons.Jouer(Son.Clac);
+            bool touche = Symbole(r, 0) == Cible;
+            Sons.Jouer(touche ? Son.Claque : Son.Clac);
+            if (touche) StartCoroutine(Tremblement(0.35f));
 
             if (prochainRouleau >= 3) FinRotation();
             else Surbrillance(prochainRouleau);
@@ -318,9 +342,11 @@ public partial class SlotMachine : MonoBehaviour
             int mult = Mathf.Min(session.Multiplicateur, multiplicateurMaxMachine);
             gainEnJeu = mise + session.GainAvecEffets((gainBrut - mise) * mult);
             session.Victoire();
+            if (indexCible == 0) Sons.Jouer(Son.Fanfare);
+            if (gomme != null) gomme.Reagir(false);
             int multSuivant = Mathf.Min(session.Multiplicateur, multiplicateurMaxMachine);
             info.text = $"<color=#F2CC4E>3 TOUCHES ! +{gainEnJeu}</color>" +
-                        (multSuivant > 1 ? $"\n<size=60%>série x{multSuivant} au prochain gain</size>" : "");
+                        (multSuivant > 1 ? $"\n<size=75%>série x{multSuivant} au prochain gain</size>" : "");
             AfficherResultat(indexCible == 0 ? "JACKPOT !" : "3 TOUCHES !", Or, $"+{gainEnJeu}", indexCible == 0);
             LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
             StartCoroutine(Tremblement(indexCible == 0 ? 1.8f : 1f));
@@ -335,8 +361,10 @@ public partial class SlotMachine : MonoBehaviour
         else if (gainBrut == mise)
         {
             session.Encaisser(mise);
+            Sons.Jouer(Son.Egalite);
+            JetonsVolants.Gagner(this, PointMachine, mise);
             info.text = (PresqueGagne() ? "<color=orange>2 TOUCHES... PRESQUE !!!</color>" : "2 touches : remboursé.") +
-                        "\n<size=60%>Ni gagné, ni perdu...</size>";
+                        "\n<size=75%>Ni gagné, ni perdu...</size>";
             AfficherResultat(PresqueGagne() ? "PRESQUE !" : "REMBOURSÉ", Gris, "", false);
             LancerFlash(new Color(0.85f, 0.85f, 0.9f, 0.35f));
             yield return new WaitForSeconds(1.5f);
@@ -347,12 +375,14 @@ public partial class SlotMachine : MonoBehaviour
         else
         {
             if (gainBrut > 0) session.Encaisser(gainBrut);
+            JetonsVolants.Gagner(this, PointMachine, gainBrut);
+            session.Defaite(mise - gainBrut);   // avec le mot à l'écran : son de défaite
+            if (gomme != null && touches == 0) gomme.Reagir(true);
             info.text = touches == 1 ? $"1 touche : +{gainBrut} (la moitié de ta mise)" : "0 touche. Perdu.";
             AfficherResultat(touches == 1 ? "1 TOUCHE" : "PERDU", touches == 1 ? Orange : Rouge, $"-{mise - gainBrut}", touches == 0);
             LancerFlash(new Color(1f, 0.1f, 0.1f, touches == 1 ? 0.3f : 0.5f));
             if (touches == 0) StartCoroutine(Tremblement(0.8f));
             yield return new WaitForSeconds(1.5f);
-            session.Defaite(mise - gainBrut);
             TutoTouches();
             yield return Tutoriel.Attendre();
             FinDuTour();
@@ -423,7 +453,7 @@ public partial class SlotMachine : MonoBehaviour
                 }
                 AfficherRouleaux();
                 info.text = $"<color=#FF8800>FRÉNÉSIE !</color>  lancer {lancer}/{lancersFrenesie}   <b>{gainEnJeu}</b> en jeu\n" +
-                            "<size=60%>Vise bien : chaque triple rapporte   B3 : pichenette</size>";
+                            "<size=75%>Vise bien : chaque triple rapporte   B3 : pichenette</size>";
                 yield return null;
             }
 
@@ -460,17 +490,19 @@ public partial class SlotMachine : MonoBehaviour
         yield return Tutoriel.Attendre();
         while (true)
         {
-            info.text = $"<b>{gainEnJeu}</b> en jeu\n<size=60%>B1 : QUITTE OU DOUBLE   B2 : encaisser</size>";
+            info.text = $"<b>{gainEnJeu}</b> en jeu\n<size=75%>B1 : QUITTE OU DOUBLE   B2 : encaisser</size>";
             yield return null;
-            while (!Appui(boutonA) && !Appui(boutonB))
+            while (!Appui(boutonA) && !Appui(boutonB) && !TempsEcoule)
             {
                 if (!session.EnCours) yield break;
                 yield return null;
             }
 
-            if (Appui(boutonB))
+            if (TempsEcoule || Appui(boutonB))   // chrono écoulé : encaissé d'office
             {
                 session.Encaisser(gainEnJeu);
+                JetonsVolants.Gagner(this, PointMachine, gainEnJeu);
+                Sons.Jouer(Son.Claque);
                 info.text = $"<color=#F2CC4E>+{gainEnJeu} encaissés</color>";
                 AfficherResultat("ENCAISSÉ", Or, $"+{gainEnJeu}", false);
                 yield return new WaitForSeconds(1.2f);
@@ -488,6 +520,8 @@ public partial class SlotMachine : MonoBehaviour
                 LancerFlash(new Color(1f, 0.1f, 0.1f, 0.6f));
                 StartCoroutine(Tremblement(1.5f));
                 session.Defaite();
+                Sons.Jouer(Son.Bust);
+                if (gomme != null) gomme.Reagir(true);
                 yield return new WaitForSeconds(1.5f);
                 FinDuTour();
                 yield break;
@@ -497,6 +531,9 @@ public partial class SlotMachine : MonoBehaviour
             info.text = $"<color=#F2CC4E>DOUBLÉ ! {gainEnJeu}</color>";
             AfficherResultat("DOUBLÉ !", Or, $"{gainEnJeu}", true);
             LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
+            Sons.Jouer(Son.Fanfare);
+            StartCoroutine(Tremblement(1.3f));
+            if (gomme != null) gomme.Reagir(false);
             yield return new WaitForSeconds(0.8f);
         }
     }
@@ -518,6 +555,7 @@ public partial class SlotMachine : MonoBehaviour
             {
                 largeur *= 0.5f; // elle efface la moitié de la zone verte
                 PlacerZone(centre, largeur);
+                FlashGomme(0.6f);
                 TutoZoneEffacee();
             });
 

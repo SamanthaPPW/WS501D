@@ -19,6 +19,9 @@ public static class HabillageArt
         switch (scene.name)
         {
             case "Casino":
+                Sprite facade = Art.Image("decors/facade");
+                if (facade != null && Camera.main != null) FacadeHub.Poser(facade, Camera.main);
+                SalleVivante.Poser();
                 MurDuFond();
                 Machine("Slot");
                 Machine("Roulette");
@@ -82,6 +85,7 @@ public static class HabillageArt
         Vector3 t = cube.transform.lossyScale;
         Cacher("Casino/" + nom);
         Cacher("Casino/Texte " + nom);
+        Cacher("Casino/Aide " + nom);
         Art.Poser("Machine " + nom + " (créa)", s, cube.transform.position + Vector3.back * (t.z * 0.5f + 0.02f), new Vector2(t.x, t.y), OrdreDecor);
     }
 

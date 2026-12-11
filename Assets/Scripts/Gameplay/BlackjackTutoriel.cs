@@ -43,8 +43,8 @@ public partial class Blackjack
             "Fais un total <b>plus proche de 21</b> que le croupier.\n<b>Sans jamais dépasser 21.</b>",
             C("10"), T("+"), C("9"), T("="), T("19", tutoOr)),
         new Ecran("regle.chiffres", "LA VALEUR DES CARTES",
-            "De 2 à 10, une carte vaut <b>son chiffre</b>.\nUn 7 vaut 7.",
-            C("2"), T("= 2", tutoOr), T(" "), C("7"), T("= 7", tutoOr), T(" "), C("10"), T("= 10", tutoOr)),
+            "De 2 à 10, une carte vaut <b>son chiffre</b>.\nUn 2 vaut 2, un 10 vaut 10.",
+            C("2"), T("= 2", tutoOr), T(" "), C("10"), T("= 10", tutoOr)),
         new Ecran("regle.figures", "LES FIGURES",
             "Valet (V), Dame (D) et Roi (R)\nvalent <b>10</b> chacun.",
             C("V"), C("D"), C("R"), T("="), T("10", tutoOr)),
@@ -289,7 +289,7 @@ public partial class Blackjack
 
     void TutoEffacee() =>
         Tuto("effacee", "CARTE EFFACÉE", "La carte effacée <b>ne compte plus</b> : ton total baisse.\n<size=85%>Elle reste sur la table, grise, pour que tu voies ce qui s'est passé.</size>",
-             C("10"), T("+"), C("7"), T("="), T("17"), Picto.Fleche, C("10"), Picto.CarteEffacee, T("="), T("10", tutoRouge));
+             C("10"), C("7"), T("17"), Picto.Fleche, C("10"), Picto.CarteEffacee, T("="), T("10", tutoRouge));
 
     // ---------- C. CARTES SPÉCIALES, CHAUFFE ----------
 

@@ -38,17 +38,34 @@ Commencer par `normale.png` : sans elle (ou `calme.png`), les autres poses ne s'
 
 ### Animations (`Gomme/Animations/`)
 
-> **Pas encore visibles en jeu** : elles seront branchées à la prochaine étape. Les dossiers sont prêts.
+> **Les images actuelles viennent de vos vidéos** (fond noir) : le jeu montre donc la gomme dans un cadre doré.
+> Pour enlever le cadre : remplacer **toutes** les images d'un dossier par des PNG à fond transparent. C'est détecté tout seul, d'après la première image de `calme/`.
+
+Si les animations existent, elles remplacent les poses fixes ci-dessus, sauf pour les moments qui n'ont pas d'animation (aujourd'hui : `alerte.png` et `frappe.png`).
+
+Pour remplacer une animation : **vider le dossier d'abord**, puis déposer les nouvelles images (sinon les anciennes en trop restent à la fin).
 
 Un dossier par animation, rempli d'images numérotées : `calme/001.png`, `calme/002.png`... **12 images par seconde**, 440 x 580, 24 images maximum par animation.
 
 | Dossier | Quand |
 |---|---|
 | `calme/`, `agacee/`, `enervee/`, `furieuse/` | boucles de repos, une par humeur |
-| `montee/` | elle s'énerve |
-| `retour/` | elle se calme |
+| `montee/` | de calme à énervée, d'un coup |
+| `montee_agacee/` | de calme à agacée |
+| `montee_enervee/` | d'agacée à énervée |
+| `retour/` | d'énervée à calme |
+| `retour_agacee/` | d'agacée à calme |
 | `attaque/` | elle efface |
 | `pichenette/` | elle reçoit une pichenette |
+
+## Effets (`Effets/`)
+
+Images numérotées à fond transparent, 12 par seconde, jouées une fois.
+
+| Dossier | Taille | Quand |
+|---|---|---|
+| `etoile/` | 320 x 320 | impact, quand la gomme efface ou reçoit une pichenette |
+| `pichenette/` | 480 x 360 | la main du joueur, quand il contre la gomme |
 
 ## Croupier (`Croupier/`)
 
@@ -95,7 +112,7 @@ Le croupier du blackjack, en buste derrière la table. **600 x 480**, même cadr
 
 | Fichier | Taille | Où |
 |---|---|---|
-| `facade.png` ou `.jpg` | 1920 x 1080 | façade derrière le hub (déjà livrée, branchée à la prochaine étape) |
+| `facade.png` ou `.jpg` | 1920 x 1080 | façade derrière le hub (déjà livrée). Les portes au centre : la caméra y entre. |
 | `salle.png` | 1920 x 600 | mur du fond de la salle |
 | `machine_slot.png` | 600 x 900 | la machine à sous, vue dans la salle (avec son nom) |
 | `machine_roulette.png` | 600 x 900 | la roue, vue dans la salle (avec son nom) |

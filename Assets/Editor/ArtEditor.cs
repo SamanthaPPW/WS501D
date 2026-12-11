@@ -61,7 +61,7 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Symboles/cerise", 256, 128, "rouleaux de la machine à sous"),
         new Attendu("Symboles/citron", 256, 128, "rouleaux de la machine à sous"),
         new Attendu("Symboles/efface", 256, 128, "symbole effacé par la gomme"),
-        new Attendu("Decors/facade", 1920, 1080, "façade du casino, derrière le hub (branchée en phase 3)"),
+        new Attendu("Decors/facade", 1920, 1080, "façade du casino, derrière le hub"),
         new Attendu("Decors/salle", 1920, 600, "mur du fond de la salle"),
         new Attendu("Decors/machine_slot", 600, 900, "la machine à sous, dans la salle"),
         new Attendu("Decors/machine_roulette", 600, 900, "la roue, dans la salle"),
@@ -81,10 +81,15 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Gomme/Animations/agacee", 440, 580, "boucle de repos, humeur 2"),
         new Attendu("Gomme/Animations/enervee", 440, 580, "boucle de repos, humeur 3"),
         new Attendu("Gomme/Animations/furieuse", 440, 580, "boucle de repos, humeur 4"),
-        new Attendu("Gomme/Animations/montee", 440, 580, "elle s'énerve"),
-        new Attendu("Gomme/Animations/retour", 440, 580, "elle se calme"),
+        new Attendu("Gomme/Animations/montee", 440, 580, "calme vers énervée, d'un coup"),
+        new Attendu("Gomme/Animations/montee_agacee", 440, 580, "calme vers agacée"),
+        new Attendu("Gomme/Animations/montee_enervee", 440, 580, "agacée vers énervée"),
+        new Attendu("Gomme/Animations/retour", 440, 580, "énervée vers calme"),
+        new Attendu("Gomme/Animations/retour_agacee", 440, 580, "agacée vers calme"),
         new Attendu("Gomme/Animations/attaque", 440, 580, "elle efface"),
         new Attendu("Gomme/Animations/pichenette", 440, 580, "pichenette reçue"),
+        new Attendu("Effets/etoile", 320, 320, "étoile d'impact"),
+        new Attendu("Effets/pichenette", 480, 360, "la main qui donne la pichenette"),
     };
 
     static bool EstArt(string chemin) => chemin.StartsWith(Dossier);
@@ -201,7 +206,8 @@ public class ArtEditor : AssetPostprocessor
             {
                 cle = kv.Key,
                 images = kv.Value.OrderBy(Numero).ThenBy(p => p, System.StringComparer.OrdinalIgnoreCase)
-                                 .Select(p => AssetDatabase.LoadAssetAtPath<Sprite>(p)).Where(s => s != null).ToArray()
+                                 .Select(p => AssetDatabase.LoadAssetAtPath<Sprite>(p)).Where(s => s != null).ToArray(),
+                opaque = AssetImporter.GetAtPath(kv.Value[0]) is TextureImporter t && !t.DoesSourceTextureHaveAlpha()
             });
         foreach (var kv in sons) neuf.sons.Add(new CatalogueArt.Audio { cle = kv.Key, clip = kv.Value });
         neuf.musique = musique;

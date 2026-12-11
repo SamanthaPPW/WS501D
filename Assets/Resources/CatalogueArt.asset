@@ -13,90 +13,182 @@ MonoBehaviour:
   m_Name: CatalogueArt
   m_EditorClassIdentifier: Assembly-CSharp::CatalogueArt
   images:
-  - cle: cartes/dos
-    sprite: {fileID: 21300000, guid: a65455055e4917947b5ce56b599f293e, type: 3}
-  - cle: cartes/face
-    sprite: {fileID: 21300000, guid: fc4072db2cd62e5489ac45c06ef0eb13, type: 3}
-  - cle: croupier/atontour
-    sprite: {fileID: 21300000, guid: 0ea8b289042cad540bdd3a1bd1e97e23, type: 3}
-  - cle: croupier/blackjack
-    sprite: {fileID: 21300000, guid: 74dbec081ad32d44dbd57ceeb923db62, type: 3}
-  - cle: croupier/bust
-    sprite: {fileID: 21300000, guid: 0e387a3c10f90c94ea183c1a9515b6ef, type: 3}
-  - cle: croupier/distribuer
-    sprite: {fileID: 21300000, guid: 131a2b8f3c169e24a839062d8312baec, type: 3}
-  - cle: croupier/egalite
-    sprite: {fileID: 21300000, guid: 5dfc2dd35248d0246820382a84b16c90, type: 3}
-  - cle: croupier/inviter
-    sprite: {fileID: 21300000, guid: fd67a6ab8a19f93438e977a9d782f953, type: 3}
-  - cle: croupier/jouer
-    sprite: {fileID: 21300000, guid: a77f6cb4ba2873a40ab27ceaa7dea090, type: 3}
-  - cle: croupier/paie
-    sprite: {fileID: 21300000, guid: f94a38cab98b4984d9e3d8daa972dd8d, type: 3}
-  - cle: croupier/ramasse
-    sprite: {fileID: 21300000, guid: 6c18194e322fa044ea70d1b8713bf18c, type: 3}
-  - cle: croupier/refuser
-    sprite: {fileID: 21300000, guid: 26baffb4e0323a04fa9e34bec2625c1a, type: 3}
-  - cle: croupier/repos
-    sprite: {fileID: 21300000, guid: 157df5027d162bb47bbd47f21df791c2, type: 3}
-  - cle: croupier/saluer
-    sprite: {fileID: 21300000, guid: d51162e7a50625f4ab5be8147c956ebc, type: 3}
-  - cle: croupier/stop
-    sprite: {fileID: 21300000, guid: edf874d118203b34bb87194a2d4be3e5, type: 3}
   - cle: decors/facade
     sprite: {fileID: 21300000, guid: ce1c622249c43f94a811647829af209c, type: 3}
-  - cle: decors/fond_blackjack
-    sprite: {fileID: 21300000, guid: 5139b578b0c8e6642afb0d63031d6326, type: 3}
-  - cle: decors/fond_roulette
-    sprite: {fileID: 21300000, guid: 274a9cf23bf29ce43ac699a17fe27c11, type: 3}
-  - cle: decors/fond_slot
-    sprite: {fileID: 21300000, guid: bad3a88476b8c5f409ed5867656e855b, type: 3}
-  - cle: decors/machine
-    sprite: {fileID: 21300000, guid: dc8b6339d446b3f409fea13ffe12637f, type: 3}
-  - cle: decors/machine_blackjack
-    sprite: {fileID: 21300000, guid: 32aed7370b5eccb4eb1fcee4ccda05cd, type: 3}
-  - cle: decors/machine_roulette
-    sprite: {fileID: 21300000, guid: 7ea6bcfc33753cc468efb68a49d49444, type: 3}
-  - cle: decors/machine_slot
-    sprite: {fileID: 21300000, guid: a09b7da05f078d54fb27b477981755f4, type: 3}
-  - cle: decors/plateau_roue
-    sprite: {fileID: 21300000, guid: e32f971501e0a1747b58c04acefc8393, type: 3}
-  - cle: decors/salle
-    sprite: {fileID: 21300000, guid: f9c2a8689eb55ab4aba015282d7179dd, type: 3}
-  - cle: decors/table_blackjack
-    sprite: {fileID: 21300000, guid: 6bd6bd04d02373f49b3255399a785116, type: 3}
-  - cle: gomme/agacee
-    sprite: {fileID: 21300000, guid: 61a503dd15769974a95d2bb684dd4ff5, type: 3}
-  - cle: gomme/aie
-    sprite: {fileID: 21300000, guid: ed291edbd81465148b8b004201ab2adf, type: 3}
-  - cle: gomme/alerte
-    sprite: {fileID: 21300000, guid: e321f063814d62a4c90fe1382486cf1c, type: 3}
-  - cle: gomme/calme
-    sprite: {fileID: 21300000, guid: 8318481db4b42c547ba1f95c46d31dbd, type: 3}
-  - cle: gomme/enervee
-    sprite: {fileID: 21300000, guid: 9a5f19ba3dfd65e42954d0dc6d32029c, type: 3}
-  - cle: gomme/frappe
-    sprite: {fileID: 21300000, guid: d6b5a4664f9fd8042804ee00e26b43f3, type: 3}
-  - cle: gomme/furieuse
-    sprite: {fileID: 21300000, guid: 40ae94465e0a26c46b0ae9394ad51ba8, type: 3}
-  - cle: gomme/normale
-    sprite: {fileID: 21300000, guid: 90633cf70ac3aa0429e8ac7269331a54, type: 3}
-  - cle: jetons/jeton
-    sprite: {fileID: 21300000, guid: 0e8754c73b4b42e469562040d4668f9e, type: 3}
-  - cle: symboles/bar
-    sprite: {fileID: 21300000, guid: e0ccb50c8aa4b344f921c74443914d43, type: 3}
-  - cle: symboles/cerise
-    sprite: {fileID: 21300000, guid: adbd6034ddb75d046b133c2fb5356bb0, type: 3}
-  - cle: symboles/citron
-    sprite: {fileID: 21300000, guid: 4fae7b97067a07b4893fe76f405868e6, type: 3}
-  - cle: symboles/cloche
-    sprite: {fileID: 21300000, guid: a733b773525671740a61ad733fa79a3d, type: 3}
-  - cle: symboles/efface
-    sprite: {fileID: 21300000, guid: 9db45dafcd247ce48bafbed8dda03264, type: 3}
-  - cle: symboles/sept
-    sprite: {fileID: 21300000, guid: 0ec520e550de4bc4089dc6ace65adab8, type: 3}
-  - cle: ui/titre
-    sprite: {fileID: 21300000, guid: 83ddd1e41eebcb84ba7b18402e13c2ad, type: 3}
-  sequences: []
+  sequences:
+  - cle: effets/etoile
+    images:
+    - {fileID: 21300000, guid: 62518140748a2994dbdc101aa56915a1, type: 3}
+    - {fileID: 21300000, guid: 501e1dee1c7510d4fbc5cc43d44deaae, type: 3}
+    - {fileID: 21300000, guid: 6432416c04619a44b8646eab91224c74, type: 3}
+    - {fileID: 21300000, guid: 27fbfafda8cc40d43a851d8fb758ed09, type: 3}
+    - {fileID: 21300000, guid: 86752f80bae8e424bb6a0ddf0d6a639f, type: 3}
+    - {fileID: 21300000, guid: e4bc21fa61da7854fa66580187191a76, type: 3}
+    - {fileID: 21300000, guid: 9f5935672c1946840b135f86b830e2f9, type: 3}
+    - {fileID: 21300000, guid: 3c3933738c7f8bf48b68d406eec3f4e3, type: 3}
+    opaque: 0
+  - cle: effets/pichenette
+    images:
+    - {fileID: 21300000, guid: 0ea3551188e76364c8f10868211da582, type: 3}
+    - {fileID: 21300000, guid: 968db26d66c17f843a7d0d3cc7bb920d, type: 3}
+    - {fileID: 21300000, guid: 42ecfc9ced116344aafa50d7f4177792, type: 3}
+    - {fileID: 21300000, guid: 3319c31057611ad469d64c1272f69c60, type: 3}
+    - {fileID: 21300000, guid: e1e14a4138d3a2f4aaae92b18c3f879c, type: 3}
+    - {fileID: 21300000, guid: d2cd2a7fbb209f648805fbf84fe2c2c0, type: 3}
+    - {fileID: 21300000, guid: 177dd8b4d83c4f945baa1cc472ca1690, type: 3}
+    - {fileID: 21300000, guid: f21346b4d51399541b7a0b4a953b7368, type: 3}
+    opaque: 0
+  - cle: gomme/animations/agacee
+    images:
+    - {fileID: 21300000, guid: fd9be61a59d8d5f449e879b9f42b09a8, type: 3}
+    - {fileID: 21300000, guid: 6cd981976fb736c438b9f69e78c0add8, type: 3}
+    - {fileID: 21300000, guid: 86f87e811d84da541a6feb4fd21dee91, type: 3}
+    - {fileID: 21300000, guid: 8d726c594cd5afb458ff14ba71725da3, type: 3}
+    - {fileID: 21300000, guid: e4c69a03f191f1e4c8acfb91f87c598a, type: 3}
+    - {fileID: 21300000, guid: b3bd4d5d3d3e5ce488130d41dd8b8c1d, type: 3}
+    - {fileID: 21300000, guid: 4f4ffb6d8fa0ef0429d8c3ef36541040, type: 3}
+    - {fileID: 21300000, guid: f41d3132f5d71da4abefe96d62d414d2, type: 3}
+    - {fileID: 21300000, guid: 604a008afae71b6458ee54b36067c341, type: 3}
+    - {fileID: 21300000, guid: e52508bc15ce489498b5f74052917627, type: 3}
+    opaque: 1
+  - cle: gomme/animations/calme
+    images:
+    - {fileID: 21300000, guid: de2621b5da928fc439edc8deaf6f2175, type: 3}
+    - {fileID: 21300000, guid: 891d75a5b621857438d0ac909c67c35f, type: 3}
+    - {fileID: 21300000, guid: 32dc20e5112eb594893300d97a19e995, type: 3}
+    - {fileID: 21300000, guid: 66195d418281142419c07ae73e6d9d3b, type: 3}
+    - {fileID: 21300000, guid: d6e162de6b881d64388baaac62a4dff7, type: 3}
+    - {fileID: 21300000, guid: 9733220b6ffa7e34ab73710b504cec17, type: 3}
+    - {fileID: 21300000, guid: 1e42542f1c3813d429d7a3562328bfae, type: 3}
+    - {fileID: 21300000, guid: 262c3e37b221c414786861d37280a8e7, type: 3}
+    - {fileID: 21300000, guid: 12b6bb2918b030843b64e4b925f58e86, type: 3}
+    - {fileID: 21300000, guid: c21fee22c37462b4789f3de416b42318, type: 3}
+    - {fileID: 21300000, guid: b6a6f65710e336b4f8a69265c2d172b6, type: 3}
+    - {fileID: 21300000, guid: 8ec761aee370cc0478378b8bded15598, type: 3}
+    opaque: 1
+  - cle: gomme/animations/enervee
+    images:
+    - {fileID: 21300000, guid: 96c9b23548e5f50478f84b2aee1e3bfe, type: 3}
+    - {fileID: 21300000, guid: 16752d7781664ec42a82b56a91dd4eee, type: 3}
+    - {fileID: 21300000, guid: f5da4e19abc291b42a5890d4770fc2cc, type: 3}
+    - {fileID: 21300000, guid: cfdd727481543c240895e132a12500d7, type: 3}
+    - {fileID: 21300000, guid: 9ab2746999b02724d81a77bb7cba0118, type: 3}
+    - {fileID: 21300000, guid: e793952028fbc6b40a2daff7128246f0, type: 3}
+    - {fileID: 21300000, guid: f94dad71981274d4ba41fc790a3a1b1a, type: 3}
+    - {fileID: 21300000, guid: 9057cd3f6a184be4f8f4fe89d80a9ae9, type: 3}
+    - {fileID: 21300000, guid: f402bb922192c944c9895551d683aab4, type: 3}
+    - {fileID: 21300000, guid: 42e2a832c797e21418016278c5622bc0, type: 3}
+    - {fileID: 21300000, guid: aa3888d277f515c47938be5c0148f8f7, type: 3}
+    - {fileID: 21300000, guid: e36cb836137737b4897737c94473227d, type: 3}
+    opaque: 1
+  - cle: gomme/animations/montee
+    images:
+    - {fileID: 21300000, guid: 4b2fc340e86930849aa0629fce291d1d, type: 3}
+    - {fileID: 21300000, guid: 510c58e6420cad54998220f878df3198, type: 3}
+    - {fileID: 21300000, guid: d3c6e61925cf2ff489506b0d3c4486b0, type: 3}
+    - {fileID: 21300000, guid: 9a64e2a8454862e4c85e486c0d33a653, type: 3}
+    - {fileID: 21300000, guid: 2f63d83dc419ba842b43dc21570899a5, type: 3}
+    - {fileID: 21300000, guid: 41d39a844ec16b24f8a616c72524a947, type: 3}
+    - {fileID: 21300000, guid: 4b58e6232be558c45afd25d446bfd067, type: 3}
+    - {fileID: 21300000, guid: 7c3d097a657c37f47bed512d6ddccabb, type: 3}
+    - {fileID: 21300000, guid: be2b4a5e73c1431458afb3699b2845f7, type: 3}
+    - {fileID: 21300000, guid: 0eb6202af58ec05469b80cb3a2d0c895, type: 3}
+    - {fileID: 21300000, guid: 742832978d0da284bb6e523e2a7861b2, type: 3}
+    - {fileID: 21300000, guid: 44fd38c1622dc6348853745425e6c114, type: 3}
+    - {fileID: 21300000, guid: faa0e64a7a8bc9644bdb9aaabd6643cb, type: 3}
+    - {fileID: 21300000, guid: 5e9ba05a535a0284cb5dfe59b3a5f8ae, type: 3}
+    - {fileID: 21300000, guid: 599b4c08668fde64a851411227a6c3fa, type: 3}
+    - {fileID: 21300000, guid: 613a0ff1550d1774d8923bfcebd7f31e, type: 3}
+    - {fileID: 21300000, guid: 6bae168d0a7f8d349a9242d04c38b5a2, type: 3}
+    - {fileID: 21300000, guid: f2c23c4962080dd42a110de27e332ca6, type: 3}
+    opaque: 1
+  - cle: gomme/animations/montee_agacee
+    images:
+    - {fileID: 21300000, guid: 7f84f66f9ec24d04b8ea9b59cbf5a9fe, type: 3}
+    - {fileID: 21300000, guid: eb841ff1aeadb9e47913f98b7f9751e3, type: 3}
+    - {fileID: 21300000, guid: c95867600c8e8484dab1b7aff0f8cab9, type: 3}
+    - {fileID: 21300000, guid: 2ab7cf74bacda01409a7ae5bb8898781, type: 3}
+    - {fileID: 21300000, guid: 64c40bde84136804f98179abc73d9182, type: 3}
+    - {fileID: 21300000, guid: 88791135515f0e940884d6d2be66c6ea, type: 3}
+    - {fileID: 21300000, guid: 5a31c1d62eadffb4cad6d7ff45138ea0, type: 3}
+    - {fileID: 21300000, guid: 2ecc28378f9b79a428e79a5e15a8cc98, type: 3}
+    - {fileID: 21300000, guid: 1d45d5de1a5d3b042ab67430dcc31463, type: 3}
+    - {fileID: 21300000, guid: 62d48949aeaa13c4ebc75ce4f92c0be8, type: 3}
+    opaque: 1
+  - cle: gomme/animations/montee_enervee
+    images:
+    - {fileID: 21300000, guid: df58a16a3b760af4daf4fb8dd8c289fe, type: 3}
+    - {fileID: 21300000, guid: 8fd0ed197e6ee6b4b8a5254cf69ad97e, type: 3}
+    - {fileID: 21300000, guid: 9a7e4f4d73502e64484349e0ae0d98c9, type: 3}
+    - {fileID: 21300000, guid: 9bb48b91ddeba1646aefea5b85ad4c23, type: 3}
+    - {fileID: 21300000, guid: 77e2362781eddd645942e462aa96c9fb, type: 3}
+    - {fileID: 21300000, guid: c86af8a79b5640d47bdf7b5de427623c, type: 3}
+    - {fileID: 21300000, guid: 8673c685068e09040baf9b3a472e9a22, type: 3}
+    - {fileID: 21300000, guid: 497cae08ef93a2240a0f9acd74681914, type: 3}
+    - {fileID: 21300000, guid: 2e33a8328b9ae7a4fa7808c284fc6a89, type: 3}
+    - {fileID: 21300000, guid: f2a24faccb5d7514f8b3b2d3f54b3d68, type: 3}
+    - {fileID: 21300000, guid: 9307772c4cb611048ab660e6203f7704, type: 3}
+    - {fileID: 21300000, guid: 2bdc4419f2c27f146b05d3dea15db07e, type: 3}
+    opaque: 1
+  - cle: gomme/animations/pichenette
+    images:
+    - {fileID: 21300000, guid: fda37e2732eea1848bc0d8843336be9b, type: 3}
+    - {fileID: 21300000, guid: 88e67d7ab9e420c4082388478cc40fa0, type: 3}
+    - {fileID: 21300000, guid: 67f86f9bfe6fd04498457055e6a72454, type: 3}
+    - {fileID: 21300000, guid: 0b35cf5f674ffec4fb8f7fd6b8112955, type: 3}
+    - {fileID: 21300000, guid: 3ff740908fa32124592305c76aede334, type: 3}
+    - {fileID: 21300000, guid: 237f085ef14bf834aa916e6f346fc2ba, type: 3}
+    - {fileID: 21300000, guid: 306095b0a94dc8a4d97de50beced8bdc, type: 3}
+    - {fileID: 21300000, guid: dd3edf240ee9d574ebc362db3e4b49ac, type: 3}
+    - {fileID: 21300000, guid: d45e1b51bf2af9d4da7df6e0c305dda1, type: 3}
+    - {fileID: 21300000, guid: 226f9c3c2d35c8542b8c4d9a5d2595a8, type: 3}
+    - {fileID: 21300000, guid: 38ec373303a0c4b4dbd4531c9f334c07, type: 3}
+    - {fileID: 21300000, guid: 745e4c0fb6df5d94a9795927d2ac3f7d, type: 3}
+    - {fileID: 21300000, guid: 53401b04cf4cda6408bcf2dffd2e9e8f, type: 3}
+    - {fileID: 21300000, guid: 156fb6fd9f60d5342b35b5c825f49a0a, type: 3}
+    - {fileID: 21300000, guid: 2bd9cec0435c123459857d8015fc6220, type: 3}
+    - {fileID: 21300000, guid: b5a3cf883ef4e124796395ec5536f4a1, type: 3}
+    - {fileID: 21300000, guid: b05f4c45e6866014cb3de281bc631c3a, type: 3}
+    - {fileID: 21300000, guid: f7b33db51e8700b46ba07a1c0b064bd2, type: 3}
+    - {fileID: 21300000, guid: b0f93d69f7d07094f90979a66e9192d0, type: 3}
+    opaque: 1
+  - cle: gomme/animations/retour
+    images:
+    - {fileID: 21300000, guid: 16b136bbb88b08348910e9f7b1e21601, type: 3}
+    - {fileID: 21300000, guid: e048c4926e2f3674ea2bd32ad93d174c, type: 3}
+    - {fileID: 21300000, guid: 951ad6ce37f6a924bb4254fd8818e32e, type: 3}
+    - {fileID: 21300000, guid: e35653eb297103c4f8bed61136b9b9c6, type: 3}
+    - {fileID: 21300000, guid: eedabbf8ca70ed14e9e82effccab37d4, type: 3}
+    - {fileID: 21300000, guid: ef8295bc0781b914a856be68e36c12a1, type: 3}
+    - {fileID: 21300000, guid: 1d246478ad298fa4d95d49cb42e4b32c, type: 3}
+    - {fileID: 21300000, guid: e38abf23027795a4cac94a2c123f4c0c, type: 3}
+    - {fileID: 21300000, guid: 5dc0e04a07583724bb5f5277bb7b2c16, type: 3}
+    - {fileID: 21300000, guid: 05096c442271bed4d8f035b59eb287fc, type: 3}
+    - {fileID: 21300000, guid: 3940a6522e10ac84da50a0e4d88ee783, type: 3}
+    - {fileID: 21300000, guid: dd363f3c24a5c6b4ea732c67bef027b9, type: 3}
+    - {fileID: 21300000, guid: db26487a586b1f248a8428c5e9466137, type: 3}
+    - {fileID: 21300000, guid: 5bc2d3baf940da5458af64e78aa9ce97, type: 3}
+    - {fileID: 21300000, guid: c558aa1d050e0d640876c4f7e628aa7b, type: 3}
+    - {fileID: 21300000, guid: 3aa29398f6c65334db801776fab6cbc1, type: 3}
+    - {fileID: 21300000, guid: edefc6bd310406f4d9e4382fe74a848b, type: 3}
+    - {fileID: 21300000, guid: 2c56927521ed3d4419189a2504286e20, type: 3}
+    opaque: 1
+  - cle: gomme/animations/retour_agacee
+    images:
+    - {fileID: 21300000, guid: 770165b8d28028846919b90fe539b80a, type: 3}
+    - {fileID: 21300000, guid: d8f6178a84add0e42bdbed0e242407e0, type: 3}
+    - {fileID: 21300000, guid: 098cbb40b27d2284ebdd38e472adabb7, type: 3}
+    - {fileID: 21300000, guid: 13f4eff439e9a164cb481636e1223847, type: 3}
+    - {fileID: 21300000, guid: c1362927a2ec5e943b7a158f09ad0040, type: 3}
+    - {fileID: 21300000, guid: 411a6b14eda09c441a61391ac41bf6a0, type: 3}
+    - {fileID: 21300000, guid: d79a302b979e771408b7d21168fd697e, type: 3}
+    - {fileID: 21300000, guid: af9b5b5aa6abf5d4b80b334f95cca7fe, type: 3}
+    - {fileID: 21300000, guid: c8f625eca0c755a4099fbe50968304e9, type: 3}
+    - {fileID: 21300000, guid: 37c3eadbe835ff64ab2a403784e17b21, type: 3}
+    - {fileID: 21300000, guid: 4681772a05e04e7439a5bdc8be0ece25, type: 3}
+    - {fileID: 21300000, guid: ef2a662d75411ba4d93fbc663cccce14, type: 3}
+    - {fileID: 21300000, guid: b863977f9a0246b498ebe6ec01ccb5a3, type: 3}
+    - {fileID: 21300000, guid: bb2b9f767a69b0143a0757e0ea31ac8a, type: 3}
+    opaque: 1
   sons: []
   musique: {fileID: 0}

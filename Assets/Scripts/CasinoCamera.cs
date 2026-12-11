@@ -31,6 +31,7 @@ public class CasinoCamera : MonoBehaviour
     public string[] scenesMachines = { "Slot", "Roulette", "Blackjack" };
 
     [Header("Durées (secondes)")]
+    public float dureeHubProche = 0.25f; // entre "Jouer" et "Entraînement" (rien à voir entre les deux)
     public float dureeHub = 1.2f;       // entre deux cubes du hub (ils sont loin l'un de l'autre)
     public float dureeRapide = 0.6f;    // entre deux machines
     public float dureeTrajet = 1.8f;    // entrer dans le casino / en sortir
@@ -40,6 +41,14 @@ public class CasinoCamera : MonoBehaviour
     public string boutonValider = "P1_B1";
     public string boutonRetour = "P1_B2";
     public float deadZone = 0.5f;
+
+    // Lu par FacadeHub (le sélecteur dessiné sur la façade)
+    public int IndexHub => indexHub;
+    public int DernierePoussee { get; private set; }        // -1 gauche, +1 droite
+    public float HeurePoussee { get; private set; } = -10f;  // Time.unscaledTime
+
+    public bool ClassementDePres { get; private set; }       // B1 sur un classement : vu de plus près
+    Transform vueProche;
 
     // Où on se trouve
     bool dansCasino = false;
@@ -129,12 +138,18 @@ public class CasinoCamera : MonoBehaviour
     {
         if (dirX != 0)
         {
+            DernierePoussee = dirX;
+            HeurePoussee = Time.unscaledTime;
             int cible = Mathf.Clamp(indexHub + dirX, 0, vuesHub.Length - 1); // pas de boucle
             if (cible != indexHub)
             {
+                ClassementDePres = false;
+                bool proche = !EstClassement(indexHub) && !EstClassement(cible);
                 indexHub = cible;
-                LancerTrajet(dureeHub, vuesHub[indexHub]);
+                Sons.Jouer(Son.Clac);
+                LancerTrajet(proche ? dureeHubProche : dureeHub, vuesHub[indexHub]);
             }
+            else Sons.Jouer(Son.Refus);
             return;
         }
 
@@ -154,6 +169,16 @@ public class CasinoCamera : MonoBehaviour
             PartieEntrainement.Demarrer(reglagesEntrainement);
             EntrerDansLaSalle();
         }
+        else if (EstClassement(indexHub) && (valider || (retour && ClassementDePres)))
+        {
+            // B1 : on s'approche du classement ; B1 ou B2 : on recule
+            ClassementDePres = !ClassementDePres;
+            Transform vue = vuesHub[indexHub];
+            if (vueProche == null) vueProche = new GameObject("Vue de près").transform;
+            vueProche.SetPositionAndRotation(vue.position + vue.forward * 0.7f + vue.right * 0.35f, vue.rotation);
+            Sons.Jouer(Son.Clac);
+            LancerTrajet(0.35f, ClassementDePres ? vueProche : vue);
+        }
         else if (retour && !surJouer)
         {
             // Sur un panneau classement : retour au cube "Jouer"
@@ -162,8 +187,11 @@ public class CasinoCamera : MonoBehaviour
         }
     }
 
+    bool EstClassement(int i) => i != indexJouer && !(EntrainementPossible && i == indexEntrainement);
+
     void EntrerDansLaSalle()
     {
+        Sons.Jouer(Son.Claque);
         dansCasino = true;
         indexMachine = 0;
         LancerTrajet(dureeTrajet, vuePorte, vuesMachines[0]);
@@ -189,6 +217,7 @@ public class CasinoCamera : MonoBehaviour
             if (cible != indexMachine)
             {
                 indexMachine = cible;
+                Sons.Jouer(Son.Clac);
                 LancerTrajet(dureeRapide, vuesMachines[indexMachine]);
             }
             return;

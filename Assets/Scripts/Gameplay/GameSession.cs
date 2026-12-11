@@ -6,8 +6,37 @@ using UnityEngine.SceneManagement;
 // Pas besoin de la poser dans une scène : GameSession.Get() la crée au premier appel
 // (donc au lancement du premier mini-jeu, ce qui démarre le chrono).
 // Après la fin : écran de fin quelques secondes, puis elle se détruit pour libérer la place au joueur suivant.
+//
+// ---- STATISTIQUES DE LA PARTIE (pour l'écran de fin) -------------------------------------------------------------
+// Lisibles à tout moment, et jusqu'à la fin de l'écran de fin (ensuite GameSession.Instance redevient null) :
+//
+//   GameSession g = GameSession.Instance;      // null s'il n'y a pas de partie
+//   g.Jetons               score (négatif = dette)
+//   g.ToursJoues           tours joués, toutes machines confondues (hors roue)
+//   g.PichenettesReussies  attaques de la gomme contrées
+//   g.ElementsEffaces      attaques de la gomme réussies (carte, symbole, case de la roue, chiffre du score...)
+//   g.SerieMax             plus longue série de victoires d'affilée
+//   g.MeilleurGain         plus gros gain net en un tour (0 si jamais gagné)
+//   g.PirePerte            plus grosse perte nette en un tour, en positif : 25 = 25 jetons perdus (0 si jamais perdu)
+//   g.Rang()               place du score actuel dans le classement de la borne : 1 à 10,
+//                          11 = hors du top 10 (la borne ne donne pas plus), 0 = classement inconnu (borne hors ligne)
+//
+//   MeilleurGain et PirePerte sont mis à jour quand le tour suivant commence, et une dernière fois à la fin de la partie.
+//   Ne pas compter le nom qui vient d'être saisi : appeler Rang() AVANT la saisie, ensuite le score est dans la liste.
 public class GameSession : Partie
 {
+    public const int HorsClassement = 11;
+
+    public int Rang()
+    {
+        var liste = Anatidae.HighscoreManager.Highscores;
+        if (!Anatidae.HighscoreManager.HasFetchedHighscores) return 0;
+        int rang = 1;
+        if (liste != null)
+            foreach (var e in liste) if (e.score >= Jetons) rang++;   // à égalité, l'ancien score reste devant
+        return Jetons < 0 || rang > 10 ? HorsClassement : rang;
+    }
+
     public static GameSession Instance { get; private set; }
 
     [Header("Réglages de partie")]
@@ -171,7 +200,9 @@ public class GameSession : Partie
         string chiffres = avant.Substring(signe);
         if (chiffres.Length < 2) return;
         int i = Random.Range(1, chiffres.Length);    // jamais l'indice 0 (le premier chiffre)
+        int jetonsAvant = Jetons;
         Jetons = int.Parse(avant.Substring(0, signe) + chiffres.Remove(i, 1));
+        HorsTour(Jetons - jetonsAvant);
         Serie = 0;
         flash = $"{avant}  ->  {Jetons}";
         finFlash = Time.time + 3f;
@@ -184,6 +215,7 @@ public class GameSession : Partie
         if (!enCours) return;
         enCours = false;
         TempsRestant = 0f;
+        FermerTour();   // statistiques du dernier tour
         scoreFinal = Jetons;
         SiteStats.FinPartie(scoreFinal, Jetons <= 0);   // site du jeu : partie terminée
         finAffichee = Time.time;

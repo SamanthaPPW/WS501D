@@ -35,9 +35,10 @@ public class Gomme : MonoBehaviour
     public Sprite poseFrappe;                   // elle efface
     public Sprite poseAie;                      // pichenette reçue
 
-    public float hauteurDessin = 1.4f;          // hauteur du dessin de la créa (Assets/Art/Gomme)
+    public float hauteurDessin = 1.9f;          // hauteur du dessin de la créa (Assets/Art/Gomme)
 
     public bool Occupee { get; private set; }
+    public AnimGomme Anim { get; private set; }   // animations de la créa, null si absentes
 
     // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
     // et attend B3 (les appuis trop tôt sont ignorés). Comme GommeBlackjack.
@@ -61,7 +62,7 @@ public class Gomme : MonoBehaviour
         // Dessins de la créa (Assets/Art/Gomme), s'ils existent : ils remplacent le cube
         if (sprite == null)
         {
-            Sprite dessin = Art.Image("gomme/normale");
+            Sprite dessin = AnimGomme.Existe ? AnimGomme.Premiere : Art.Image("gomme/normale");
             if (dessin == null) dessin = Art.Image("gomme/calme");
             if (dessin != null)
             {
@@ -69,7 +70,12 @@ public class Gomme : MonoBehaviour
                 poseAlerte = Art.Image("gomme/alerte");
                 poseFrappe = Art.Image("gomme/frappe");
                 poseAie = Art.Image("gomme/aie");
-                sprite = Art.Habiller(transform, dessin, hauteurDessin);
+                if (AnimGomme.Existe)
+                {
+                    Anim = AnimGomme.Poser(transform, hauteurDessin);
+                    sprite = Anim.Rendu;
+                }
+                else sprite = Art.Habiller(transform, dessin, hauteurDessin);
                 if (bulle != null) bulle.transform.position += Vector3.up * (hauteurDessin - echelleBase.y);   // au-dessus du dessin
             }
         }
@@ -77,7 +83,7 @@ public class Gomme : MonoBehaviour
         generationVue = Partie.Active != null ? Partie.Active.GenerationGomme : 0;
         AppliquerTaille();
         Colorer(0f);
-        Pose(poseNormale);
+        Pose(poseNormale, AnimGomme.Moment.Normale);
         if (bulle != null) bulle.text = "";
     }
 
@@ -112,12 +118,12 @@ public class Gomme : MonoBehaviour
         {
             // Grosse attaque : elle annonce d'abord (le joueur a le temps de lire), puis l'alerte commence
             Dire(annonce);
-            Pose(poseNormale);
+            Pose(poseNormale, AnimGomme.Moment.Normale);
             yield return new WaitForSeconds(dureeLectureAnnonce);
             Dire("!");
         }
         else Dire(annonce ?? "!");   // ex. explosion du blackjack : la phrase s'affiche pendant l'alerte
-        Pose(poseAlerte);
+        Pose(poseAlerte, AnimGomme.Moment.Alerte);
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
         // Alerte en 2 temps NETS (lisible sans sprites) :
         //   1. préparation : mi-rouge, petit bond, "!" et 1er bip — appuyer ici = trop tôt ;
@@ -162,8 +168,9 @@ public class Gomme : MonoBehaviour
         if (contree)
         {
             Dire(Hasard(phrasesContree));
-            Pose(poseAie);
+            Pose(poseAie, AnimGomme.Moment.Aie);
             Sons.Jouer(Son.Pichenette);
+            Sons.Jouer(Son.Grimace);
             session.GommeContree();
             siContree?.Invoke();
             yield return Rebond();
@@ -178,9 +185,10 @@ public class Gomme : MonoBehaviour
         else
         {
             Dire(Hasard(tropTot ? phrasesTropTot : phrasesSabotage));
-            Pose(poseFrappe);
+            Pose(poseFrappe, AnimGomme.Moment.Frappe);
             Sons.Jouer(Son.Efface);
             siSabotage?.Invoke();
+            Sons.Jouer(Son.Rire);
             yield return Frappe();      // elle frappe d'abord, puis s'use
             session.GommeAAgi();
             AppliquerTaille();
@@ -193,9 +201,30 @@ public class Gomme : MonoBehaviour
 
         Colorer(0f);
         yield return new WaitForSeconds(0.8f);
-        Pose(poseNormale);
+        Pose(poseNormale, AnimGomme.Moment.Normale);
         Dire("");
         Occupee = false;
+    }
+
+    // Elle réagit au résultat du tour : elle rit (le joueur perd) ou enrage (il gagne). Ignoré pendant une attaque.
+    public void Reagir(bool rit)
+    {
+        if (Occupee || Partie.Active == null || Partie.Active.TailleGomme <= 0f) return;
+        Sons.Jouer(rit ? Son.Rire : Son.Grogne);
+        StartCoroutine(Reaction(rit));
+    }
+
+    IEnumerator Reaction(bool rit)
+    {
+        const float d = 0.9f;
+        for (float t = 0f; t < d; t += Time.deltaTime)
+        {
+            if (Occupee) yield break;   // une attaque commence : elle reprend la main
+            transform.localPosition = positionRepos + (rit ? Vector3.up * Mathf.Abs(Mathf.Sin(t * 14f)) * 0.18f
+                                                           : Vector3.right * Mathf.Sin(t * 60f) * 0.07f * (1f - t / d));
+            yield return null;
+        }
+        if (!Occupee) transform.localPosition = positionRepos;
     }
 
     // Pichenette : elle s'envole en tournant et retombe
@@ -206,7 +235,7 @@ public class Gomme : MonoBehaviour
         {
             float k = t / d;
             transform.localPosition = positionRepos + Vector3.up * Mathf.Sin(k * Mathf.PI) * 1.2f;
-            transform.localRotation = Quaternion.Euler(0f, 0f, k * 720f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, Anim != null && Anim.Encadree ? Mathf.Sin(k * Mathf.PI * 4f) * 15f : k * 720f);
             yield return null;
         }
         transform.localPosition = positionRepos;
@@ -234,6 +263,7 @@ public class Gomme : MonoBehaviour
 
     void Update()
     {
+        if (Anim != null && Partie.Active != null) Anim.Palier = Partie.Active.ColereGomme;   // chaque pichenette l'énerve
         if (Occupee) return;
         Partie s = Partie.Active;
         if (s == null) return;      // pas de partie : elle attend (elle n'en crée surtout pas une)
@@ -260,11 +290,18 @@ public class Gomme : MonoBehaviour
         // Au repos, elle rougit déjà selon sa colère
         Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
-        if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
+        if (Anim != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, (Anim.EnAlerte ? k : 0f) * 0.3f);   // les animations portent déjà la colère
+        else if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
         else if (rend != null) Palette.Teinter(rend, Color.Lerp(couleurNormale, couleurAlerte, k));   // sans créer de matériau
     }
 
-    void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }
+    void Pose(Sprite s, AnimGomme.Moment moment)
+    {
+        if (Anim != null) Anim.Faire(moment, s);
+        else if (sprite != null && s != null) sprite.sprite = s;
+        if (moment == AnimGomme.Moment.Frappe) EffetArt.Etoile(sprite != null ? sprite.transform : transform);
+        else if (moment == AnimGomme.Moment.Aie) EffetArt.Pichenette(sprite != null ? sprite.transform : transform);
+    }
 
     void Dire(string texte)
     {

@@ -43,9 +43,10 @@ public class GommeBlackjack : MonoBehaviour
     public Sprite poseFrappe;                   // elle efface
     public Sprite poseAie;                      // pichenette reçue
 
-    public float hauteurDessin = 2f;            // hauteur du dessin de la créa (Assets/Art/Gomme)
+    public float hauteurDessin = 2.6f;            // hauteur du dessin de la créa (Assets/Art/Gomme)
 
     public bool Occupee { get; private set; }
+    public AnimGomme Anim { get; private set; }   // animations de la créa, null si absentes
 
     // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
     // et attend B3 (les appuis trop tôt sont ignorés). AFige / ADefige : afficher / retirer l'aide.
@@ -73,7 +74,7 @@ public class GommeBlackjack : MonoBehaviour
         // Dessins de la créa (Assets/Art/Gomme), s'ils existent : ils remplacent le cube
         if (sprite == null)
         {
-            Sprite dessin = Art.Image("gomme/normale");
+            Sprite dessin = AnimGomme.Existe ? AnimGomme.Premiere : Art.Image("gomme/normale");
             if (dessin == null) dessin = Art.Image("gomme/calme");
             if (dessin != null)
             {
@@ -81,7 +82,12 @@ public class GommeBlackjack : MonoBehaviour
                 poseAlerte = Art.Image("gomme/alerte");
                 poseFrappe = Art.Image("gomme/frappe");
                 poseAie = Art.Image("gomme/aie");
-                sprite = Art.Habiller(transform, dessin, hauteurDessin);
+                if (AnimGomme.Existe)
+                {
+                    Anim = AnimGomme.Poser(transform, hauteurDessin);
+                    sprite = Anim.Rendu;
+                }
+                else sprite = Art.Habiller(transform, dessin, hauteurDessin);
             }
         }
         if (sprite == null && rend != null) Palette.Peindre(rend, couleurNormale, lueur);   // matériau partagé avec lueur
@@ -89,7 +95,7 @@ public class GommeBlackjack : MonoBehaviour
         generationVue = p != null ? p.GenerationGomme : 0;
         AppliquerTaille();
         Colorer(0f);
-        Pose(poseNormale);
+        Pose(poseNormale, AnimGomme.Moment.Normale);
         if (bulle != null) bulle.text = "";
         if (muette && bulle != null) bulle.gameObject.SetActive(false);
     }
@@ -118,7 +124,7 @@ public class GommeBlackjack : MonoBehaviour
         bool contree = false, tropTot = false;
 
         Dire(annonce ?? "...");
-        Pose(poseAlerte);
+        Pose(poseAlerte, AnimGomme.Moment.Alerte);
         Sons.Jouer(Son.Alerte);   // toujours le même son : le joueur finit par réagir à l'oreille
         while (t < duree)
         {
@@ -147,7 +153,7 @@ public class GommeBlackjack : MonoBehaviour
         if (contree)
         {
             Dire(Hasard(phrasesContree));
-            Pose(poseAie);
+            Pose(poseAie, AnimGomme.Moment.Aie);
             Sons.Jouer(Son.Pichenette);
             if (muette) Sons.Jouer(Son.Grimace);
             AGrimace?.Invoke();
@@ -165,7 +171,7 @@ public class GommeBlackjack : MonoBehaviour
         else
         {
             Dire(Hasard(tropTot ? phrasesTropTot : phrasesSabotage));
-            Pose(poseFrappe);
+            Pose(poseFrappe, AnimGomme.Moment.Frappe);
             Sons.Jouer(Son.Efface);
             siSabotage?.Invoke();
             if (muette) Sons.Jouer(Son.Rire);
@@ -182,7 +188,7 @@ public class GommeBlackjack : MonoBehaviour
 
         Colorer(0f);
         yield return new WaitForSeconds(0.8f);
-        Pose(poseNormale);
+        Pose(poseNormale, AnimGomme.Moment.Normale);
         Dire("");
         Occupee = false;
     }
@@ -195,7 +201,7 @@ public class GommeBlackjack : MonoBehaviour
         {
             float k = t / d;
             transform.localPosition = positionRepos + Vector3.up * Mathf.Sin(k * Mathf.PI) * 1.2f;
-            transform.localRotation = Quaternion.Euler(0f, 0f, k * 720f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, Anim != null && Anim.Encadree ? Mathf.Sin(k * Mathf.PI * 4f) * 15f : k * 720f);
             yield return null;
         }
         transform.localPosition = positionRepos;
@@ -260,11 +266,18 @@ public class GommeBlackjack : MonoBehaviour
         // Au repos, elle rougit déjà selon sa colère
         Partie s = Partie.Active;
         if (s != null) k = Mathf.Max(k, 0.12f * s.ColereGomme);
-        if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
+        if (Anim != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, (Anim.EnAlerte ? k : 0f) * 0.3f);   // les animations portent déjà la colère
+        else if (sprite != null) sprite.color = Color.Lerp(Color.white, couleurAlerte, k * 0.6f); // teinte le dessin sans l'écraser
         else if (rend != null) Palette.Teinter(rend, Color.Lerp(couleurNormale, couleurAlerte, k), lueur);   // sans créer de matériau
     }
 
-    void Pose(Sprite s) { if (sprite != null && s != null) sprite.sprite = s; }
+    void Pose(Sprite s, AnimGomme.Moment moment)
+    {
+        if (Anim != null) Anim.Faire(moment, s);
+        else if (sprite != null && s != null) sprite.sprite = s;
+        if (moment == AnimGomme.Moment.Frappe) EffetArt.Etoile(sprite != null ? sprite.transform : transform);
+        else if (moment == AnimGomme.Moment.Aie) EffetArt.Pichenette(sprite != null ? sprite.transform : transform);
+    }
 
     void Dire(string texte)
     {

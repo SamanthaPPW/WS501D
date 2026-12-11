@@ -152,6 +152,7 @@ public class HumeurGomme : MonoBehaviour
 
     void Update()
     {
+        if (gomme != null && gomme.Anim != null) gomme.Anim.Palier = Palier;
         Partie s = Partie.Active;
         if (accumuler && gomme != null && !gomme.Occupee && s != null && s.TailleGomme > 0f && secondesParPalier > 0f)
             Ajouter(Time.deltaTime / secondesParPalier);
@@ -203,7 +204,8 @@ public class HumeurGomme : MonoBehaviour
 
         Color couleur = Color.Lerp(p.couleur, q.couleur, k);
         Sprite dessin = dessins[Mathf.Min(Palier, dessins.Length - 1)];
-        if (gomme.sprite != null && dessin != null)
+        if (gomme.Anim != null) gomme.sprite.color = Color.white;   // les animations portent déjà l'humeur
+        else if (gomme.sprite != null && dessin != null)
         {
             gomme.poseNormale = gomme.sprite.sprite = dessin;
             gomme.sprite.color = Color.white;   // l'humeur est dans le dessin : pas de teinte

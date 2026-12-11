@@ -49,6 +49,28 @@ public abstract class Partie : MonoBehaviour
     // À ajouter à la chance d'attaque dans chaque jeu : plus elle est en colère, plus elle attaque
     public virtual float BonusChanceGomme => 0.06f * ColereGomme + (EffetTour == Effet.GommeEnragee ? 0.5f : 0f);
     float gommeDisparueA;
+
+    // --- Statistiques (pour l'écran de fin ; mode d'emploi en tête de GameSession.cs) ---
+    public int PichenettesReussies { get; private set; }
+    public int ElementsEffaces { get; private set; }
+    public int SerieMax { get; private set; }
+    public int MeilleurGain { get; private set; }
+    public int PirePerte { get; private set; }
+    int jetonsAvantTour;
+    bool tourOuvert;
+
+    // Ce que le tour a rapporté ou coûté, tout compris : connu quand le suivant commence ou quand la partie finit
+    protected void FermerTour()
+    {
+        if (!tourOuvert) return;
+        tourOuvert = false;
+        int net = Jetons - jetonsAvantTour;
+        MeilleurGain = Mathf.Max(MeilleurGain, net);
+        PirePerte = Mathf.Max(PirePerte, -net);
+    }
+
+    // Des jetons gagnés ou perdus hors d'un tour de jeu (roue, score effacé) : pas comptés dans le tour
+    protected void HorsTour(int difference) => jetonsAvantTour += difference;
     public int ToursJoues { get; private set; }             // tous jeux confondus
     // Cran de mise retenu pour toute la partie et partagé entre les jeux (évite de la régler à chaque tour)
     public int IndexMise { get; set; } = 1;
@@ -86,6 +108,9 @@ public abstract class Partie : MonoBehaviour
 
     void DebuterTour(int mise)
     {
+        FermerTour();
+        jetonsAvantTour = Jetons;
+        tourOuvert = true;
         Jetons -= mise;
         ToursJoues++;
     }
@@ -95,6 +120,7 @@ public abstract class Partie : MonoBehaviour
     {
         if (!EnCours || Jetons < montant) return false;
         Jetons -= montant;
+        HorsTour(-montant);
         return true;
     }
 
@@ -108,6 +134,7 @@ public abstract class Partie : MonoBehaviour
     public void Victoire()
     {
         Serie++;
+        SerieMax = Mathf.Max(SerieMax, Serie);
         Sons.Jouer(Son.Gain);
         ApresVictoire();
     }
@@ -229,12 +256,14 @@ public abstract class Partie : MonoBehaviour
 
     public void GommeAAgi()
     {
+        ElementsEffaces++;
         ColereGomme = 0;                // elle s'est défoulée
         Usure(usureParSabotage);
     }
 
     public void GommeContree()
     {
+        PichenettesReussies++;
         ColereGomme = Mathf.Min(colereMax, ColereGomme + 1);
         Usure(usureParPichenette);
     }

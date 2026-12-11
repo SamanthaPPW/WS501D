@@ -69,6 +69,7 @@ public class AttractMode : MonoBehaviour
     CanvasGroup groupe;
     RectTransform rtTitre, rtGomme, rtFrappe, rtInvite;
     TextMeshProUGUI txtTitre, txtOmbre, txtFrappe, txtInvite;
+    Sprite[] animCalme, animMontee, animEnervee;   // animations de la créa (Assets/Art/Gomme/Animations), null si absentes
     Image corps, eclair, imageTitre;   // imageTitre : logo de la créa (Assets/Art/UI/titre.png), s'il existe
     RectTransform[] sourcils = new RectTransform[2];
     RectTransform bouche;
@@ -200,7 +201,16 @@ public class AttractMode : MonoBehaviour
         rtGomme.anchoredPosition = pos;
         rtGomme.localRotation = Quaternion.Euler(0f, 0f, rot);
         rtGomme.localScale = Vector3.one * taille;
-        corps.color = Color.Lerp(couleurGomme, couleurColere, colere);
+        corps.color = Color.Lerp(couleurGomme, couleurColere, animCalme != null ? 0f : colere);
+        if (animCalme != null)
+        {
+            if (b >= debutTremble && b < frappe) corps.sprite = animMontee[Mathf.Min((int)(colere * animMontee.Length), animMontee.Length - 1)];
+            else
+            {
+                Sprite[] boucle = b >= frappe && b < retour ? animEnervee : animCalme;
+                corps.sprite = boucle[(int)(t * 12f) % boucle.Length];
+            }
+        }
         for (int i = 0; i < 2; i++)
             sourcils[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? -1f : 1f) * Mathf.Lerp(-14f, 28f, colere));
         bouche.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, 0f, colere));
@@ -247,7 +257,7 @@ public class AttractMode : MonoBehaviour
         groupe.blocksRaycasts = false;
         Transform r = racine.transform;
 
-        Plein("Fond", r, couleurFond);
+        Image fond = Plein("Fond", r, couleurFond);
 
         txtOmbre = Texte("Titre ombre", r, posTitre + new Vector2(10f, -10f), new Vector2(1600f, 300f), titre, 230f, Color.black);
         txtTitre = Texte("Titre", r, posTitre, new Vector2(1600f, 300f), titre, 230f, couleurTitre);
@@ -277,7 +287,11 @@ public class AttractMode : MonoBehaviour
         }
         bouche = Forme("Bouche", rtGomme, new Vector2(0f, h * 0.01f), new Vector2(h * 0.26f, h * 0.04f), sombre, null).rectTransform;
 
-        Sprite dessin = Art.Image("gomme/alerte");
+        animCalme = Art.Sequence("gomme/animations/calme");
+        animMontee = Art.Sequence("gomme/animations/montee") ?? animCalme;
+        animEnervee = Art.Sequence("gomme/animations/enervee") ?? animCalme;
+        if (animCalme != null && Art.Opaque("gomme/animations/calme")) fond.color = Color.black;   // images à fond noir : elles s'y fondent
+        Sprite dessin = animCalme != null ? animCalme[0] : Art.Image("gomme/alerte");
         if (dessin == null) dessin = Art.Image("gomme/normale");
         if (dessin != null)
         {
@@ -285,7 +299,7 @@ public class AttractMode : MonoBehaviour
             corps.sprite = dessin;
             corps.type = Image.Type.Simple;
             corps.preserveAspect = true;
-            corps.rectTransform.sizeDelta = new Vector2(h, h);
+            corps.rectTransform.sizeDelta = animCalme != null ? new Vector2(h * 1.5f, h * 1.5f) : new Vector2(h, h);
             couleurGomme = Color.white;
         }
 

@@ -7,7 +7,7 @@ using UnityEngine;
 public class CatalogueArt : ScriptableObject
 {
     [System.Serializable] public class Image { public string cle; public Sprite sprite; }
-    [System.Serializable] public class Sequence { public string cle; public Sprite[] images; }
+    [System.Serializable] public class Sequence { public string cle; public Sprite[] images; public bool opaque; }
     [System.Serializable] public class Audio { public string cle; public AudioClip clip; }
 
     public List<Image> images = new List<Image>();

@@ -12,6 +12,8 @@ public static class Art
     static Dictionary<string, Sprite> images;
     static Dictionary<string, Sprite[]> sequences;
     static Dictionary<string, AudioClip> sons;
+    static HashSet<string> opaques;
+    static Sprite blanc;
     static AudioClip musique;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -23,6 +25,7 @@ public static class Art
         images = new Dictionary<string, Sprite>();
         sequences = new Dictionary<string, Sprite[]>();
         sons = new Dictionary<string, AudioClip>();
+        opaques = new HashSet<string>();
         musique = null;
         CatalogueArt c = Resources.Load<CatalogueArt>("CatalogueArt");
         if (c == null) return;
@@ -30,7 +33,9 @@ public static class Art
         foreach (CatalogueArt.Sequence q in c.sequences)
         {
             Sprite[] valides = System.Array.FindAll(q.images, s => s != null);
-            if (valides.Length > 0) sequences[q.cle] = valides;
+            if (valides.Length == 0) continue;
+            sequences[q.cle] = valides;
+            if (q.opaque) opaques.Add(q.cle);
         }
         foreach (CatalogueArt.Audio a in c.sons) if (a.clip != null) sons[a.cle] = a.clip;
         musique = c.musique;
@@ -38,6 +43,11 @@ public static class Art
 
     public static Sprite Image(string cle) { Charger(); return images.TryGetValue(cle, out Sprite s) ? s : null; }
     public static Sprite[] Sequence(string cle) { Charger(); return sequences.TryGetValue(cle, out Sprite[] s) ? s : null; }
+    // Vrai si les images de cette animation n'ont pas de transparence
+    public static bool Opaque(string cle) { Charger(); return opaques.Contains(cle); }
+    // Un carré blanc uni, à teinter
+    public static Sprite Blanc => blanc != null ? blanc : blanc = Sprite.Create(Texture2D.whiteTexture,
+        new Rect(0f, 0f, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height), new Vector2(0.5f, 0.5f), 100f);
     public static AudioClip Son(string cle) { Charger(); return sons.TryGetValue(cle, out AudioClip s) ? s : null; }
     public static AudioClip FichierMusique { get { Charger(); return musique; } }
 
