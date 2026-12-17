@@ -16,6 +16,8 @@ public class HUDCasino : MonoBehaviour
 
     public Transform cameraJeu;
     public TMP_Text texteChronoPartie, texteSolde, texteMultiplicateur, texteChauffe, texteEffet, panneau;
+    public TMP_Text texteObjectif;             // le but du moment, en titre sous la barre du haut
+    public PanneauBoutons boutons;             // les 6 boutons de la borne, avec l'action de chacun
     public Image jaugeChauffe, flash;
     public RectTransform blocResultat;
     public Image[] eclatResultat;
@@ -90,6 +92,20 @@ public class HUDCasino : MonoBehaviour
             texteEffet.text = e == GameSession.Effet.Aucun ? ""
                 : $"<color={(GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A")}>{GameSession.NomEffet(e)} ({s.ToursEffet} s)</color>";
         }
+    }
+
+    // Pastille de bouton bien visible pour le bandeau du bas : fond doré, lettre sombre, puis l'action
+    public static string Bouton(string bouton, string action) =>
+        $"<mark=#F2CC4EFF><color=#2A0A0E><b> {bouton} </b></color></mark> <b>{action}</b>";
+
+    public void Boutons(string b1 = null, string b2 = null, string b3 = null)
+    {
+        if (boutons != null) boutons.Afficher(b1, b2, b3);
+    }
+
+    public void Objectif(string texte)
+    {
+        if (texteObjectif != null) texteObjectif.text = texte;
     }
 
     // ---------- Résultat ----------

@@ -134,15 +134,26 @@ public static class BuildSlotScene
         s.texteChauffe = TexteUI("Explication chauffe", sous.transform, new Vector2(0f, 0f), new Vector2(0.6f, 1f), new Vector2(285f, 0f), new Vector2(-590f, 0f), 26, creme, TextAlignmentOptions.Left);
         s.texteEffet = TexteUI("Effet roue", sous.transform, new Vector2(0.6f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-40f, 0f), 24, creme, TextAlignmentOptions.Right);
 
+
+        // --- Objectif en titre, juste sous les barres : ce qu'il faut faire MAINTENANT ---
+        Image bandeauObjectif = Panneau("Bandeau objectif", racine, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(0f, 84f), new Color(0.03f, 0.02f, 0.02f, 0.75f));
+        s.texteObjectif = TexteUI("Objectif", bandeauObjectif.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-40f, 0f), 56, dore, TextAlignmentOptions.Center);
+        s.texteObjectif.fontStyle = FontStyles.Bold;
+
         // --- Panneau CIBLE dans la marge gauche (cadre doré) ---
         Image bord = Panneau("Cible", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 40f), new Vector2(300f, 260f), dore * 0.85f);
         Image fondCible = Panneau("Fond cible", bord.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
         s.texteCible = TexteUI("Texte cible", fondCible.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20f, -20f), 40, creme, TextAlignmentOptions.Center);
 
         // --- Bandeau du bas : consignes (2 lignes) ---
-        Image bandeau = Panneau("Bandeau aide", racine, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 110f), fondUI);
-        TextMeshProUGUI aide = TexteUI("Aide", bandeau.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-40f, 0f), 34, creme, TextAlignmentOptions.Center);
+        // Bandeau des boutons plus grand et plus visible : fond bordeaux, liseré doré, texte plus gros
+        Image bandeau = Panneau("Bandeau aide", racine, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 150f), new Color(0.30f, 0.03f, 0.05f, 1f));
+        Panneau("Liseré", bandeau.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 5f), dore);
+        TextMeshProUGUI aide = TexteUI("Aide", bandeau.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-40f, -10f), 40, creme, TextAlignmentOptions.Center);
         s.info = aide;
+        aide.rectTransform.offsetMin = new Vector2(30f, 0f);      // le texte à gauche, les boutons à droite
+        aide.rectTransform.offsetMax = new Vector2(-590f, -10f);
+        s.boutons = CreerPanneauBoutons(bandeau.transform);
 
         // --- Résultat : étoile (2 carrés tournés) + bandeau sombre + UN mot géant, et le chiffre en dessous ---
         RectTransform res = new GameObject("Résultat", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -172,6 +183,33 @@ public static class BuildSlotScene
     // ---------- Outils ----------
 
     // Image d'interface. Ancres égales : pos/taille en pixels de référence. Ancres étirées : taille = marge ajoutée.
+    // Les 6 boutons de la borne (2 rangées de 3), à droite du bandeau du bas : chaque case porte son action
+    static PanneauBoutons CreerPanneauBoutons(Transform bandeau)
+    {
+        RectTransform zone = new GameObject("Boutons de la borne", typeof(RectTransform)).GetComponent<RectTransform>();
+        zone.SetParent(bandeau, false);
+        zone.anchorMin = zone.anchorMax = new Vector2(1f, 0.5f);
+        zone.pivot = new Vector2(1f, 0.5f);
+        zone.anchoredPosition = new Vector2(-30f, -3f);
+        zone.sizeDelta = new Vector2(3 * 180f - 10f, 2 * 62f - 8f);
+        PanneauBoutons p = zone.gameObject.AddComponent<PanneauBoutons>();
+        Sprite arrondi = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        for (int i = 0; i < 6; i++)
+        {
+            Image f = Panneau("B" + (i + 1), zone, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                              new Vector2((i % 3) * 180f, -(i / 3) * 62f), new Vector2(170f, 54f), new Color(1f, 1f, 1f, 0.1f));
+            if (arrondi != null) { f.sprite = arrondi; f.type = Image.Type.Sliced; }
+            p.fonds[i] = f;
+            TextMeshProUGUI t = TexteUI("Action", f.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-10f, -6f), 26, Color.black, TextAlignmentOptions.Center);
+            t.fontStyle = FontStyles.Bold;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 14f;
+            t.fontSizeMax = 26f;
+            p.textes[i] = t;
+        }
+        return p;
+    }
+
     static Image Panneau(string nom, Transform parent, Vector2 ancreMin, Vector2 ancreMax, Vector2 pivot, Vector2 pos, Vector2 taille, Color couleur)
     {
         GameObject go = new GameObject(nom, typeof(RectTransform));

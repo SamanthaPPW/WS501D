@@ -33,6 +33,8 @@ public partial class SlotMachine : MonoBehaviour
     [Header("HUD façon blackjack (rempli par le constructeur de scène ; tout est optionnel)")]
     public Transform cameraJeu;                            // pour le tremblement
     public TMP_Text texteChronoPartie, texteSolde, texteMultiplicateur, texteChauffe, texteEffet, texteCible;
+    public TMP_Text texteObjectif;             // le but du moment, en titre sous la barre du haut
+    public PanneauBoutons boutons;             // les 6 boutons de la borne, avec l'action de chacun
     public Image jaugeChauffe, flash;
     public RectTransform blocResultat;                     // mot géant + étoile + chiffre
     public Image[] eclatResultat;
@@ -48,7 +50,10 @@ public partial class SlotMachine : MonoBehaviour
 
     [Header("Équilibrage")]
     public int[] mises = { 1, 5, 10, 25 };
-    public float vitesseBase = 5f;             // symboles par seconde
+    public float vitesseDepart = 3.5f;         // symboles par seconde au 1er tour (renommé : l'ancienne valeur de la scène est ignorée)
+    // Aide à la visée : un appui un peu en retard (temps de réaction) ou un peu en avance se cale quand même sur la cible.
+    // Elle diminue quand la machine chauffe, pour garder du défi aux bons joueurs (0,5 = aucune aide).
+    public float aimantRetard = 1.0f, aimantAvance = 0.6f, aimantMini = 0.5f;
     public float accelChauffe = 0.7f;          // + vitesse par cran de chauffe
     public float vitesseMaxi = 11f;            // au-delà, même un bon joueur ne vise plus (équilibrage simulé)
 
@@ -208,8 +213,10 @@ public partial class SlotMachine : MonoBehaviour
     {
         int m = mises[indexMise];
         string pasAssez = session.Jetons < m ? "  <color=#FF5050>(à crédit)</color>" : "";
-        info.text = $"CIBLE : <b>[ {Couleur(Cible)} ]</b> (3 touches x{gain3Touches[indexCible]:0.#})   MISE : <b>{m}</b>{pasAssez}   {session.TexteChaleur(NomMachine)}\n" +
-                    "<size=75%>Gauche/Droite : cible   Haut/Bas : mise   B1 : lancer   B2 : partir</size>";
+        Objectif("CHOISIS TA CIBLE, PUIS LANCE !");
+        info.text = $"Cible : {Couleur(Cible)}  (3 touches x{gain3Touches[indexCible]:0.#})     Mise : <b>{m}</b>{pasAssez}\n" +
+                    "<size=75%>Joystick : gauche/droite = cible, haut/bas = mise</size>";
+        Boutons("LANCER", "PARTIR");
     }
 
     // ---------- ROTATION ----------
@@ -223,10 +230,12 @@ public partial class SlotMachine : MonoBehaviour
 
         session.Chauffer(NomMachine);
         float chaleur = session.Chaleur(NomMachine);
-        vitesse = Mathf.Min(vitesseMaxi, vitesseBase + accelChauffe * (chaleur - 1f));
+        vitesse = Mathf.Min(vitesseMaxi, vitesseDepart + accelChauffe * Mathf.Max(0f, chaleur - 1f));
         if (Entrainement) vitesse *= entrainement.facteurVitesse;
         TutoArret();
-        info.text = $"Arrête les rouleaux sur {Couleur(Cible)} !  (B1)\n<size=75%>B3 : pichenette quand la gomme tremble</size>";
+        Objectif($"ALIGNE 3 × {Couleur(Cible)} SUR LA LIGNE DORÉE !");
+        info.text = $"STOP quand {Couleur(Cible)} passe sur la ligne dorée\n<size=75%>La gomme tremble ? PICHENETTE !</size>";
+        Boutons("STOP", null, "PICHENETTE");
         Surbrillance(0);
 
         attaqueCeTour = false;
@@ -308,7 +317,7 @@ public partial class SlotMachine : MonoBehaviour
         if (Appui(boutonA))
         {
             int r = prochainRouleau;
-            positions[r] = Mathf.Round(positions[r]) % bandes[r].Count; // se cale sur le symbole le plus proche
+            positions[r] = Caler(r, positions[r]);
             arretes[r] = true;
             prochainRouleau++;
             bool touche = Symbole(r, 0) == Cible;
@@ -321,6 +330,31 @@ public partial class SlotMachine : MonoBehaviour
         AfficherRouleaux();
     }
 
+    // Se cale sur la cible si elle vient de passer (appui un peu tard) ou va arriver (un peu tôt), sinon sur le symbole le plus proche
+    float Caler(int r, float p)
+    {
+        List<string> b = bandes[r];
+        int n = b.Count;
+        float k = Mathf.Clamp01((session.Chaleur(NomMachine) - 1f) / Mathf.Max(1f, session.chauffeMax - 1f));
+        float retard = Mathf.Lerp(aimantRetard, aimantMini, k), avance = Mathf.Lerp(aimantAvance, aimantMini, k);
+        for (int i = 0; i < n; i++)
+        {
+            if (b[i] != Cible) continue;   // une cible effacée par la gomme n'attire plus rien
+            if (Mathf.Repeat(p - i, n) <= retard || Mathf.Repeat(i - p, n) <= avance) return i;
+        }
+        return Mathf.Round(p) % n;
+    }
+
+    void Boutons(string b1 = null, string b2 = null, string b3 = null)
+    {
+        if (boutons != null) boutons.Afficher(b1, b2, b3);
+    }
+
+    void Objectif(string texte)
+    {
+        if (texteObjectif != null) texteObjectif.text = texte;
+    }
+
     // Plus de décalage : le résultat tombe dès que le 3e rouleau est arrêté
     void FinRotation() => StartCoroutine(Resultat());
 
@@ -329,6 +363,7 @@ public partial class SlotMachine : MonoBehaviour
     IEnumerator Resultat()
     {
         etat = Etat.Resultat;
+        Boutons();   // pendant le résultat, aucun bouton ne sert
         Surbrillance(-1);
         // Si la gomme est en pleine attaque, on attend qu'elle ait fini (elle peut encore effacer un 7)
         while (gomme != null && gomme.Occupee) yield return null;
@@ -490,7 +525,9 @@ public partial class SlotMachine : MonoBehaviour
         yield return Tutoriel.Attendre();
         while (true)
         {
-            info.text = $"<b>{gainEnJeu}</b> en jeu\n<size=75%>B1 : QUITTE OU DOUBLE   B2 : encaisser</size>";
+            Objectif("QUITTE OU DOUBLE ?");
+            info.text = $"<b>{gainEnJeu}</b> en jeu : tu doubles ou tu encaisses ?";
+            Boutons("DOUBLER", "ENCAISSER");
             yield return null;
             while (!Appui(boutonA) && !Appui(boutonB) && !TempsEcoule)
             {
@@ -545,7 +582,9 @@ public partial class SlotMachine : MonoBehaviour
         float largeur = largeurZoneDouble / Mathf.Pow(1.6f, nbDoubles);
         float centre = Random.Range(-0.5f + largeur / 2f, 0.5f - largeur / 2f);
         PlacerZone(centre, largeur);
-        info.text = "B1 dans le vert !";
+        Objectif("ARRÊTE LE CURSEUR DANS LE VERT !");
+        info.text = "STOP quand le curseur est dans le vert !";
+        Boutons("STOP");
         TutoBarre();
         yield return Tutoriel.Attendre();
 
