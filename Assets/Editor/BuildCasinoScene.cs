@@ -63,6 +63,9 @@ public static class BuildCasinoScene
         casinoCam.vuesMachines = vuesMachines;
         casinoCam.scenesMachines = (string[])machines.Clone();
 
+        // QR code du site sur la façade et l'écran de fin (Assets/Art/UI/qrcode.png) : texte réglable dans l'Inspector
+        new GameObject("QR code").AddComponent<QrCodeHub>();
+
         // Sauvegarde de la scène
         PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score, attract mode
         EditorSceneManager.MarkSceneDirty(scene);

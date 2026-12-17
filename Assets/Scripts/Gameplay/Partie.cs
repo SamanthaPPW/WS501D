@@ -69,7 +69,7 @@ public abstract class Partie : MonoBehaviour
         PirePerte = Mathf.Max(PirePerte, -net);
     }
 
-    // Des jetons gagnés ou perdus hors d'un tour de jeu (roue, score effacé) : pas comptés dans le tour
+    // Des jetons gagnés ou perdus hors d'un tour de jeu (ex. score effacé) : pas comptés dans le tour
     protected void HorsTour(int difference) => jetonsAvantTour += difference;
     public int ToursJoues { get; private set; }             // tous jeux confondus
     // Cran de mise retenu pour toute la partie et partagé entre les jeux (évite de la régler à chaque tour)
@@ -184,7 +184,7 @@ public abstract class Partie : MonoBehaviour
     {
         switch (e)
         {
-            case Effet.Jackpot: return "JACKPOT : gains x2";
+            case Effet.Jackpot: return "GAINS DOUBLÉS : chaque gain x2";   // pas "JACKPOT" : c'est la case x10 de la roue
             case Effet.Taxe: return "TAXE : la gomme prend la moitié des gains";
             case Effet.SerieProtegee: return "SÉRIE PROTÉGÉE : perdre ne casse pas la série";
             case Effet.SerieBloquee: return "SÉRIE BLOQUÉE : multiplicateur figé à x1";

@@ -5,9 +5,10 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 
-// Scène de la roue des bonus, dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
+// Scène de la roue mixte (jetons et effets), dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
 // Appelé par le menu "Tools > Construire la scène Roulette" (BuildMiniJeuxScenes).
-// La roue elle-même (parts, anneau doré, pointeur) est créée par Roulette.cs au lancement.
+// La roue elle-même (parts, anneau doré, pointeur) est créée par Roulette.cs au lancement ; ses cases et leurs tailles
+// sont dans l'Inspector de l'objet "Roulette" (une régénération remet les valeurs par défaut de Roulette.cs).
 public static class BuildRouletteScene
 {
     const string cheminScene = "Assets/Scenes/Roulette.unity";
@@ -63,6 +64,11 @@ public static class BuildRouletteScene
         centre.transform.position = new Vector3(0f, 0.3f, 0f);
         r.centre = centre.transform;
 
+        // --- La mise : une tablette à gauche de la roue, avec sa pile de jetons ---
+        Cube("Tablette (bord)", new Vector3(-5.2f, -3.3f, -0.4f), new Vector3(2.4f, 0.12f, 1f), dore * 0.7f);
+        Cube("Tablette", new Vector3(-5.2f, -3.23f, -0.4f), new Vector3(2.2f, 0.06f, 0.9f), bordeaux);
+        r.pileMise = CreerPileMise(new Vector3(-5.2f, -3.2f, -0.4f));
+
         // --- La gomme, posée à droite de la roue, avec sa bulle ---
         r.gomme = CreerGomme(new Vector3(4.6f, -1.6f, -0.6f));
 
@@ -109,7 +115,7 @@ public static class BuildRouletteScene
         h.texteChauffe = TexteUI("Explication chauffe", sous.transform, new Vector2(0f, 0f), new Vector2(0.6f, 1f), new Vector2(285f, 0f), new Vector2(-590f, 0f), 26, creme, TextAlignmentOptions.Left);
         h.texteEffet = TexteUI("Effet roue", sous.transform, new Vector2(0.6f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-40f, 0f), 24, creme, TextAlignmentOptions.Right);
 
-        // --- Panneau à gauche : prix de la roue, ou effet en cours et son compte à rebours ---
+        // --- Panneau à gauche : mise choisie, ou effet en cours et son compte à rebours ---
         Image bord = Panneau("Panneau effet", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 40f), new Vector2(320f, 300f), dore * 0.85f);
         Image fond = Panneau("Fond panneau", bord.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
         h.panneau = TexteUI("Texte panneau", fond.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20f, -20f), 40, creme, TextAlignmentOptions.Center);
@@ -178,6 +184,22 @@ public static class BuildRouletteScene
         t.richText = true;
         t.raycastTarget = false;
         return t;
+    }
+
+    // Même pile que le blackjack, plus petite : 25 jetons de mise = 9 jetons dessinés
+    static PileJetons CreerPileMise(Vector3 position)
+    {
+        PileJetons p = new GameObject("Pile mise").AddComponent<PileJetons>();
+        p.transform.position = position;
+        p.unite = 3;
+        p.jetonsParColonne = 12;
+        p.colonnesMax = 3;
+        p.alignerAGauche = false;
+        p.margeEtiquette = 0.5f;
+        p.etiquette = Texte("Étiquette mise", position + new Vector3(0f, 0.5f, 0f), new Vector2(2.6f, 0.7f), "", creme);
+        p.etiquette.fontSizeMax = 4f;
+        p.etiquette.fontStyle = FontStyles.Bold;
+        return p;
     }
 
     static Gomme CreerGomme(Vector3 position)

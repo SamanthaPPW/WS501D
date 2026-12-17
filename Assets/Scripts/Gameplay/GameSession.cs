@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 //
 //   GameSession g = GameSession.Instance;      // null s'il n'y a pas de partie
 //   g.Jetons               score (négatif = dette)
-//   g.ToursJoues           tours joués, toutes machines confondues (hors roue)
+//   g.ToursJoues           tours joués, toutes machines confondues (roue comprise)
 //   g.PichenettesReussies  attaques de la gomme contrées
 //   g.ElementsEffaces      attaques de la gomme réussies (carte, symbole, case de la roue, chiffre du score...)
 //   g.SerieMax             plus longue série de victoires d'affilée
@@ -50,6 +50,8 @@ public class GameSession : Partie
     public override float BonusChanceGomme => base.BonusChanceGomme + GameConfig.BonusChance;
 
     float finAffichee = -1f;
+    // Vrai pendant l'écran de fin (avant la destruction de la session) : le QR code s'y affiche en petit
+    public bool EcranFin => !enCours && finAffichee >= 0f;
     int scoreFinal;
     GUIStyle style, styleGros;
 

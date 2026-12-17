@@ -5,33 +5,68 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Effet = GameSession.Effet;
 
-// La roue des bonus (scène "Roulette"), version adresse :
-//   - Prix fixe en jetons (retour sur investissement : on paie pour tenter un bonus).
-//   - B1 l'arrête net (réflexe). Elle tourne plus vite à chaque lancer dans la partie.
-//   - Moitié bonus, moitié malus en surface ; le Jackpot est la case la plus fine.
-//   - L'effet dure des SECONDES (20 s), sur toutes les machines, avec un compte à rebours.
-//   - Pendant qu'on vise, la gomme peut effacer le Jackpot (il devient une Taxe). B3 = pichenette.
-//   - Sur un bonus : UN seul quitte ou double, à l'adresse (case x2, roue plus rapide) : 40 s ou malus.
-//   - Un seul effet à la fois : tant qu'il dure, la roue est fermée.
-// Commandes : B1 = lancer / arrêter / quitte ou double, B2 = garder le bonus / partir.
+// La roue MIXTE (scène "Roulette") : des jetons et des effets, à l'adresse.
+//   MISE  : Haut/Bas = mise, B1 = lancer, B2 = partir. Dette permise, comme au blackjack et à la machine à sous.
+//   VISÉE : B1 arrête la roue net. Elle tourne plus vite à chaque lancer dans la partie.
+//   CASES : jetons (x2, x3) et JACKPOT x10, très fin : la mise est rendue, multipliée ;
+//           PERDU : la mise est perdue ;
+//           effets de 20 s sur toutes les machines : bonus = mise rendue + effet, malus = mise perdue + effet.
+//           Réglables dans l'Inspector (tableau "cases"). Plus ça paie, plus c'est fin.
+//   SÉRIE : le multiplicateur ne s'applique qu'au gain net, comme au blackjack (mise 10, x3, série x2 : 10 + 20 x 2).
+//   QUITTE OU DOUBLE, une seule fois (case x2, roue plus rapide) : sur des jetons, le gain double ou tout est perdu ;
+//           sur un bonus, 40 s, ou le malus correspondant (et la mise est perdue).
+//   GOMME : pendant qu'on vise, elle peut effacer le JACKPOT (il devient PERDU). B3 = pichenette.
+//   Un seul effet à la fois : tant qu'il dure, la roue est fermée.
+// Équilibrage simulé : Docs/audit/sim/sim_roue.py (mêmes chiffres à tenir à jour des deux côtés).
 // Entraînement : roue ralentie et tutoriel pas à pas (RouletteTutoriel.cs).
 public partial class Roulette : MonoBehaviour
 {
     enum Etat { Pret, Vise, Choix, ViseDouble, Fini }
+
+    public enum TypeCase { Jetons, Jackpot, Perdu, Effet }
+
+    [System.Serializable]
+    public class CaseRoue
+    {
+        public TypeCase type;
+        [Tooltip("Cases Jetons et Jackpot : ce que rend la case, mise comprise (2 = x2)")]
+        public float gain;
+        [Tooltip("Cases Effet : l'effet donné")]
+        public Effet effet;
+        [Tooltip("Taille en degrés (le total est ramené à 360° tout seul)")]
+        [Range(1f, 120f)] public float taille;
+
+        public bool EstGain => type == TypeCase.Jetons || type == TypeCase.Jackpot;
+    }
+
+    static CaseRoue CaseJetons(float gain, float taille) => new CaseRoue { type = TypeCase.Jetons, gain = gain, taille = taille };
+    static CaseRoue CaseJackpot(float gain, float taille) => new CaseRoue { type = TypeCase.Jackpot, gain = gain, taille = taille };
+    static CaseRoue CasePerdu(float taille) => new CaseRoue { type = TypeCase.Perdu, taille = taille };
+    static CaseRoue CaseEffet(Effet e, float taille) => new CaseRoue { type = TypeCase.Effet, effet = e, taille = taille };
 
     [Header("Références (remplies par Tools > Construire la scène Roulette)")]
     public Transform centre;
     public TMP_Text info;                       // consignes (bandeau du bas si le HUD existe)
     public HUDCasino hud;                       // HUD façon blackjack (optionnel)
     public Gomme gomme;
-    public Transform jauge;             // inutilisée, cachée au lancement
+    public PileJetons pileMise;                 // la mise, posée à gauche de la roue (optionnelle)
 
     [Header("Entrées")]
     public string boutonA = "P1_B1";
     public string boutonB = "P1_B2";
 
+    [Header("Mise")]
+    public int[] mises = { 1, 5, 10, 25 };      // mêmes crans que la machine à sous (cran partagé)
+
+    [Header("Cases, dans le sens horaire")]
+    public CaseRoue[] cases =
+    {
+        CasePerdu(31f), CaseJackpot(10f, 4f), CasePerdu(31f), CaseEffet(Effet.Jackpot, 22f), CaseEffet(Effet.Taxe, 26f),
+        CaseJetons(2f, 24f), CaseEffet(Effet.Museliere, 22f), CasePerdu(31f), CaseJetons(3f, 18f), CaseEffet(Effet.DoublePeine, 26f),
+        CaseEffet(Effet.SerieProtegee, 22f), CasePerdu(31f), CaseJetons(2f, 24f), CaseEffet(Effet.GommeEnragee, 26f), CaseEffet(Effet.Assurance, 22f),
+    };
+
     [Header("Réglages")]
-    public int prix = 10;
     public float secondesDeBase = 20f;          // durée de l'effet gagné
     public float rayon = 2.2f;                  // milieu des cases
     public float epaisseurCases = 1.4f;         // largeur de l'anneau des cases
@@ -39,33 +74,40 @@ public partial class Roulette : MonoBehaviour
     public float accelParLancer = 1.2f;         // x1.2 à chaque lancer suivant dans la partie
     public float vitesseRoueMax = 300f;
     public float accelParDouble = 1.3f;         // la roue tourne x1.3 plus vite pendant le quitte ou double
-    public float[] anglesQuitteOuDouble = { 70f };   // un seul quitte ou double (taille de la case x2)
+    public float tailleCaseDouble = 36f;        // taille de la case x2 du quitte ou double, en degrés
     public float chanceGomme = 0.5f;
+    public float dureeResultat = 1.8f;          // résultat à l'écran (jetons, perdu)
+    public float dureeResultatEffet = 2.5f;     // ... plus long pour lire un effet
 
-    // Cases dans l'ordre du sens horaire, avec leur taille en degrés (total 360)
-    static readonly Effet[] effets = { Effet.Jackpot, Effet.Taxe, Effet.Museliere, Effet.DoublePeine,
-                                       Effet.SerieProtegee, Effet.GommeEnragee, Effet.Assurance };
-    static readonly float[] angles = { 20f, 60f, 50f, 60f, 55f, 60f, 55f };   // bonus 180°, malus 180°
-
-    static readonly Color couleurBonus = new Color(0.95f, 0.8f, 0.3f), couleurMalus = new Color(0.55f, 0.05f, 0.05f),
+    // Une couleur par sorte de case : or et orange = jetons, vert = bonus, rouge = malus, noir = perdu
+    static readonly Color couleurGain = new Color(0.95f, 0.8f, 0.3f), couleurGrosGain = new Color(1f, 0.52f, 0.08f),
+                          couleurJackpot = new Color(1f, 0.96f, 0.6f), couleurBonus = new Color(0.04f, 0.36f, 0.12f),
+                          couleurMalus = new Color(0.8f, 0.02f, 0.05f), couleurPerdu = new Color(0.03f, 0.03f, 0.04f),
                           couleurEfface = new Color(0.5f, 0.5f, 0.5f);
+    const float LueurJackpot = 0.5f;
 
     Etat etat = Etat.Pret;
-    GameObject[] cubes = new GameObject[0];
-    TextMeshPro[] etiquettes;
-    Effet[] effetsTour;                 // effets de ce lancer (la gomme peut en changer un)
+    Habillage vue;                      // les cases affichées en ce moment
     float[] anglesTour;
     float angleRoue;                    // rotation actuelle de la roue (sens trigo, degrés)
     float vitesseTour;
-    Effet bonusEnJeu;
-    float secondesEnJeu;
-    int nbDoubles;
     Partie session;                     // vraie partie ou entraînement (choisi dans le hub)
+
+    // Le lancer en cours
+    int indexMise;
+    int miseSurTable;                   // payée, pas encore réglée
+    bool jackpotEfface;                 // par la gomme, pour ce lancer
+    CaseRoue caseEnJeu;                 // case gagnée, en attente du choix (garder / quitte ou double)
+    int gainEnJeu;                      // jetons gagnés en plus de la mise (série comprise)
+    float secondesEnJeu;                // durée du bonus gagné
+    bool doubleFait;
 
     // Lancers de la partie en cours (la roue accélère) ; remis à zéro pour un nouveau joueur
     static Partie sessionMemo;
     static int lancersPartie;
     float VitesseLancer => Entrainement ? vitesseRoue * entrainement.facteurVitesse : Mathf.Min(vitesseRoueMax, vitesseRoue * Mathf.Pow(accelParLancer, lancersPartie));
+
+    readonly Manette manette = new Manette();
 
     void Start()
     {
@@ -78,9 +120,8 @@ public partial class Roulette : MonoBehaviour
             hud.chiffreResultat.fontSizeMax = 64f;
         }
         if (sessionMemo != session) { sessionMemo = session; lancersPartie = 0; }
-        if (jauge != null) jauge.gameObject.SetActive(false);
+        indexMise = Mathf.Clamp(session.IndexMise, 0, mises.Length - 1);
         CreerPointeur();
-        HabillageEffets();
         AfficherAccueil();
         DebutEntrainement();
     }
@@ -103,16 +144,10 @@ public partial class Roulette : MonoBehaviour
         switch (etat)
         {
             case Etat.Pret:
-                TexteAccueil();   // compte à rebours en direct, puis réouverture
                 if (Appui(boutonB)) { Retour(); return; }
-                if (Appui(boutonA) && !(session.RoueOuverte && session.PeutCommencerTour)) Sons.Jouer(Son.Refus);
-                else if (Appui(boutonA))
-                {
-                    RechargerSiBesoin();
-                    if (!session.Payer(prix)) { info.text = $"Il faut {prix} jetons !"; Sons.Jouer(Son.Refus); return; }
-                    JetonsVolants.Miser(this, centre.position + Vector3.back, prix);
-                    LancerVisee();
-                }
+                if (session.RoueOuverte) ChangerMise(manette.Pas().y);
+                TexteAccueil();   // compte à rebours en direct, puis réouverture
+                if (Appui(boutonA)) Lancer();
                 break;
 
             case Etat.Vise:
@@ -127,74 +162,99 @@ public partial class Roulette : MonoBehaviour
                 break;
 
             case Etat.Choix:
-                if (Appui(boutonB) || TempsEcoule)   // chrono écoulé : gardé d'office
-                {
-                    Sons.Jouer(Son.Claque);
-                    session.DonnerEffet(bonusEnJeu, secondesEnJeu);
-                    info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color>\npendant {secondesEnJeu:0} s sur toutes les machines. Fonce !";
-                    StartCoroutine(RetourAccueil(bonusEnJeu));
-                }
-                else if (Appui(boutonA) && nbDoubles < anglesQuitteOuDouble.Length)
-                {
-                    if (hud != null) hud.MasquerResultat();
-                    HabillageDouble();
-                    vitesseTour = Mathf.Min(vitesseRoueMax, VitesseLancer * Mathf.Pow(accelParDouble, nbDoubles + 1));
-                    etat = Etat.ViseDouble;
-                    info.text = "Arrête-la sur <b>x2</b> !  (B1)";
-                    TutoViseDouble();
-                }
+                bool b1 = Appui(boutonA);
+                if (Appui(boutonB) || TempsEcoule || (b1 && doubleFait)) Garder();   // chrono écoulé : gardé d'office
+                else if (b1) LancerDouble();
                 break;
         }
     }
 
     int caseVue = -1;
 
+    // ---------- Mise ----------
+
+    void ChangerMise(int cran)
+    {
+        if (cran == 0) return;
+        int avant = mises[indexMise];
+        session.IndexMise = indexMise = Mathf.Clamp(indexMise + cran, 0, mises.Length - 1);
+        int difference = mises[indexMise] - avant;
+        // Les jetons partent sur la table, ou en reviennent (avec leur son)
+        if (difference > 0) JetonsVolants.Miser(this, PointMise, difference);
+        else if (difference < 0) JetonsVolants.Gagner(this, PointMise, -difference);
+        else Sons.Jouer(Son.Refus);
+    }
+
+    // D'où partent les jetons : le haut de la pile de mise, et le milieu de la roue
+    Vector3 PointMise => pileMise != null ? pileMise.Sommet + Vector3.back * 0.3f : PointRoue;
+    Vector3 PointRoue => centre.position + Vector3.back;
+
+    void AfficherPile(int montant, string note = "")
+    {
+        if (pileMise != null) pileMise.Afficher(montant, montant > 0 ? $"MISE {montant}{note}" : "");
+    }
+
     void AfficherAccueil()
     {
         etat = Etat.Pret;
-        HabillageEffets();
-        accueilVu = null;
+        HabillageCases();
+        accueilAJour = false;
         TexteAccueil();
     }
 
-    string accueilVu;   // n'est réécrit que si quelque chose change (il était recalculé à chaque image)
+    bool accueilAJour;   // les textes ne sont réécrits que si quelque chose change
+    (Effet, int, bool, int, bool) accueilVu;
 
     void TexteAccueil()
     {
-        string etatVu = (int)session.EffetTour + "/" + session.ToursEffet + "/" + session.RoueOuverte;
-        if (etatVu == accueilVu) return;
+        int mise = mises[indexMise];
+        bool credit = session.Jetons < mise;
+        var etatVu = (session.EffetTour, session.ToursEffet, session.RoueOuverte, indexMise, credit);
+        if (accueilAJour && etatVu == accueilVu) return;
+        accueilAJour = true;
         accueilVu = etatVu;
+
+        Effet e = session.EffetTour;
         if (hud != null && hud.panneau != null)
-        {
-            Effet e = session.EffetTour;
             hud.panneau.text = e == Effet.Aucun
-                ? $"ROUE\n<size=160%><color=#F2CC4E>{prix}</color></size>\n<size=70%>jetons le lancer</size>"
+                ? $"MISE\n<size=160%><color=#F2CC4E>{mise}</color></size>\n<size=70%>Haut / Bas</size>"
                 : $"EFFET\n<size=110%><color={(GameSession.EstBonus(e) ? "#66FF66" : "#FF5A5A")}>{NomLong(e)}</color></size>\n<size=180%>{session.ToursEffet} s</size>";
-        }
         if (!session.RoueOuverte)
+        {
+            AfficherPile(0);
             info.text = $"La gomme dort sur la roue... encore <b>{session.ToursEffet} s</b>\n<size=75%>Profite de ton effet sur les autres machines !   B2 : partir</size>";
-        else
-            info.text = $"ROUE DE LA GOMME : <b>{prix} jetons</b> - effet de {secondesDeBase:0} s sur toutes les machines\n" +
-                        "<size=75%>B1 : lancer, puis B1 pour l'arrêter   B2 : partir</size>";
+            return;
+        }
+        AfficherPile(mise, credit ? "\n<size=70%><color=#FF5050>à crédit</color></size>" : "");
+        info.text = $"MISE : <b>{mise}</b>{(credit ? "  <color=#FF5050>(à crédit)</color>" : "")}   Plus la case est fine, plus elle paie !\n" +
+                    "<size=75%>Haut/Bas : mise   B1 : lancer, puis B1 pour l'arrêter   B2 : partir</size>";
     }
 
     // ---------- Visée ----------
 
-    void LancerVisee()
+    void Lancer()
     {
+        int mise = mises[indexMise];
+        // Dette autorisée : le solde peut passer sous zéro. Refusé si la roue est fermée ou le chrono écoulé.
+        if (!session.RoueOuverte || !session.MiserADette(mise)) { Sons.Jouer(Son.Refus); return; }
+        if (session is GameSession) GameSession.RetenirFin(this, true);   // tout de suite, sans attendre Update
+        miseSurTable = mise;
+        AfficherPile(mise);
+        JetonsVolants.Miser(this, PointMise, mise);
+
         if (hud != null) hud.MasquerResultat();
-        nbDoubles = 0;
+        doubleFait = jackpotEfface = false;
         vitesseTour = VitesseLancer;
         lancersPartie++;
         etat = Etat.Vise;
-        info.text = "Arrête-la au bon moment !  (B1)\n<size=75%>B3 : pichenette si la gomme tremble</size>";
+        info.text = "Arrête-la sur une case <color=#F2CC4E>dorée</color> !  (B1)\n<size=75%>B3 : pichenette si la gomme tremble</size>";
 
         TutoVise();
 
         // La gomme vise le Jackpot pendant que tu vises
         float chance = chanceGomme + session.BonusChanceGomme;
         if (Entrainement) chance = lancersPartie < 2 ? 0f : PremiereAttaqueAFaire ? 1f : chance * entrainement.facteurChanceAttaque;
-        if (gomme != null && Random.value < chance)
+        if (gomme != null && vue.jackpot != null && Random.value < chance)
             StartCoroutine(GommeEffaceJackpot());
     }
 
@@ -205,25 +265,32 @@ public partial class Roulette : MonoBehaviour
         PreparerAttaqueEntrainement();
         gomme.Attaquer(() =>
         {
-            int j = System.Array.IndexOf(effetsTour, Effet.Jackpot);
-            if (j < 0) return;
-            effetsTour[j] = Effet.Taxe;
-            foreach (Renderer r in cubes[j].GetComponentsInChildren<Renderer>())
-                if (r.GetComponent<TextMeshPro>() == null) Palette.Peindre(r, couleurEfface);
-            etiquettes[j].text = "---";
-            etiquettes[j].color = Color.white;
+            jackpotEfface = true;
+            Palette.Peindre(vue.jackpot, couleurEfface);
+            vue.texteJackpot.text = "PERDU";
+            vue.texteJackpot.color = Color.white;
             FlashGomme(1f);
             TutoEfface();
         }, () => FlashGomme(0.6f), null, Entrainement ? entrainement.facteurAlerteGomme : 1f);
     }
 
     // La gomme a frappé, ou vient d'être contrée : flash rose et secousse
-    void FlashGomme(float force)
+    void FlashGomme(float force) => Secouer(new Color(1f, 0.62f, 0.85f, 0.35f), force);
+
+    void Secouer(Color flash, float tremblement)
     {
         if (hud == null) return;
-        hud.LancerFlash(new Color(1f, 0.62f, 0.85f, 0.35f));
-        hud.Trembler(force);
+        hud.LancerFlash(flash);
+        hud.Trembler(tremblement);
     }
+
+    void Resultat(string mot, Color couleur, string chiffre, bool fort)
+    {
+        if (hud != null) hud.AfficherResultat(mot, couleur, chiffre, fort);
+    }
+
+    static readonly Color flashOr = new Color(1f, 0.82f, 0.3f, 0.6f), flashVert = new Color(0.4f, 1f, 0.5f, 0.45f),
+                          flashRouge = new Color(1f, 0.1f, 0.1f, 0.5f);
 
     IEnumerator Arret()
     {
@@ -235,109 +302,176 @@ public partial class Roulette : MonoBehaviour
         while (gomme != null && gomme.Occupee) yield return null;
 
         int i = CaseSousPointeur();
-        Clignoter(i);
-        yield return new WaitForSeconds(0.6f);
+        yield return Clignoter(i);
 
-        if (!double_) ResultatPremierLancer(effetsTour[i]);
-        else ResultatDouble(i == 0);
+        if (double_) ResultatDouble(i == 0);
+        else ResultatLancer(cases[i]);
     }
 
-    void ResultatPremierLancer(Effet e)
+    // ---------- Résultat ----------
+
+    void ResultatLancer(CaseRoue c)
     {
-        if (GameSession.EstBonus(e))
+        if (c.type == TypeCase.Perdu || (c.type == TypeCase.Jackpot && jackpotEfface))
         {
-            bonusEnJeu = e;
-            secondesEnJeu = secondesDeBase;
-            if (e == Effet.Jackpot) Sons.Jouer(Son.Fanfare);
-            if (gomme != null) gomme.Reagir(false);
-            if (hud != null)
-            {
-                bool jackpot = e == Effet.Jackpot;
-                hud.AfficherResultat(jackpot ? "JACKPOT !" : "BONUS !", HUDCasino.Or, NomLong(e), jackpot);
-                hud.LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
-                hud.Trembler(jackpot ? 1.8f : 1f);
-            }
-            StartCoroutine(BonusGagne(e));
+            int mise = miseSurTable;
+            PerdreMise();
+            if (gomme != null) gomme.Reagir(true);
+            Resultat("PERDU", HUDCasino.Rouge, $"-{mise}", false);
+            Secouer(flashRouge, 0.8f);
+            info.text = c.type == TypeCase.Jackpot ? "La gomme avait effacé le JACKPOT. Hihi." : "Perdu. Hihi.";
+            StartCoroutine(FinDuLancer(Effet.Aucun));
+        }
+        else if (c.type == TypeCase.Effet && !GameSession.EstBonus(c.effet))
+            Malus("MALUS...", c.effet, secondesDeBase, false);
+        else
+            StartCoroutine(Gagne(c));
+    }
+
+    // La mise est perdue : la série casse (Defaite joue aussi le son), la gomme ramasse les jetons
+    void PerdreMise()
+    {
+        session.Defaite(miseSurTable);
+        JetonsVolants.Perdre(this, PointMise, gomme != null ? gomme.transform.position : PointRoue, miseSurTable);
+        miseSurTable = 0;
+        AfficherPile(0);
+    }
+
+    // Case rouge, ou bonus raté au quitte ou double : mise perdue, PUIS l'effet (la Double peine ne compte pas pour ce lancer)
+    void Malus(string mot, Effet malus, float secondes, bool rate)
+    {
+        int mise = miseSurTable;
+        PerdreMise();
+        session.DonnerEffet(malus, secondes);
+        if (rate) Sons.Jouer(Son.Bust);
+        if (gomme != null) gomme.Reagir(true);
+        Resultat(mot, HUDCasino.Rouge, $"{NomLong(malus)}   -{mise}", rate);
+        Secouer(flashRouge, rate ? 1.5f : 0.8f);
+        info.text = $"<color=#FF5555>{GameSession.NomEffet(malus)}</color>\npendant {secondes:0} s, et ta mise est perdue. Hihi.";
+        StartCoroutine(FinDuLancer(malus));
+    }
+
+    // Jetons ou bonus : rien n'est encore encaissé, le joueur choisit (garder, ou quitte ou double)
+    IEnumerator Gagne(CaseRoue c)
+    {
+        caseEnJeu = c;
+        bool jackpot = c.type == TypeCase.Jackpot;
+        if (c.EstGain)
+        {
+            // La mise revient telle quelle ; seul le gain net est multiplié par la série
+            gainEnJeu = session.GainAvecEffets(Mathf.RoundToInt(miseSurTable * (c.gain - 1f)) * session.Multiplicateur);
+            Resultat(jackpot ? "JACKPOT !" : NomCase(c) + " !", HUDCasino.Or, $"+{gainEnJeu}", jackpot);
         }
         else
         {
-            session.DonnerEffet(e, secondesDeBase);
-            Sons.Jouer(Son.Perte);
-            if (gomme != null) gomme.Reagir(true);
-            if (hud != null)
-            {
-                hud.AfficherResultat("MALUS...", HUDCasino.Rouge, NomLong(e), false);
-                hud.LancerFlash(new Color(1f, 0.1f, 0.1f, 0.5f));
-                hud.Trembler(0.8f);
-            }
-            info.text = $"<color=#FF5555>{GameSession.NomEffet(e)}</color>\npendant {secondesDeBase:0} s. Hihi.";
-            StartCoroutine(RetourAccueil(e));
+            secondesEnJeu = secondesDeBase;
+            Resultat("BONUS !", HUDCasino.Vert, NomLong(c.effet), false);
         }
-    }
+        if (jackpot) Sons.Jouer(Son.Fanfare);
+        if (gomme != null) gomme.Reagir(false);
+        Secouer(c.EstGain ? flashOr : flashVert, jackpot ? 1.8f : 1f);
 
-    // Entraînement : le résultat reste visible un instant, puis le tutoriel ; en vraie partie, tout de suite
-    IEnumerator BonusGagne(Effet e)
-    {
+        // Entraînement : le résultat reste visible un instant, puis le tutoriel ; en vraie partie, tout de suite
         if (Entrainement)
         {
             yield return new WaitForSeconds(1.2f);
-            TutoEffet(e);
-            TutoDouble();
+            if (!c.EstGain) TutoEffet(c.effet);
+            TutoDouble(c);
             yield return Tutoriel.Attendre();
         }
-        ProposerDouble();
+        Proposer();
     }
 
-    void ProposerDouble()
+    void Proposer()
     {
         etat = Etat.Choix;
         Sons.Jouer(Son.Gain);
-        string suite = nbDoubles < anglesQuitteOuDouble.Length
-            ? $"B1 : QUITTE OU DOUBLE ({secondesEnJeu * 2:0} s ou malus)   B2 : garder"
-            : "B2 : garder (maximum atteint)";
-        info.text = $"<color=#66FF66>{GameSession.NomEffet(bonusEnJeu)}</color> pendant <b>{secondesEnJeu:0} s</b>\n<size=75%>{suite}</size>";
+        bool jetons = caseEnJeu.EstGain;
+        string quoi = jetons ? $"<color=#F2CC4E><b>+{gainEnJeu}</b> jetons</color>"
+                             : $"<color=#66FF66>{GameSession.NomEffet(caseEnJeu.effet)}</color> pendant <b>{secondesEnJeu:0} s</b>";
+        string suite = doubleFait ? (jetons ? "B1 ou B2 : encaisser" : "B1 ou B2 : garder")
+                     : jetons ? $"B1 : QUITTE OU DOUBLE (+{gainEnJeu * 2} ou tout perdu)   B2 : encaisser"
+                     : $"B1 : QUITTE OU DOUBLE ({secondesEnJeu * 2:0} s, ou malus et mise perdue)   B2 : garder";
+        info.text = $"{quoi}\n<size=75%>{suite}</size>";
+    }
+
+    void Garder()
+    {
+        Sons.Jouer(Son.Claque);
+        int mise = miseSurTable;
+        JetonsVolants.Gagner(this, PointMise, mise);   // la mise revient dans tous les cas
+        miseSurTable = 0;
+        AfficherPile(0);
+        if (caseEnJeu.EstGain)
+        {
+            session.Encaisser(mise + gainEnJeu);
+            session.Victoire();                        // série + son
+            JetonsVolants.Gagner(this, PointRoue, gainEnJeu);
+            Resultat("ENCAISSÉ", HUDCasino.Or, $"+{gainEnJeu}", false);
+            info.text = $"<color=#F2CC4E>+{gainEnJeu} jetons</color>" +
+                        (session.Multiplicateur > 1 ? $"\n<size=75%>série x{session.Multiplicateur} au prochain gain</size>" : "");
+            StartCoroutine(FinDuLancer(Effet.Aucun));
+        }
+        else
+        {
+            session.Encaisser(mise);                   // ni gagné ni perdu : la série ne bouge pas
+            session.DonnerEffet(caseEnJeu.effet, secondesEnJeu);
+            info.text = $"<color=#66FF66>{GameSession.NomEffet(caseEnJeu.effet)}</color>\npendant {secondesEnJeu:0} s sur toutes les machines, mise rendue. Fonce !";
+            StartCoroutine(FinDuLancer(caseEnJeu.effet));
+        }
+    }
+
+    // ---------- Quitte ou double ----------
+
+    void LancerDouble()
+    {
+        if (hud != null) hud.MasquerResultat();
+        HabillageDouble();
+        vitesseTour = Mathf.Min(vitesseRoueMax, vitesseTour * accelParDouble);
+        etat = Etat.ViseDouble;
+        info.text = "Arrête-la sur <b>x2</b> !  (B1)";
+        TutoViseDouble();
     }
 
     void ResultatDouble(bool surX2)
     {
+        bool jetons = caseEnJeu.EstGain;
         if (surX2)
         {
-            secondesEnJeu *= 2;
-            nbDoubles++;
+            doubleFait = true;
+            gainEnJeu *= 2;
+            secondesEnJeu *= 2f;
             Sons.Jouer(Son.Fanfare);
             if (gomme != null) gomme.Reagir(false);
-            if (hud != null)
-            {
-                hud.AfficherResultat("DOUBLÉ !", HUDCasino.Or, $"{secondesEnJeu:0} s", true);
-                hud.LancerFlash(new Color(1f, 0.82f, 0.3f, 0.6f));
-                hud.Trembler(1.3f);
-            }
-            ProposerDouble();
+            Resultat("DOUBLÉ !", HUDCasino.Or, jetons ? $"+{gainEnJeu}" : $"{secondesEnJeu:0} s", true);
+            Secouer(flashOr, 1.3f);
+            Proposer();
         }
+        else if (!jetons)
+            Malus("RATÉ !", GameSession.Miroir(caseEnJeu.effet), secondesEnJeu, true);
         else
         {
-            Effet malus = GameSession.Miroir(bonusEnJeu);
-            session.DonnerEffet(malus, secondesEnJeu);
+            int mise = miseSurTable;
+            PerdreMise();
             Sons.Jouer(Son.Bust);
             if (gomme != null) gomme.Reagir(true);
-            if (hud != null)
-            {
-                hud.AfficherResultat("RATÉ !", HUDCasino.Rouge, NomLong(malus), true);
-                hud.LancerFlash(new Color(1f, 0.1f, 0.1f, 0.6f));
-                hud.Trembler(1.5f);
-            }
-            info.text = $"<color=#FF5555>RATÉ ! {GameSession.NomEffet(malus)}</color>\npendant {secondesEnJeu:0} s.";
-            StartCoroutine(RetourAccueil(malus));
+            Resultat("TOUT PERDU !", HUDCasino.Rouge, $"-{mise}", true);
+            Secouer(flashRouge, 1.5f);
+            info.text = $"<color=#FF5555>Raté !</color> Les {gainEnJeu} jetons s'envolent, et ta mise avec.";
+            StartCoroutine(FinDuLancer(Effet.Aucun));
         }
     }
 
-    // e : l'effet qui vient d'être donné
-    IEnumerator RetourAccueil(Effet e)
+    // ---------- Fin du lancer ----------
+
+    // e : l'effet qui vient d'être donné (Aucun : jetons ou perdu)
+    IEnumerator FinDuLancer(Effet e)
     {
         etat = Etat.Fini;
-        yield return new WaitForSeconds(2.5f);
+        yield return new WaitForSeconds(e == Effet.Aucun ? dureeResultat : dureeResultatEffet);
         TutoEffet(e);
-        TutoPartout();
+        if (e != Effet.Aucun) TutoPartout();
+        TutoEntreDeuxLancers();
         yield return Tutoriel.Attendre();
         if (hud != null) hud.MasquerResultat();
         AfficherAccueil();
@@ -370,94 +504,131 @@ public partial class Roulette : MonoBehaviour
 
     // ---------- Visuel provisoire ----------
 
-    void HabillageEffets()
+    // Les cases de jeu (tableau "cases" de l'Inspector), ramenées à 360° en tout
+    void HabillageCases()
     {
-        effetsTour = (Effet[])effets.Clone();
-        anglesTour = (float[])angles.Clone();
-        string[] noms = new string[effetsTour.Length];
-        Color[] couleurs = new Color[effetsTour.Length];
-        for (int i = 0; i < effetsTour.Length; i++)
+        int n = cases.Length;
+        string[] noms = new string[n];
+        Color[] couleurs = new Color[n];
+        anglesTour = new float[n];
+        float total = 0f;
+        for (int i = 0; i < n; i++) total += Mathf.Max(0.1f, cases[i].taille);
+        int jackpot = -1;
+        for (int i = 0; i < n; i++)
         {
-            noms[i] = NomCourt(effetsTour[i]);
-            couleurs[i] = GameSession.EstBonus(effetsTour[i]) ? couleurBonus : couleurMalus;
+            anglesTour[i] = Mathf.Max(0.1f, cases[i].taille) * 360f / total;
+            noms[i] = NomCase(cases[i]);
+            couleurs[i] = CouleurCase(cases[i]);
+            if (jackpot < 0 && cases[i].type == TypeCase.Jackpot) jackpot = i;
         }
-        ConstruireCases(noms, couleurs);
+        Montrer(ref vueCases, noms, couleurs, jackpot);
+        // Remise à neuf : la gomme a pu effacer le Jackpot
+        if (jackpot < 0) return;
+        Palette.Peindre(vue.jackpot, couleurJackpot, LueurJackpot);
+        vue.texteJackpot.text = noms[jackpot];
+        vue.texteJackpot.color = couleurJackpot;
     }
 
-    // Quitte ou double : une case x2 (de plus en plus fine), le reste MALUS
+    // Quitte ou double : une case x2, le reste raté
     void HabillageDouble()
     {
-        float a = anglesQuitteOuDouble[Mathf.Min(nbDoubles, anglesQuitteOuDouble.Length - 1)];
-        anglesTour = new[] { a, 360f - a };
-        ConstruireCases(new[] { "x2", "MALUS" }, new[] { couleurBonus, couleurMalus });
+        anglesTour = new[] { tailleCaseDouble, 360f - tailleCaseDouble };
+        Montrer(ref vueDouble, new[] { "x2", "" }, new[] { couleurGain, couleurPerdu }, -1);
+        vue.textes[1].text = caseEnJeu.EstGain ? "PERDU" : "MALUS";
     }
 
-    // Les deux habillages (effets, quitte ou double) sont construits une seule fois, puis montrés à tour de rôle
+    // Les deux habillages (cases, quitte ou double) sont construits une seule fois, puis montrés à tour de rôle
     class Habillage
     {
         public GameObject racine;
-        public GameObject[] cases;
         public TextMeshPro[] textes;
+        public Color[] couleurs;
+        public Renderer jackpot;            // la case du Jackpot, à part : la gomme peut l'effacer (null s'il n'y en a pas)
+        public TextMeshPro texteJackpot;
     }
-    readonly Dictionary<int, Habillage> habillages = new Dictionary<int, Habillage>();
+    Habillage vueCases, vueDouble;
 
-    void ConstruireCases(string[] noms, Color[] couleurs)
+    void Montrer(ref Habillage h, string[] noms, Color[] couleurs, int jackpot)
     {
-        int cle = noms.Length * 1000 + Mathf.RoundToInt(anglesTour[0]);
-        foreach (KeyValuePair<int, Habillage> autre in habillages) autre.Value.racine.SetActive(autre.Key == cle);
-        if (!habillages.TryGetValue(cle, out Habillage h)) habillages[cle] = h = Construire(noms, couleurs);
-        cubes = h.cases;
-        etiquettes = h.textes;
-        for (int i = 0; i < noms.Length; i++)   // remise à neuf : la gomme a pu effacer une case
-        {
-            cubes[i].SetActive(true);
-            Palette.Peindre(cubes[i].GetComponent<Renderer>(), couleurs[i]);
-            etiquettes[i].text = noms[i];
-            etiquettes[i].color = couleurs[i] == couleurBonus ? new Color(0.12f, 0.05f, 0.06f) : Color.white;
-        }
+        if (h == null) h = Construire(noms, couleurs, jackpot);
+        vue = h;
+        if (vueCases != null) vueCases.racine.SetActive(vueCases == h);
+        if (vueDouble != null) vueDouble.racine.SetActive(vueDouble == h);
     }
 
-    Habillage Construire(string[] noms, Color[] couleurs)
+    Habillage Construire(string[] noms, Color[] couleurs, int jackpot)
     {
-        Habillage h = new Habillage { racine = new GameObject("Cases"), cases = new GameObject[noms.Length], textes = new TextMeshPro[noms.Length] };
+        Habillage h = new Habillage { racine = new GameObject("Cases"), textes = new TextMeshPro[noms.Length], couleurs = couleurs };
         h.racine.transform.SetParent(centre, false);
         float r0 = rayon - epaisseurCases / 2f, r1 = rayon + epaisseurCases / 2f;
 
-        CombineInstance[] traits = new CombineInstance[noms.Length];
+        // Les cases d'une même couleur ne font qu'un seul objet (un seul dessin par couleur sur la borne)
+        Dictionary<Color, List<CombineInstance>> formes = new Dictionary<Color, List<CombineInstance>>();
+        List<CombineInstance> traits = new List<CombineInstance>();
         float debut = 0f;
         for (int i = 0; i < noms.Length; i++)
         {
             float a = anglesTour[i];
-            // Une part de roue d'un seul tenant (pas de coupure à l'intérieur d'une case)
-            GameObject part = h.cases[i] = Secteur("Case " + noms[i].Replace("\n", " "), h.racine.transform, r0, r1, debut, debut + a, couleurs[i], 0f);
-
+            if (i == jackpot)
+                // Dépasse sur le cercle doré et passe devant les séparations : fine, mais bien visible
+                h.jackpot = Secteur("Case JACKPOT", h.racine.transform, r0, r1 + 0.18f, debut, debut + a, couleurs[i], -0.02f).GetComponent<Renderer>();
+            else
+            {
+                if (!formes.TryGetValue(couleurs[i], out List<CombineInstance> l)) formes[couleurs[i]] = l = new List<CombineInstance>();
+                l.Add(Forme(MeshSecteur("Case", r0, r1, debut, debut + a, 0f)));
+            }
             // Fine séparation sombre au début de la case
-            traits[i].mesh = MeshSecteur("Séparation", r0, r1, debut - 0.6f, debut + 0.6f, -0.01f);
-            traits[i].transform = Matrix4x4.identity;
+            traits.Add(Forme(MeshSecteur("Séparation", r0, r1, debut - 0.4f, debut + 0.4f, -0.01f)));
 
             float mid = (debut + a / 2f) * Mathf.Deg2Rad;
-            GameObject t = new GameObject("Etiquette");
-            t.transform.SetParent(part.transform, false);
-            t.transform.localPosition = new Vector3(Mathf.Sin(mid) * rayon, Mathf.Cos(mid) * rayon, -0.03f);
+            float r = i == jackpot ? r1 + 0.36f : rayon + 0.12f;   // Jackpot : trop fin pour un texte, il est écrit au-dessus
+            GameObject t = new GameObject("Étiquette");
+            t.transform.SetParent(h.racine.transform, false);
+            t.transform.localPosition = new Vector3(Mathf.Sin(mid) * r, Mathf.Cos(mid) * r, -0.03f);
             t.transform.localRotation = Quaternion.Euler(0f, 0f, -mid * Mathf.Rad2Deg);
             TextMeshPro tmp = t.AddComponent<TextMeshPro>();
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.6f, 2f * rayon * Mathf.Sin(a * Mathf.Deg2Rad / 2f)), epaisseurCases * 0.85f);
+            tmp.rectTransform.sizeDelta = i == jackpot ? new Vector2(1f, 0.36f)
+                : new Vector2(Mathf.Max(0.6f, 2f * rayon * Mathf.Sin(Mathf.Min(180f, a) * Mathf.Deg2Rad / 2f) * 0.88f), epaisseurCases * 0.85f);
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 0.3f;
-            tmp.fontSizeMax = 3f;
+            tmp.fontSizeMax = 3.4f;
+            tmp.fontStyle = FontStyles.Bold;
             tmp.isTextObjectScaleStatic = true;
+            tmp.text = noms[i];
+            tmp.color = couleurs[i].grayscale > 0.45f ? new Color(0.12f, 0.05f, 0.06f) : Color.white;   // lisible sur sa case
             h.textes[i] = tmp;
+            if (i == jackpot) h.texteJackpot = tmp;
 
             debut += a;
         }
-        // Toutes les séparations en un seul objet
-        Mesh fusion = new Mesh { name = "Séparations" };
-        fusion.CombineMeshes(traits);
-        foreach (CombineInstance t in traits) Destroy(t.mesh);
-        Objet("Séparations", h.racine.transform, fusion, new Color(0.06f, 0.03f, 0.04f));
+        foreach (KeyValuePair<Color, List<CombineInstance>> f in formes) Objet("Cases", h.racine.transform, Fusionner(f.Value), f.Key);
+        Objet("Séparations", h.racine.transform, Fusionner(traits), new Color(0.06f, 0.03f, 0.04f));
         return h;
     }
+
+    static CombineInstance Forme(Mesh m) => new CombineInstance { mesh = m, transform = Matrix4x4.identity };
+
+    static Mesh Fusionner(List<CombineInstance> formes)
+    {
+        Mesh m = new Mesh { name = "Cases" };
+        m.CombineMeshes(formes.ToArray());
+        foreach (CombineInstance f in formes) Destroy(f.mesh);
+        return m;
+    }
+
+    static Color CouleurCase(CaseRoue c)
+    {
+        switch (c.type)
+        {
+            case TypeCase.Jetons: return c.gain >= 3f ? couleurGrosGain : couleurGain;
+            case TypeCase.Jackpot: return couleurJackpot;
+            case TypeCase.Perdu: return couleurPerdu;
+            default: return GameSession.EstBonus(c.effet) ? couleurBonus : couleurMalus;
+        }
+    }
+
+    static string NomCase(CaseRoue c) => c.EstGain ? $"x{c.gain:0.#}" : c.type == TypeCase.Perdu ? "PERDU" : NomCourt(c.effet);
 
     // Part d'anneau entre les rayons r0 et r1, de a0 à a1 degrés (sens horaire depuis le haut), face à la caméra
     static GameObject Secteur(string nom, Transform parent, float r0, float r1, float a0, float a1, Color couleur, float z) =>
@@ -501,21 +672,20 @@ public partial class Roulette : MonoBehaviour
         return m;
     }
 
-    // Fait clignoter brièvement la case gagnante (on la cache/montre)
-    void Clignoter(int i)
+    // La case gagnante clignote : une part claire posée dessus, montrée / cachée
+    IEnumerator Clignoter(int i)
     {
-        StartCoroutine(RoutineClignote(cubes[i]));
-    }
-
-    IEnumerator RoutineClignote(GameObject c)
-    {
-        for (int k = 0; k < 4; k++)
+        float debut = 0f;
+        for (int k = 0; k < i; k++) debut += anglesTour[k];
+        Color clair = Color.Lerp(vue.couleurs[i], Color.white, 0.6f);
+        GameObject eclat = Secteur("Éclat", centre, rayon - epaisseurCases / 2f, rayon + epaisseurCases / 2f, debut, debut + anglesTour[i], clair, -0.025f);
+        for (int k = 0; k < 6; k++)
         {
-            if (c == null) yield break;
-            c.SetActive(k % 2 == 1);
+            eclat.SetActive(k % 2 == 0);
             yield return new WaitForSeconds(0.1f);
         }
-        if (c != null) c.SetActive(true);
+        Destroy(eclat.GetComponent<MeshFilter>().sharedMesh);
+        Destroy(eclat);
     }
 
     void CreerPointeur()
@@ -543,15 +713,16 @@ public partial class Roulette : MonoBehaviour
     }
 
     // Sur une seule ligne
-    static string NomLong(Effet e) => NomCourt(e).Replace("JACK\n", "JACK").Replace("-\n", "").Replace("\n", " ");
+    static string NomLong(Effet e) => NomCourt(e).Replace("-\n", "").Replace("\n", " ");
 
     static string NomCourt(Effet e)
     {
         switch (e)
         {
-            case Effet.Jackpot: return "JACK\nPOT";
+            case Effet.Jackpot: return "GAINS\nDOUBLÉS";   // l'EFFET ; le JACKPOT x10 est une case de jetons
             case Effet.Taxe: return "TAXE";
             case Effet.SerieProtegee: return "SÉRIE\nPROT.";
+            case Effet.SerieBloquee: return "SÉRIE\nBLOQUÉE";
             case Effet.Assurance: return "ASSU-\nRANCE";
             case Effet.DoublePeine: return "DOUBLE\nPEINE";
             case Effet.Museliere: return "MUSE-\nLIÈRE";

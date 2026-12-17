@@ -131,6 +131,16 @@ Les fonds : sombres et peu contrastés, des textes passent par-dessus.
 | Fichier | Taille | Où |
 |---|---|---|
 | `titre.png` | 1400 x 400 | logo CASI-NO!, dans la démonstration (après 20 s sans jouer) |
+| `qrcode.png` | 1024 x 1024 | QR code du site : sur la façade du hub (en bas à droite, au-dessus du panneau B1) et, en plus petit, sous le score de l'écran de fin. Le jeu ajoute le cadre et le texte. |
+
+Le QR code doit rester **scannable par un téléphone devant la borne** :
+
+- **carré, noir sur blanc**, sans logo au milieu, sans couleur, sans transparence ;
+- **garder la marge blanche** autour du code (4 carrés de large, comme le générateur la donne) ;
+- carrés bien nets : l'exporter au plus grand (1024 x 1024 ; 512 x 512 minimum), sans flou ni lissage. Le jeu l'importe sans filtre ni compression ;
+- pour changer l'adresse : regénérer l'image et écraser `qrcode.png`, puis le **scanner sur l'écran de la borne** avant de livrer.
+
+Sans ce fichier, le hub et l'écran de fin n'affichent pas de QR code.
 
 ## Sons (`Sons/`)
 

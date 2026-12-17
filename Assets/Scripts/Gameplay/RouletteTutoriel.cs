@@ -1,10 +1,11 @@
 using UnityEngine;
 using Effet = Partie.Effet;
 
-// Roue des bonus en entraînement : roue ralentie et tutoriel pas à pas (système commun : Tutoriel.cs).
+// Roue mixte en entraînement : roue ralentie et tutoriel pas à pas (système commun : Tutoriel.cs).
 // Une idée par écran, une seule fois par entraînement, au moment où la mécanique arrive :
-//   but, bonus / malus, lancer → viser → l'effet gagné (un écran par effet) → quitte ou double →
-//   effets sur toutes les machines, roue fermée → la gomme qui efface le Jackpot, la pichenette.
+//   but, cases de jetons, cases d'effets, mise → viser → les cases fines (2e lancer) →
+//   série, quitte ou double (jetons, puis bonus) → l'effet gagné (un écran par effet), effets partout, roue fermée →
+//   la gomme qui efface le Jackpot, la pichenette → la dette.
 public partial class Roulette
 {
     [Header("Entraînement : rythme ralenti, tutoriel pas à pas")]
@@ -40,27 +41,26 @@ public partial class Roulette
     {
         if (!Entrainement) return;
         Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
-        Tuto("but", "LA ROUE", "Ici on ne gagne pas de jetons : on gagne un <b>EFFET</b>\nqui change les règles sur <b>toutes les machines</b>.",
-             T("ROUE", tutoOr), Picto.Fleche, T("EFFET", tutoCyan));
-        Tuto("cases", "BONUS OU MALUS", "Case <b>dorée</b> : bonus.   Case <b>rouge</b> : malus.\nLa plus fine est la meilleure : le <b>JACKPOT</b>.",
-             Picto.CarteSpeciale(couleurBonus, "+"), T("BONUS", tutoVert), T(" "), Picto.CarteSpeciale(tutoRouge, "-"), T("MALUS", tutoRouge));
-        Tuto("lancer", "LANCER", $"Un lancer coûte <b>{prix} jetons</b>.\n<b>B1</b> : la roue part.",
-             Picto.Jetons, T($"-{prix}", tutoRouge), Picto.Fleche, Picto.Bouton(1));
+        Tuto("but", "LA ROUE", "Arrête-la : tu gagnes des <b>jetons</b>,\nou un <b>effet</b> sur <b>toutes les machines</b>.",
+             T("ROUE", tutoOr), Picto.Fleche, Picto.Jetons, T("ou", tutoCyan), T("EFFET", tutoVert));
+        Tuto("jetons", "CASES DE JETONS", "<b>Dorée</b> : ta mise est multipliée.\n<b>Noire</b> : ta mise est <b>perdue</b>.",
+             Picto.CarteSpeciale(couleurGain, "x2"), Picto.CarteSpeciale(couleurGrosGain, "x3"), Picto.CarteSpeciale(couleurJackpot, "x10"), T(" "), CartePerdu);
+        Tuto("effets", "CASES D'EFFETS", "<b>Verte</b> : un bonus, et ta mise est <b>rendue</b>.\n<b>Rouge</b> : un malus, et ta mise est <b>perdue</b>.",
+             Picto.CarteSpeciale(tutoVert, "+"), T("BONUS", tutoVert), T(" "), Picto.CarteSpeciale(tutoRouge, "-"), T("MALUS", tutoRouge));
+        Tuto("mise", "LA MISE", "<b>▲ ▼</b> : combien tu mises.\n<b>B1</b> : lance la roue.",
+             Picto.Joystick("▲\n\n▼"), Picto.Fleche, Picto.Jetons, T(" "), Picto.Bouton(1));
     }
 
-    // Jetons fictifs épuisés : on en redonne (la roue, elle, n'accepte pas la dette)
-    void RechargerSiBesoin()
+    static Picto CartePerdu => new Picto { sorte = Picto.Sorte.Carte, texte = "0", fond = couleurPerdu, encre = Color.white };
+
+    // 1er lancer : comment viser ; 2e lancer : quoi viser
+    void TutoVise()
     {
-        if (session is PartieEntrainement p && p.Jetons < prix)
-        {
-            p.RechargerJetons();
-            Tutoriel.Message("Jetons fictifs rechargés !", 2f);
-        }
+        if (Tuto("vise", "VISE !", "<b>B1</b> arrête la roue <b>net</b>.\nTu gagnes la case sous la <b>pointe</b>, tout en haut.",
+                 Picto.Bouton(1), Picto.Fleche, T("STOP", tutoOr))) return;
+        Tuto("fines", "VISE LES CASES FINES", "Plus une case est <b>fine</b>, plus elle paie.\nLa plus fine de toutes : le <b>JACKPOT x10</b> !",
+             Picto.CarteSpeciale(couleurGain, "x2"), Picto.Fleche, Picto.CarteSpeciale(couleurGrosGain, "x3"), Picto.Fleche, Picto.CarteSpeciale(couleurJackpot, "x10"));
     }
-
-    void TutoVise() =>
-        Tuto("vise", "VISE !", "<b>B1</b> arrête la roue <b>net</b>.\nTu gagnes la case sous la <b>pointe</b>, tout en haut.",
-             Picto.Bouton(1), Picto.Fleche, T("STOP", tutoOr));
 
     // Explique l'effet obtenu (un écran par effet, la 1re fois)
     void TutoEffet(Effet e)
@@ -82,12 +82,30 @@ public partial class Roulette
         string nom = Partie.NomEffet(e);
         int i = nom.IndexOf(" :");
         Tuto("effet." + e, i > 0 ? nom.Substring(0, i) : nom, t,
-             Picto.CarteSpeciale(bonus ? couleurBonus : tutoRouge, bonus ? "+" : "-"), T(bonus ? "BONUS" : "MALUS", bonus ? tutoVert : tutoRouge));
+             Picto.CarteSpeciale(bonus ? tutoVert : tutoRouge, bonus ? "+" : "-"), T(bonus ? "BONUS" : "MALUS", bonus ? tutoVert : tutoRouge));
     }
 
-    void TutoDouble() =>
-        Tuto("double", "QUITTE OU DOUBLE", $"<b>B2</b> : garde ton bonus ({secondesDeBase:0} s).\n<b>B1</b> : tente <b>{secondesDeBase * 2:0} s</b>. Raté, il devient un malus !",
-             Picto.Bouton(2), T($"{secondesDeBase:0} s", tutoVert), T(" "), Picto.Bouton(1), T($"{secondesDeBase * 2:0} s ?", tutoOr));
+    // Au 1er gain de jetons, puis au 1er bonus : ce n'est pas la même chose qui double
+    void TutoDouble(CaseRoue c)
+    {
+        if (c.EstGain)
+        {
+            Tuto("serie", "LA SÉRIE", "Gagne plusieurs fois d'affilée : tes gains sont\n<b>multipliés</b> (x2, x3...). Perdre remet à x1.",
+                 T("x1"), Picto.Fleche, T("x2"), Picto.Fleche, T("x3", tutoOr));
+            Tuto("double.jetons", "QUITTE OU DOUBLE", "<b>B2</b> : prends tes jetons.\n<b>B1</b> : <b>double</b> ton gain... ou perds tout !",
+                 Picto.Bouton(2), Picto.Jetons, T(" "), Picto.Bouton(1), T("x2 ?", tutoOr));
+        }
+        else
+            Tuto("double.effet", "DOUBLER UN BONUS", $"<b>B2</b> : garde ton bonus ({secondesDeBase:0} s) et ta mise.\n<b>B1</b> : tente <b>{secondesDeBase * 2:0} s</b>. Raté, il devient un malus !",
+                 Picto.Bouton(2), T($"{secondesDeBase:0} s", tutoVert), T(" "), Picto.Bouton(1), T($"{secondesDeBase * 2:0} s ?", tutoOr));
+    }
+
+    void TutoEntreDeuxLancers()
+    {
+        if (session.Jetons < mises[indexMise])
+            Tuto("dette", "LA DETTE", "Plus assez de jetons ? Tu peux <b>quand même miser</b>.\nTon solde passe sous zéro : c'est la dette.",
+                 Picto.Jetons, Picto.Fleche, T("-25", tutoRouge));
+    }
 
     void TutoViseDouble() =>
         Tuto("visedouble", "VISE LE x2", "Une seule case <b>x2</b>, et la roue va plus vite.\n<b>B1</b> pour l'arrêter dessus.",
@@ -105,14 +123,14 @@ public partial class Roulette
     void PreparerAttaqueEntrainement()
     {
         if (!Entrainement || gomme.Occupee || !session.GommePresente() || session.EffetTour == Effet.Museliere) return;
-        Tuto("gomme", "LA GOMME ATTAQUE !", "Elle <b>tremble</b> et <b>rougit</b>...\npuis elle <b>efface le JACKPOT</b> : il devient une Taxe.",
-             Picto.Gomme(0.3f), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, T("TAXE", tutoRouge));
+        Tuto("gomme", "LA GOMME ATTAQUE !", "Elle <b>tremble</b> et <b>rougit</b>...\net le <b>JACKPOT x10</b> devient <b>PERDU</b>.",
+             Picto.Gomme(0.3f), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, Picto.CarteSpeciale(couleurJackpot, "x10"), Picto.Fleche, CartePerdu);
         Tuto("pichenette", "LA PICHENETTE : B3", "Appuie sur <b>B3</b> quand elle est bien rouge : tu la contres.\n<b>Trop tôt = raté !</b>",
              Picto.Gomme(1f), Picto.Fleche, Picto.Bouton(3), Picto.Fleche, T("PAF !", tutoCyan));
         if (session.PremiereVisite(CleAideAttaque)) gomme.figerPourAide = true;
     }
 
     void TutoEfface() =>
-        Tuto("efface", "JACKPOT EFFACÉ", "La case grise « <b>---</b> » est maintenant une <b>Taxe</b>.\nÉvite-la ! Le Jackpot revient au prochain lancer.",
-             Picto.CarteSpeciale(couleurBonus, "J"), Picto.Fleche, Picto.Carte("---"));
+        Tuto("efface", "JACKPOT EFFACÉ", "La case grise est maintenant <b>PERDU</b> : évite-la !\nLe Jackpot revient au prochain lancer.",
+             Picto.CarteSpeciale(couleurJackpot, "x10"), Picto.Fleche, CartePerdu);
 }

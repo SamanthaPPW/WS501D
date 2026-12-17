@@ -21,6 +21,7 @@ public static class HabillageArt
             case "Casino":
                 Sprite facade = Art.Image("decors/facade");
                 if (facade != null && Camera.main != null) FacadeHub.Poser(facade, Camera.main);
+                QrCodeHub.Assurer();   // scène générée avant le QR code : il est ajouté ici
                 SalleVivante.Poser();
                 MurDuFond();
                 Machine("Slot");

@@ -41,6 +41,9 @@ public class FacadeHub : MonoBehaviour
     static readonly int idFace = Shader.PropertyToID("_FaceColor");
     float debutChoix;
 
+    // 1 sur la façade, 0 dans la salle (aussi utilisé par le QR code du hub, avec ou sans image de façade)
+    public static float Opacite(Camera c) => 1f - Mathf.InverseLerp(ZPlein, ZEfface, c.transform.position.z);
+
     public static void Poser(Sprite s, Camera cam)
     {
         FacadeHub f = new GameObject("Façade (créa)").AddComponent<FacadeHub>();
@@ -124,7 +127,7 @@ public class FacadeHub : MonoBehaviour
 
     void LateUpdate()
     {
-        float alpha = 1f - Mathf.InverseLerp(ZPlein, ZEfface, cam.transform.position.z);
+        float alpha = Opacite(cam);
         bool visible = alpha > 0f;
         if (rendu.enabled != visible)
         {

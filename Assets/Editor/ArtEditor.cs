@@ -73,6 +73,7 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Decors/plateau_roue", 1024, 1024, "panneau derrière la roue"),
         new Attendu("Decors/table_blackjack", 1400, 976, "table de blackjack vue de dessus"),
         new Attendu("UI/titre", 1400, 400, "logo CASI-NO! (démonstration)"),
+        new Attendu("UI/qrcode", 1024, 1024, "QR code du site, sur le hub et l'écran de fin"),
     };
 
     static readonly Attendu[] sequences =
@@ -122,6 +123,13 @@ public class ArtEditor : AssetPostprocessor
         t.wrapMode = TextureWrapMode.Clamp;
         t.maxTextureSize = assetPath.StartsWith(Dossier + "Decors/") ? 2048 : 1024;
         t.textureCompression = TextureImporterCompression.Compressed;
+        t.filterMode = FilterMode.Bilinear;
+        if (Cle(assetPath) == "ui/qrcode")
+        {
+            // Le QR code doit rester scannable : carrés nets (pas de filtre), aucune perte (pas de compression)
+            t.filterMode = FilterMode.Point;
+            t.textureCompression = TextureImporterCompression.Uncompressed;
+        }
         TextureImporterSettings r = new TextureImporterSettings();
         t.ReadTextureSettings(r);
         r.spriteMeshType = SpriteMeshType.FullRect;
