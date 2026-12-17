@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 // Schéma des 6 boutons de la borne, disposés comme en vrai (2 rangées de 3, tous de la même couleur).
 // Chaque case affiche l'action du bouton à cet endroit ; les boutons inutiles à ce moment restent éteints.
-// Ordre des cases : B1 B2 B3 (rangée du haut, de gauche à droite), puis B4 B5 B6 (rangée du bas).
+// Ordre des cases : B1 B2 B3 = rangée du BAS de la borne (de gauche à droite), B4 B5 B6 = rangée du haut.
 public class PanneauBoutons : MonoBehaviour
 {
     public Image[] fonds = new Image[6];

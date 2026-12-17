@@ -7,7 +7,8 @@ using TMPro;
 
 // Menu "Tools > Construire la scène Slot" :
 // recrée la scène Slot dans le même style que le blackjack (lumière tamisée + spot, cadre doré,
-// HUD 1920x1080 avec barre du haut, chauffe, bandeau d'aide, gros mot de résultat et flash)
+// HUD 1920x1080 : jetons à gauche, objectif au centre, temps à droite, barre de rythme de la gomme,
+// table des gains et combo à gauche, bandeau des boutons en bas, gros mot de résultat et flash)
 // et remplit l'Inspector de SlotMachine. Les créas remplaceront les cubes au fur et à mesure.
 public static class BuildSlotScene
 {
@@ -72,8 +73,14 @@ public static class BuildSlotScene
             slot.cadres[r] = cadre.GetComponent<Renderer>();
             slot.rouleaux[r] = Texte("Texte rouleau " + (r + 1), new Vector3(x, 0.2f, -0.73f), new Vector2(1.05f, 1.9f), "", Color.black);
         }
-        // Ligne gagnante, dorée
-        Cube("Ligne gagnante", null, new Vector3(0f, 0.2f, -0.715f), new Vector3(3.9f, 0.035f, 0.01f), dore);
+        // Cadre gagnant : un rectangle doré bien visible autour de la case du milieu des 3 rouleaux.
+        // La cible doit s'arrêter DEDANS.
+        GameObject cadreGagnant = new GameObject("Cadre gagnant");
+        const float L = 3.95f, H = 0.72f, e = 0.08f, z = -0.76f;
+        Cube("Haut", cadreGagnant.transform, new Vector3(0f, 0.2f + H / 2f, z), new Vector3(L + e, e, 0.02f), dore);
+        Cube("Bas", cadreGagnant.transform, new Vector3(0f, 0.2f - H / 2f, z), new Vector3(L + e, e, 0.02f), dore);
+        Cube("Gauche", cadreGagnant.transform, new Vector3(-L / 2f, 0.2f, z), new Vector3(e, H + e, 0.02f), dore);
+        Cube("Droite", cadreGagnant.transform, new Vector3(L / 2f, 0.2f, z), new Vector3(e, H + e, 0.02f), dore);
 
         // --- La gomme, posée à droite de la machine, avec sa bulle ---
         GameObject gommeGo = Cube("Gomme", null, new Vector3(3.1f, -1.2f, -0.8f), new Vector3(0.9f, 0.45f, 0.5f), new Color(1f, 0.65f, 0.78f));
@@ -81,18 +88,6 @@ public static class BuildSlotScene
         Gomme gomme = gommeGo.AddComponent<Gomme>();
         gomme.bulle = Texte("Bulle gomme", new Vector3(3.1f, -0.4f, -0.8f), new Vector2(2.4f, 0.7f), "", dore);
         slot.gomme = gomme;
-
-        // --- Barre du quitte ou double (cachée par défaut) ---
-        GameObject barre = Cube("Barre double", null, new Vector3(0f, 2.45f, -0.6f), new Vector3(4f, 0.25f, 0.1f), new Color(0.12f, 0.06f, 0.07f));
-        GameObject zone = Cube("Zone verte", barre.transform, Vector3.zero, Vector3.one, new Color(0.1f, 0.9f, 0.2f));
-        zone.transform.localPosition = new Vector3(0f, 0f, -0.55f);
-        zone.transform.localScale = new Vector3(0.3f, 1.2f, 0.1f);
-        GameObject curseur = Cube("Curseur", barre.transform, Vector3.zero, Vector3.one, creme);
-        curseur.transform.localPosition = new Vector3(0f, 0f, -0.6f);
-        curseur.transform.localScale = new Vector3(0.02f, 2f, 1.5f);
-        slot.barreDouble = barre.transform;
-        slot.zoneDouble = zone.transform;
-        slot.curseurDouble = curseur.transform;
 
         slot.cameraJeu = cam.transform;
 
@@ -119,31 +114,63 @@ public static class BuildSlotScene
         // Flash plein écran (en premier : derrière le reste)
         s.flash = Panneau("Flash", racine, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(1f, 0.82f, 0.3f, 0f));
 
-        // --- Barre du haut : chrono, solde, multiplicateur ---
-        Image barre = Panneau("Barre du haut", racine, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 70f), fondUI);
-        s.texteChronoPartie = TexteUI("Chrono partie", barre.transform, new Vector2(0f, 0f), new Vector2(0.3f, 1f), Vector2.zero, new Vector2(-60f, 0f), 46, creme, TextAlignmentOptions.Left);
-        s.texteSolde = TexteUI("Solde", barre.transform, new Vector2(0.3f, 0f), new Vector2(0.7f, 1f), Vector2.zero, Vector2.zero, 46, dore, TextAlignmentOptions.Center);
+        Sprite rond = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+
+        // --- Barre du haut : jetons à gauche, objectif au centre, temps à droite ---
+        Image barre = Panneau("Barre du haut", racine, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 80f), fondUI);
+        s.texteSolde = TexteUI("Jetons", barre.transform, new Vector2(0f, 0f), new Vector2(0.25f, 1f), new Vector2(20f, 0f), new Vector2(-40f, 0f), 48, dore, TextAlignmentOptions.Left);
         s.texteSolde.fontStyle = FontStyles.Bold;
-        s.texteMultiplicateur = TexteUI("Multiplicateur", barre.transform, new Vector2(0.7f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-60f, 0f), 46, creme, TextAlignmentOptions.Right);
+        s.texteChronoPartie = TexteUI("Temps", barre.transform, new Vector2(0.75f, 0f), new Vector2(1f, 1f), new Vector2(-20f, 0f), new Vector2(-40f, 0f), 48, creme, TextAlignmentOptions.Right);
+        s.texteChronoPartie.fontStyle = FontStyles.Bold;
+        // Effet de la roue (rare) : petit, sous le temps
+        s.texteEffet = TexteUI("Effet roue", racine, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-380f, -105f), new Vector2(720f, 40f), 24, creme, TextAlignmentOptions.Right);
 
-        // --- Sous la barre : jauge de chauffe + explication + effet de la roue ---
-        Image sous = Panneau("Sous-barre", racine, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(0f, 52f), new Color(0.06f, 0.04f, 0.04f, 1f));
-        TexteUI("Titre chauffe", sous.transform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(95f, 0f), new Vector2(150f, 0f), 26, creme, TextAlignmentOptions.Left).text = "<b>CHAUFFE</b>";
-        Image fondJauge = Panneau("Fond jauge chauffe", sous.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(175f, 0f), new Vector2(360f, 30f), new Color(0.18f, 0.18f, 0.18f, 1f));
-        s.jaugeChauffe = Panneau("Jauge chauffe", fondJauge.transform, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.4f, 0.85f, 0.4f));
-        s.texteChauffe = TexteUI("Explication chauffe", sous.transform, new Vector2(0f, 0f), new Vector2(0.6f, 1f), new Vector2(285f, 0f), new Vector2(-590f, 0f), 26, creme, TextAlignmentOptions.Left);
-        s.texteEffet = TexteUI("Effet roue", sous.transform, new Vector2(0.6f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-40f, 0f), 24, creme, TextAlignmentOptions.Right);
-
-
-        // --- Objectif en titre, juste sous les barres : ce qu'il faut faire MAINTENANT ---
-        Image bandeauObjectif = Panneau("Bandeau objectif", racine, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(0f, 84f), new Color(0.03f, 0.02f, 0.02f, 0.75f));
-        s.texteObjectif = TexteUI("Objectif", bandeauObjectif.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-40f, 0f), 56, dore, TextAlignmentOptions.Center);
+        // --- En haut au centre : ce qu'on cherche, entre deux flèches "→ (forme) ←", et la consigne en dessous ---
+        Image bordObjectif = Panneau("Cadre cible", racine, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(560f, 156f), dore * 0.85f);
+        Image fondObjectif = Panneau("Fond cible", bordObjectif.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
+        Image rondCible = Panneau("Rond cible", fondObjectif.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 16f), new Vector2(104f, 104f), dore);
+        Image creuxCible = Panneau("Creux", rondCible.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(90f, 90f), creme);
+        if (rond != null) { rondCible.sprite = rond; creuxCible.sprite = rond; }
+        s.imageSymboleCible = Panneau("Dessin forme", creuxCible.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(68f, 68f), Color.white);
+        s.imageSymboleCible.enabled = false;
+        s.texteSymboleCible = TexteUI("Forme", creuxCible.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-14f, -14f), 40, Color.black, TextAlignmentOptions.Center);
+        s.texteSymboleCible.enableAutoSizing = true;
+        s.texteSymboleCible.fontSizeMin = 16f;
+        s.texteSymboleCible.fontSizeMax = 40f;
+        TextMeshProUGUI flecheG = TexteUI("Flèche gauche", fondObjectif.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-120f, 16f), new Vector2(110f, 90f), 72, dore, TextAlignmentOptions.Center);
+        flecheG.text = "<b>→</b>";
+        TextMeshProUGUI flecheD = TexteUI("Flèche droite", fondObjectif.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(120f, 16f), new Vector2(110f, 90f), 72, dore, TextAlignmentOptions.Center);
+        flecheD.text = "<b>←</b>";
+        s.texteObjectif = TexteUI("Objectif", fondObjectif.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 20f), new Vector2(-30f, 36f), 30, dore, TextAlignmentOptions.Center);
         s.texteObjectif.fontStyle = FontStyles.Bold;
+        s.texteObjectif.enableAutoSizing = true;
+        s.texteObjectif.fontSizeMin = 18f;
+        s.texteObjectif.fontSizeMax = 30f;
 
-        // --- Panneau CIBLE dans la marge gauche (cadre doré) ---
-        Image bord = Panneau("Cible", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 40f), new Vector2(300f, 260f), dore * 0.85f);
+        // --- Le temps de la gomme : barre verticale à côté d'elle (à droite de la machine) ---
+        // Pendant son attaque, un marqueur monte vers le cercle du haut : B3 quand il est dedans.
+        Image piste = Panneau("Temps de la gomme", racine, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-250f, -40f), new Vector2(70f, 380f), new Color(0.06f, 0.03f, 0.04f, 0.7f));
+        s.fondRythme = piste;
+        Panneau("Ligne", piste.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, -40f), new Color(1f, 1f, 1f, 0.25f));
+        Image anneau = Panneau("Cercle", piste.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(64f, 64f), dore);
+        Image creux = Panneau("Creux", anneau.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 46f), new Color(0.12f, 0.03f, 0.05f));
+        Image marqueur = Panneau("Marqueur", piste.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 36f), new Color(0.37f, 0.89f, 1f));
+        if (rond != null) { anneau.sprite = rond; creux.sprite = rond; marqueur.sprite = rond; }
+        s.cercleRythme = anneau.rectTransform;
+        s.marqueurRythme = marqueur.rectTransform;
+        s.texteRythme = TexteUI("Texte rythme", piste.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 30f), new Vector2(200f, 50f), 34, creme, TextAlignmentOptions.Center);
+        s.texteRythme.fontStyle = FontStyles.Bold;
+
+        // --- Panneau de gauche : table des gains (seulement les multiplicateurs) ---
+        Image bord = Panneau("Cible", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 70f), new Vector2(330f, 340f), dore * 0.85f);
         Image fondCible = Panneau("Fond cible", bord.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
-        s.texteCible = TexteUI("Texte cible", fondCible.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20f, -20f), 40, creme, TextAlignmentOptions.Center);
+        s.texteCible = TexteUI("Table des gains", fondCible.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-28f, -24f), 38, creme, TextAlignmentOptions.Left);
+        s.texteCible.lineSpacing = 8f;
+
+        // --- Sous la table : le combo ---
+        Image bordCombo = Panneau("Combo", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, -190f), new Vector2(330f, 120f), dore * 0.85f);
+        Image fondCombo = Panneau("Fond combo", bordCombo.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
+        s.texteMultiplicateur = TexteUI("Texte combo", fondCombo.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20f, -16f), 44, creme, TextAlignmentOptions.Center);
 
         // --- Bandeau du bas : consignes (2 lignes) ---
         // Bandeau des boutons plus grand et plus visible : fond bordeaux, liseré doré, texte plus gros
@@ -154,6 +181,7 @@ public static class BuildSlotScene
         aide.rectTransform.offsetMin = new Vector2(30f, 0f);      // le texte à gauche, les boutons à droite
         aide.rectTransform.offsetMax = new Vector2(-590f, -10f);
         s.boutons = CreerPanneauBoutons(bandeau.transform);
+
 
         // --- Résultat : étoile (2 carrés tournés) + bandeau sombre + UN mot géant, et le chiffre en dessous ---
         RectTransform res = new GameObject("Résultat", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -183,7 +211,8 @@ public static class BuildSlotScene
     // ---------- Outils ----------
 
     // Image d'interface. Ancres égales : pos/taille en pixels de référence. Ancres étirées : taille = marge ajoutée.
-    // Les 6 boutons de la borne (2 rangées de 3), à droite du bandeau du bas : chaque case porte son action
+    // Les 6 boutons de la borne (2 rangées de 3), à droite du bandeau du bas : chaque case porte son action.
+    // Sur la borne, B1 B2 B3 sont la rangée du BAS (de gauche à droite), B4 B5 B6 celle du haut.
     static PanneauBoutons CreerPanneauBoutons(Transform bandeau)
     {
         RectTransform zone = new GameObject("Boutons de la borne", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -197,7 +226,7 @@ public static class BuildSlotScene
         for (int i = 0; i < 6; i++)
         {
             Image f = Panneau("B" + (i + 1), zone, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                              new Vector2((i % 3) * 180f, -(i / 3) * 62f), new Vector2(170f, 54f), new Color(1f, 1f, 1f, 0.1f));
+                              new Vector2((i % 3) * 180f, -(i < 3 ? 1 : 0) * 62f), new Vector2(170f, 54f), new Color(1f, 1f, 1f, 0.1f));
             if (arrondi != null) { f.sprite = arrondi; f.type = Image.Type.Sliced; }
             p.fonds[i] = f;
             TextMeshProUGUI t = TexteUI("Action", f.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-10f, -6f), 26, Color.black, TextAlignmentOptions.Center);

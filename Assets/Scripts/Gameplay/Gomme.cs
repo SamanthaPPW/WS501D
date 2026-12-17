@@ -98,6 +98,78 @@ public class Gomme : MonoBehaviour
         StartCoroutine(RoutineAttaque(siSabotage, siContree, annonce, facteurAlerte, lectureAvant, alerteMin));
     }
 
+    // --- Attaque « en rythme » (machine à sous) ---
+    // Le mini-jeu affiche sa propre barre de rythme et décide si la pichenette est réussie ;
+    // la gomme joue seulement la scène (alerte, puis rebond ou frappe) et compte usure, colère et statistiques.
+    public bool PeutAttaquerRythme
+    {
+        get
+        {
+            Partie s = Partie.Active;
+            return s != null && !Occupee && s.EnCours && s.GommePresente() && s.EffetTour != Partie.Effet.Museliere;
+        }
+    }
+
+    public void DebutRythme()
+    {
+        Occupee = true;
+        Dire("!!!");
+        Pose(poseAlerte, AnimGomme.Moment.Alerte);
+        Colorer(1f);
+        Sons.Jouer(Son.Alerte);
+        StartCoroutine(TrembleRythme());
+    }
+
+    bool finRythme;
+    IEnumerator TrembleRythme()
+    {
+        finRythme = false;
+        while (Occupee && !finRythme)
+        {
+            transform.localPosition = positionRepos + UnityEngine.Random.insideUnitSphere * tremblement;
+            yield return null;
+        }
+        transform.localPosition = positionRepos;
+    }
+
+    public void FinRythme(bool contree, bool tropTot, Action siSabotage)
+    {
+        finRythme = true;
+        StartCoroutine(RoutineFinRythme(contree, tropTot, siSabotage));
+    }
+
+    IEnumerator RoutineFinRythme(bool contree, bool tropTot, Action siSabotage)
+    {
+        Partie session = Partie.Active;
+        yield return null;   // laisse le tremblement se terminer
+        transform.localPosition = positionRepos;
+        if (contree)
+        {
+            Dire(Hasard(phrasesContree));
+            Pose(poseAie, AnimGomme.Moment.Aie);
+            Sons.Jouer(Son.Pichenette);
+            Sons.Jouer(Son.Grimace);
+            session?.GommeContree();
+            yield return Rebond();
+        }
+        else
+        {
+            Dire(tropTot ? Hasard(phrasesTropTot) : "Nouvelle cible ! Hihi.");
+            Pose(poseFrappe, AnimGomme.Moment.Frappe);
+            Sons.Jouer(Son.Efface);
+            siSabotage?.Invoke();
+            Sons.Jouer(Son.Rire);
+            yield return Frappe();
+            session?.GommeAAgi();
+        }
+        AppliquerTaille();
+        Colorer(0f);
+        yield return new WaitForSeconds(0.8f);
+        Pose(poseNormale, AnimGomme.Moment.Normale);
+        Dire("");
+        Occupee = false;
+    }
+
     IEnumerator RoutineAttaque(Action siSabotage, Action siContree, string annonce, float facteurAlerte, bool lectureAvant, float alerteMin)
     {
         Occupee = true;

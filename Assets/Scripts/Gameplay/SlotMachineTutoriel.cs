@@ -2,8 +2,8 @@ using UnityEngine;
 
 // Machine à sous en entraînement : rythme ralenti et tutoriel pas à pas (système commun : Tutoriel.cs).
 // Une idée par écran, une seule fois par entraînement, au moment où la mécanique arrive :
-//   but, cible, mise → arrêt des rouleaux → ce que rapportent 1/2/3 touches → quitte ou double →
-//   la gomme (cible effacée) et la pichenette → série, chauffe, dette.
+//   but, cible, mise → arrêt des rouleaux → ce que rapportent 1/2/3 touches → le combo →
+//   la gomme (elle change la cible) et la pichenette en rythme → plus de jetons = fin.
 public partial class SlotMachine
 {
     [Header("Entraînement : rythme ralenti, tutoriel pas à pas")]
@@ -13,8 +13,8 @@ public partial class SlotMachine
     public class ReglagesEntrainement
     {
         public bool tutoriel = true;
-        [Range(0.2f, 1f)] public float facteurVitesse = 0.6f;        // rouleaux et curseur du quitte ou double
-        public float facteurAlerteGomme = 2f;                        // alerte de la gomme 2 fois plus longue
+        [Range(0.2f, 1f)] public float facteurVitesse = 0.6f;        // rouleaux
+        public float facteurAlerteGomme = 1.6f;                      // barre de rythme plus lente
         [Range(0f, 1f)] public float facteurChanceAttaque = 0.5f;
         [Tooltip("Où mettre le bandeau ENTRAÎNEMENT : à droite, sous les barres du haut")]
         public Vector2 ancreBandeau = new Vector2(1f, 1f), positionBandeau = new Vector2(-12f, -134f);
@@ -24,7 +24,6 @@ public partial class SlotMachine
     const string CleAideAttaque = "slot.aide.attaque";
 
     bool Entrainement => session != null && session.Entrainement;
-    bool GommeFigee => gomme != null && gomme.Figee;
     // La 1re attaque est garantie (après les tours de grâce) pour que le joueur apprenne à la contrer
     bool PremiereAttaqueAFaire => !session.DejaVisite(CleAideAttaque);
 
@@ -35,7 +34,7 @@ public partial class SlotMachine
     static Picto T(string t, Color c) => Picto.Texte(t, c);
     // Un symbole posé sur une case crème, comme sur les rouleaux
     static Picto S(string t) => Picto.Carte(t, new Color(0.84f, 0f, 0.48f));
-    static Picto Autre => Picto.Carte("7", new Color(0.12f, 0.36f, 1f));
+    static Picto B(string t) => Picto.Carte(t, new Color(0.12f, 0.36f, 1f));
 
     void DebutEntrainement()
     {
@@ -43,14 +42,14 @@ public partial class SlotMachine
         Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
         Tuto("but", "LE BUT", "Choisis un symbole : c'est ta <b>CIBLE</b>.\nPuis arrête les 3 rouleaux dessus.",
              S("CER"), Picto.Fleche, S("CER"), S("CER"), S("CER"), Picto.Fleche, T("GAGNÉ", tutoVert));
-        Tuto("cible", "CHOISIR LA CIBLE", $"<b>◄ ►</b> : change de cible. Le 7 est rare mais paie <b>x{gain3Touches[0]:0.#}</b>,\nle citron est partout mais paie <b>x{gain3Touches[gain3Touches.Length - 1]:0.#}</b>.",
+        Tuto("cible", "CHOISIR LA CIBLE", $"<b>◄ ►</b> : change de cible, elle s'affiche en haut. Le 7 est rare mais paie <b>x{gain3Touches[0]:0.#}</b>,\nle citron est partout mais paie <b>x{gain3Touches[gain3Touches.Length - 1]:0.#}</b> (tableau à gauche).",
              Picto.Joystick("◄   ►"), Picto.Fleche, Picto.Carte("7", Rouge), T($"x{gain3Touches[0]:0.#}", Or), T(" "), Picto.Carte("CIT", new Color(0.09f, 0.6f, 0f)), T($"x{gain3Touches[gain3Touches.Length - 1]:0.#}", Or));
-        Tuto("mise", "LA MISE", "<b>▲ ▼</b> : combien tu mises.\n<b>B1</b> : lance les rouleaux.",
+        Tuto("mise", "LA MISE", "<b>▲ ▼</b> : combien tu mises (jamais plus que tes jetons).\n<b>B1</b> : lance les rouleaux.",
              Picto.Joystick("▲\n\n▼"), Picto.Fleche, Picto.Jetons, T(" "), Picto.Bouton(1));
     }
 
     void TutoArret() =>
-        Tuto("arret", "ARRÊTE AU BON MOMENT", "<b>B1</b> arrête les rouleaux, un par un.\nAppuie quand ta cible passe sur la <b>ligne dorée</b>, au milieu.",
+        Tuto("arret", "ARRÊTE AU BON MOMENT", "<b>B1</b> arrête les rouleaux, un par un.\nAppuie quand ta cible est <b>dans le cadre doré</b>, au milieu.",
              S("CER"), Picto.Fleche, Picto.Bouton(1), Picto.Fleche, T("STOP", Or));
 
     // Après le tout premier résultat
@@ -62,45 +61,31 @@ public partial class SlotMachine
                  S("CER"), S("CER"), S("CER"), Picto.Fleche, T($"x{gain3Touches[3]:0.#}", tutoVert));
     }
 
-    void TutoDouble()
+    // Après le premier gain
+    void TutoCombo() =>
+        Tuto("combo", "LE COMBO", $"Chaque gain d'affilée fait <b>monter tous les multiplicateurs</b> (jusqu'à x{facteurComboMax:0.#})...\nmais les rouleaux <b>accélèrent</b> et la gomme attaque plus. Perdre : retour au départ.",
+             T("x1"), Picto.Fleche, T($"x{1f + bonusParCombo:0.#}", Orange), Picto.Fleche, T($"x{facteurComboMax:0.#}", Orange), T(" "), Picto.Gomme(1f));
+
+    // Juste avant la barre de rythme. Vrai = la 1re attaque de l'entraînement : le marqueur attendra B3 dans le cercle.
+    bool TutoGomme()
     {
-        Tuto("serie", "LA SÉRIE", $"Gagner plusieurs fois d'affilée monte le multiplicateur\n(jusqu'à <b>x{multiplicateurMaxMachine}</b> ici). Perdre le remet à x1.",
-             T("x1"), Picto.Fleche, T($"x{multiplicateurMaxMachine}", Orange));
-        Tuto("double", "QUITTE OU DOUBLE", "<b>B1</b> : tente de <b>doubler</b> ton gain. Raté, tu perds tout !\n<b>B2</b> : prends tes jetons et arrête là.",
-             Picto.Bouton(1), T("x2 ?", Or), T(" "), Picto.Bouton(2), Picto.Fleche, Picto.Jetons);
+        if (!Entrainement) return false;
+        Tuto("gomme", "LA GOMME ATTAQUE !", "Après ton <b>1er rouleau</b>, elle veut <b>changer ta cible</b>\npour les 2 derniers.",
+             S("CER"), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, B("BAR"));
+        Tuto("pichenette", "LA PICHENETTE : B3", "À côté d'elle, un marqueur <b>monte</b> vers le <b>cercle</b>.\nAppuie sur <b>B3</b> quand il est dedans. <b>Trop tôt ou trop tard = raté !</b>",
+             T("→ →", tutoCyan), T("( )", Or), Picto.Fleche, Picto.Bouton(3), Picto.Fleche, T("PARÉ !", tutoVert));
+        return session.PremiereVisite(CleAideAttaque);
     }
 
-    void TutoBarre() =>
-        Tuto("barre", "VISE LE VERT", "Le curseur fait des allers-retours.\n<b>B1</b> quand il est dans la <b>zone verte</b>.",
-             T("--"), T("VERT", tutoVert), T("--"), Picto.Fleche, Picto.Bouton(1));
-
-    // Juste avant qu'elle ne bouge ; la toute première attaque se fige au moment d'appuyer ("B3 !")
-    void PreparerAttaqueEntrainement()
-    {
-        if (!Entrainement || !session.GommePresente() || session.EffetTour == Partie.Effet.Museliere) return;
-        Tuto("gomme", "LA GOMME ATTAQUE !", "Elle <b>tremble</b> et <b>rougit</b>...\npuis elle <b>efface ta cible</b> sur un rouleau.",
-             Picto.Gomme(0.3f), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, S("CER"), Picto.Fleche, Picto.Carte("---"));
-        Tuto("pichenette", "LA PICHENETTE : B3", "Appuie sur <b>B3</b> quand elle est bien rouge : tu la contres.\n<b>Trop tôt = raté !</b>",
-             Picto.Gomme(1f), Picto.Fleche, Picto.Bouton(3), Picto.Fleche, T("PAF !", tutoCyan));
-        if (session.PremiereVisite(CleAideAttaque)) gomme.figerPourAide = true;
-    }
-
-    void TutoEffacee() =>
-        Tuto("effacee", "CIBLE EFFACÉE", "Ce rouleau n'a plus ta cible <b>pour ce tour</b>.\nElle revient au prochain lancer.",
-             S("CER"), Picto.Fleche, Picto.Carte("---"));
-
-    void TutoZoneEffacee() =>
-        Tuto("zone", "ZONE EFFACÉE", "La gomme a effacé la <b>moitié</b> de la zone verte.\nVise encore mieux !",
-             T("VERT", tutoVert), Picto.Fleche, T("V", tutoVert));
+    void TutoCibleChangee() =>
+        Tuto("changee", "CIBLE CHANGÉE", "Ton 1er rouleau compte toujours. Vise la <b>nouvelle cible</b> sur les 2 derniers :\n3 touches, payées au <b>multiplicateur de la nouvelle cible</b> !",
+             S("CER"), Picto.Fleche, B("BAR"), B("BAR"), Picto.Fleche, T("GAGNÉ", tutoVert));
 
     void TutoEntreDeuxTours()
     {
         if (!Entrainement) return;
-        if (session.Jetons < mises[indexMise])
-            Tuto("dette", "LA DETTE", "Plus assez de jetons ? Tu peux <b>quand même miser</b>.\nTon solde passe sous zéro : c'est la dette.",
-                 Picto.Jetons, Picto.Fleche, T("-25", Rouge));
-        if (session.Chaleur(NomMachine) >= 4f)
-            Tuto("chauffe", "LA MACHINE CHAUFFE", "Chaque tour la fait chauffer : les rouleaux <b>accélèrent</b>.\nVa jouer ailleurs, elle refroidit.",
-                 Picto.Chauffe, Picto.Fleche, Autre, Autre, Autre);
+        if (session.Jetons < mises[mises.Length - 1] * 2)
+            Tuto("jetons", "ATTENTION AUX JETONS", "Tu ne peux miser que ce que tu as.\n<b>Plus assez pour la plus petite mise = la partie s'arrête.</b>",
+                 Picto.Jetons, Picto.Fleche, T("0", Rouge), Picto.Fleche, T("FIN", Rouge));
     }
 }
