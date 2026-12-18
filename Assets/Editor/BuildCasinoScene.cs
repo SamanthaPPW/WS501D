@@ -11,7 +11,7 @@ using TMPro;
 //
 // Plan (vue de dessus, l'axe Z part du hub vers le casino) :
 //   z = -24 : vues du hub (caméra)
-//   z = -20 : cubes Meilleurs / Jouer / Entraînement / Pires (classements remplis en jeu par PanneauClassement)
+//   z = -20 : cubes Meilleurs / Jouer (classement rempli en jeu par PanneauClassement)
 //   z =   0 : mur avant du casino, avec la porte au centre
 //   z = 1.5 : Vue Porte (juste après l'ouverture)
 //   z =   5 : vues des machines
@@ -57,8 +57,6 @@ public static class BuildCasinoScene
         CasinoCamera casinoCam = cam.gameObject.AddComponent<CasinoCamera>();
         casinoCam.vuesHub = vuesHub;
         casinoCam.indexJouer = 1;
-        casinoCam.indexEntrainement = 2;
-        casinoCam.scenesAvecEntrainement = (string[])machines.Clone();   // les trois mini-jeux savent s'entraîner
         casinoCam.vuePorte = vuePorte;
         casinoCam.vuesMachines = vuesMachines;
         casinoCam.scenesMachines = (string[])machines.Clone();
@@ -75,8 +73,8 @@ public static class BuildCasinoScene
         Debug.Log("Scène Casino construite : " + cheminScene);
     }
 
-    // --- Dehors : 4 cubes côte à côte, devant la porte (de gauche à droite : Meilleurs, Jouer, Entraînement, Pires) ---
-    // Les cubes "Jouer" et "Entraînement" sont bas (des bornes) : la caméra passe au-dessus pour aller vers la porte.
+    // --- Dehors : 2 cubes, devant la porte (de gauche à droite : Meilleurs, Jouer) ---
+    // Le cube "Jouer" est bas (une borne) : la caméra passe au-dessus pour aller vers la porte.
     static Transform[] ConstruireHub()
     {
         Transform hub = new GameObject("Hub").transform;
@@ -88,27 +86,16 @@ public static class BuildCasinoScene
         GameObject meilleurs = CreerCube("Meilleurs", hub, new Vector3(-ecartClassements, 1.5f, zCubes), new Vector3(3f, 3f, 0.3f));
         meilleurs.transform.rotation = Quaternion.Euler(0f, -angleClassements, 0f);
         CreerTexte("Texte Meilleurs", hub, meilleurs, 1.1f, new Vector2(2.8f, 0.6f), "Classement des meilleurs");
-        CreerPanneauClassement("Liste Meilleurs", hub, meilleurs, PanneauClassement.Sorte.Meilleurs, new Color(0.10f, 0.35f, 0.10f));
+        CreerPanneauClassement("Liste Meilleurs", hub, meilleurs, new Color(0.10f, 0.35f, 0.10f));
 
-        // Centre : Jouer et Entraînement, côte à côte (pas tournés)
-        const float ecartBornes = 2.2f;
-        GameObject jouer = CreerCube("Jouer", hub, new Vector3(-ecartBornes, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
+        // Centre : Jouer (pas tourné)
+        GameObject jouer = CreerCube("Jouer", hub, new Vector3(0f, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
         CreerTexte("Texte Jouer", hub, jouer, 0f, new Vector2(2.2f, 1f), "Jouer");
-        GameObject entrainement = CreerCube("Entrainement", hub, new Vector3(ecartBornes, 0.8f, zCubes), new Vector3(2.4f, 1.6f, 0.4f));
-        entrainement.AddComponent<Couleur>().couleur = new Color(0.45f, 0.68f, 1f);   // bleuté, comme l'ambiance d'entraînement
-        CreerTexte("Texte Entrainement", hub, entrainement, 0.15f, new Vector2(2.2f, 0.7f), "Entraînement");
-        CreerTexte("Sous-titre Entrainement", hub, entrainement, -0.45f, new Vector2(2.2f, 0.35f), "temps illimité, jetons fictifs");
-
-        // Droite : panneau des pires, tourné de +50° en Y
-        GameObject pires = CreerCube("Pires", hub, new Vector3(ecartClassements, 1.5f, zCubes), new Vector3(3f, 3f, 0.3f));
-        pires.transform.rotation = Quaternion.Euler(0f, angleClassements, 0f);
-        CreerTexte("Texte Pires", hub, pires, 1.1f, new Vector2(2.8f, 0.6f), "Classement des pires");
-        CreerPanneauClassement("Liste Pires", hub, pires, PanneauClassement.Sorte.Pires, new Color(0.60f, 0.05f, 0.05f));
 
         // Une vue devant chaque cube (de gauche à droite), placée 4 m devant sa face avant :
         // elle suit la rotation du cube, donc la caméra est tournée de -50° / 0° / +50°.
-        GameObject[] cubes = { meilleurs, jouer, entrainement, pires };
-        bool[] bornes = { false, true, true, false };
+        GameObject[] cubes = { meilleurs, jouer };
+        bool[] bornes = { false, true };
         Transform[] vues = new Transform[cubes.Length];
         for (int i = 0; i < cubes.Length; i++)
         {
@@ -214,16 +201,14 @@ public static class BuildCasinoScene
     }
 
     // Liste des 10 scores sous le titre d'un panneau classement, remplie en jeu par PanneauClassement
-    // (Meilleurs : classement de la borne ; Pires : extradata "pires" de la borne)
-    static void CreerPanneauClassement(string nom, Transform parent, GameObject cube, PanneauClassement.Sorte sorte, Color couleurScore)
+    // (classement de la borne)
+    static void CreerPanneauClassement(string nom, Transform parent, GameObject cube, Color couleurScore)
     {
         TextMeshPro texte = CreerTexte(nom, parent, cube, -0.3f, new Vector2(2.6f, 2.2f), "Chargement...");
         texte.fontSizeMax = 1.6f;   // 10 lignes : la taille auto descend toute seule si besoin
         PanneauClassement panneau = texte.gameObject.AddComponent<PanneauClassement>();
-        panneau.sorte = sorte;
         panneau.texte = texte;
         panneau.couleurScore = couleurScore;
-        if (sorte == PanneauClassement.Sorte.Pires) panneau.messageVide = "Personne n'est encore endetté.\n<size=70%>Pour l'instant...</size>";
     }
 
     // Casino, Slot, Roulette, Blackjack en tête ; les autres scènes déjà présentes sont gardées après

@@ -9,11 +9,11 @@ Une **pichenette** au bon moment l'en empêche, mais l'énerve.
 Par Sam, Tristan et Ethan (2026). Fait avec Unity **6000.3.25f1**, build WebGL, 1 joueur.
 
 - **Machine à sous** : choisis une cible, puis arrête les rouleaux un par un dessus.
-- **La roue** : mise, puis arrête-la sur une case de jetons (x2, x3, jackpot x10) ou sur un bonus, qui dure 20 secondes sur toutes les machines.
+- **La roue de la fortune** : 46 cases (6 couleurs x 7 + 4 SPÉCIALES). 7 secondes pour miser sur une ou plusieurs des 6 couleurs (x6,2), puis la roue ralentit et s'arrête devant la flèche de droite. Une case SPÉCIALE rembourse les mises et tire un BONUS ou un MALUS pour le tour suivant, sur la roue seulement. Réglages : `Assets/Resources/Roue/roue.json`.
 - **Blackjack** : approche 21 sans dépasser, pendant que la gomme surveille tes cartes.
 
-Pas assez de jetons ? On joue à crédit, et le solde devient négatif : il y a un classement des meilleurs, et un des pires.
-Le mode **Entraînement** explique les règles pas à pas, sans limite de temps.
+Pas assez de jetons ? On joue à crédit, et le solde devient négatif (une partie endettée n'entre pas au classement des meilleurs).
+À la première arrivée sur chaque jeu, un court tutoriel (la bande « TUTO ») explique les règles ; le chrono est en pause pendant ce temps.
 
 ## Commandes
 

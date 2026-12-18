@@ -1,28 +1,259 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
-// Tutoriel du blackjack, en entraînement seulement (système commun : Tutoriel.cs).
+// Tutoriel du blackjack, en entraînement seulement (système commun : Tutoriel.cs, section 4 pour les chapitres).
 // Pour quelqu'un qui n'a jamais joué : une idée par écran, phrases courtes, cartes dessinées en exemple.
-// Jeu figé pendant chaque écran, B1 pour continuer. Chaque écran n'apparaît qu'une fois par entraînement,
-// au moment où la mécanique arrive. Coupable : Inspector > entrainement > tutoriel.
+// Jeu figé pendant chaque écran, B1 pour continuer. Coupable : Inspector > entrainement > tutoriel
+// (sans tutoriel : pas de menu, tout est activé, aucune explication).
 //
-//   A. Les règles (12 écrans), avant la toute première mise. Revoir à tout moment : ◄ sur l'écran de mise (Recap).
-//   B. La 1re main est guidée : les totaux après la donne, un conseil à chaque décision, puis POURQUOI on a
-//      gagné ou perdu. Rappel permanent de la valeur des cartes en bas à gauche (entrainement.rappelValeurs).
-//   C. Les mécaniques de Casi-NO!, chacune quand elle arrive : mise, récap, carte, rester, chrono, avantages
-//      (voir, doubler), provocation, pari, colère, attaque, pichenette, explosion, carte effacée, série,
-//      cartes spéciales, chauffe, dette.
+// CHAPITRES au choix (menu à l'entrée de la scène : ▲▼ choisir, B1 lancer, B2 retour à la salle).
+// Chacun n'active QUE ses mécaniques et celles des chapitres d'avant, et repart de zéro (jetons, série, gomme,
+// chauffe). Ses écrans n'apparaissent qu'une fois par lancement, au moment où la mécanique arrive.
+// Objectif atteint : CHAPITRE TERMINÉ, puis retour au menu (chapitre coché pour la session d'entraînement).
+// B2 sur l'écran de mise : retour au menu des chapitres.
+//   1. CLASSIQUE  : les règles (12 écrans) avant la 1re mise, mise fixe, carte / rester, le tour du croupier,
+//                   blackjack naturel. 1re main guidée (totaux, conseil à chaque décision, POURQUOI on a gagné
+//                   ou perdu). Pas de gomme, de chrono, de cartes spéciales ni d'avantages. Objectif : 2 mains gagnées.
+//   2. MISER      : pousser ses jetons, la série (multiplicateur), voir la carte suivante, doubler, la dette.
+//                   Objectif : voir, doubler, et 2 mains gagnées.
+//   3. LA GOMME   : humeur, attaque, pichenette au bon moment (1re attaque figée avec "B3 !"), carte effacée,
+//                   provocation, pari « je la contre ». Elle attaque dès la 1re carte. Objectif : la contrer 2 fois.
+//   4. SPÉCIALES  : carte dorée, carte gomme, carte miroir (une par main, dès la donne, jusqu'à les avoir vues),
+//                   la chauffe (table déjà tiède), le chrono de décision. Objectif : voir les 3 cartes spéciales.
+//   5. LIBRE      : tout activé, sans explications, sans objectif.
+// Chapitres 1 et 2 : sous chaque main, la valeur de chaque carte et le calcul du total ("R=10 + 6 = 16").
+// Rappel permanent de la valeur des cartes en bas à gauche (entrainement.rappelValeurs). ◄ sur la mise : les règles.
 public partial class Blackjack
 {
+    // ---------- CHAPITRES ----------
+
+    const string JeuTuto = "blackjack";
+    const int ChapClassique = 0, ChapMise = 1, ChapGomme = 2, ChapSpeciales = 3, ChapLibre = 4;
+
+    static readonly Chapitre[] Chapitres =
+    {
+        new Chapitre("LE BLACKJACK CLASSIQUE", "Valeur des cartes, 21 sans dépasser, tirer ou rester, le croupier, le blackjack.", "Gagne 2 mains"),
+        new Chapitre("MISER ET GAGNER PLUS", "Pousser ses jetons, la série, voir la carte suivante, doubler, la dette.", "Vois la carte suivante, double, et gagne 2 mains"),
+        new Chapitre("LA GOMME", "Son humeur, son attaque, la pichenette au bon moment, la provocation, le pari.", "Contre la gomme 2 fois"),
+        new Chapitre("CARTES SPÉCIALES ET CHAUFFE", "Carte dorée, carte gomme, carte miroir, la table qui chauffe, le chrono.", "Découvre les 3 cartes spéciales"),
+        new Chapitre("PARTIE LIBRE", "Tout est activé, sans explications."),
+    };
+
+    // -1 : pas de chapitre (vraie partie, ou entraînement sans tutoriel) : tout est activé
+    int chapitre = -1;
+    bool EnChapitres => Entrainement && entrainement.tutoriel && Tutoriel.ChapitresPossibles;
+    bool Avec(int ch) => chapitre < 0 || chapitre >= ch;
+    bool AvecMise => Avec(ChapMise);                         // mise libre, série, avantages
+    bool AvecGomme => gomme != null && Avec(ChapGomme);      // gomme, colère, pari, provocation
+    bool AvecSpeciales => Avec(ChapSpeciales);               // cartes spéciales, chauffe
+    bool AvecChrono => Avec(ChapSpeciales);                  // chrono de décision
+    bool AvecCalcul => chapitre == ChapClassique || chapitre == ChapMise;
+    int Multiplicateur => AvecMise ? session.Multiplicateur : 1;
+    float Chaleur => AvecSpeciales ? session.Chaleur(NomMachine) : 0f;
+
+    enum Progres { Victoire, Voir, Doubler, Contre, Speciale }
+    int mainsChapitre, attaquesChapitre, gagneesChapitre, contresChapitre;
+    bool aVuChapitre, aDoubleChapitre, chapitreReussi;
+    readonly HashSet<Speciale> specialesVues = new HashSet<Speciale>();
+
+    void OuvrirMenuChapitres()
+    {
+        etat = Etat.Chapitres;
+        chapitreReussi = false;
+        Tutoriel.Objectif(null);
+        Tutoriel.MenuChapitres(JeuTuto, "BLACKJACK", Chapitres, LancerChapitre, Retour);
+    }
+
+    void LancerChapitre(int i)
+    {
+        chapitre = i;
+        mainsChapitre = attaquesChapitre = gagneesChapitre = contresChapitre = misesTuto = 0;
+        aVuChapitre = aDoubleChapitre = chapitreReussi = mainGuidee = false;
+        tutoColereFait = tutoChauffeFait = false;
+        specialesVues.Clear();
+        if (i == ChapSpeciales) { session.Chauffer(NomMachine); session.Chauffer(NomMachine); }   // tiède dès la 1re main
+        miseChoisie = memoMise = Mathf.Clamp(miseDepart, 0, miseMax);
+        pariChoisi = memoPari = 0;
+        if (humeur != null) humeur.Calmer();
+        if (gomme != null) gomme.AppliquerTaille();   // gomme neuve
+        AppliquerChapitre();
+        MajObjectif();
+        EntrerMise();
+    }
+
+    // Ce qui se voit selon le chapitre : la gomme (et son décor), le panneau AVANTAGES
+    void AppliquerChapitre()
+    {
+        bool g = Avec(ChapGomme);
+        if (gomme != null) gomme.gameObject.SetActive(g);
+        if (decorGomme != null) foreach (GameObject d in decorGomme) if (d != null) d.SetActive(g);
+        GameObject av = RacineHUD(avantageSuivante);
+        if (av != null) av.SetActive(AvecMise);
+        cleAide = cleAvantages = int.MinValue;
+    }
+
+    // L'élément d'interface juste sous le canvas (ex. le panneau AVANTAGES qui contient la ligne)
+    static GameObject RacineHUD(Component c)
+    {
+        if (c == null) return null;
+        Transform t = c.transform;
+        while (t.parent != null && t.parent.GetComponent<Canvas>() == null) t = t.parent;
+        return t.parent != null ? t.gameObject : null;
+    }
+
+    void ProgresChapitre(Progres p)
+    {
+        if (chapitre < 0) return;
+        switch (p)
+        {
+            case Progres.Victoire: gagneesChapitre++; break;
+            case Progres.Voir: aVuChapitre = true; break;
+            case Progres.Doubler: aDoubleChapitre = true; break;
+            case Progres.Contre: contresChapitre++; break;
+        }
+        MajObjectif();
+    }
+
+    bool ObjectifAtteint()
+    {
+        switch (chapitre)
+        {
+            case ChapClassique: return gagneesChapitre >= 2;
+            case ChapMise: return aVuChapitre && aDoubleChapitre && gagneesChapitre >= 2;
+            case ChapGomme: return contresChapitre >= 2;
+            case ChapSpeciales: return specialesVues.Count >= 3;
+            default: return false;   // partie libre : pas d'objectif
+        }
+    }
+
+    static string Fait(bool ok, string texte) => ok ? $"<color=#7CFF99>{texte}  <b>OK</b></color>" : texte;
+    static string Compte(int n, int sur) => n >= sur ? $"<color=#7CFF99><b>{sur} / {sur}</b></color>" : $"<b>{n} / {sur}</b>";
+
+    void MajObjectif()
+    {
+        if (chapitre < 0 || !Chapitres[chapitre].AObjectif) { Tutoriel.Objectif(null); return; }
+        string t = "<color=#F2CC4E><b>OBJECTIF</b></color>\n";
+        switch (chapitre)
+        {
+            case ChapClassique: t += $"Gagne 2 mains : {Compte(gagneesChapitre, 2)}"; break;
+            case ChapMise:
+                t += Fait(aVuChapitre, "▲ Voir la carte suivante") + "\n" + Fait(aDoubleChapitre, "► Doubler")
+                   + $"\nGagne 2 mains : {Compte(gagneesChapitre, 2)}";
+                break;
+            case ChapGomme: t += $"Contre la gomme (B3) : {Compte(contresChapitre, 2)}"; break;
+            case ChapSpeciales:
+                t += $"Cartes spéciales : {Compte(specialesVues.Count, 3)}\n<size=85%>"
+                   + Fait(specialesVues.Contains(Speciale.Doree), "dorée") + "  ·  " + Fait(specialesVues.Contains(Speciale.Gomme), "gomme")
+                   + "  ·  " + Fait(specialesVues.Contains(Speciale.Miroir), "miroir") + "</size>";
+                break;
+        }
+        Tutoriel.Objectif(t);
+    }
+
+    // Fin de main : objectif atteint → CHAPITRE TERMINÉ, puis retour au menu (B1 ne relance pas de main)
+    void VerifierChapitre()
+    {
+        if (chapitre < 0 || chapitreReussi || !Chapitres[chapitre].AObjectif || !ObjectifAtteint()) return;
+        chapitreReussi = true;
+        StartCoroutine(FinChapitre());
+    }
+
+    IEnumerator FinChapitre()
+    {
+        yield return Tutoriel.Attendre();           // les écrans de fin de main d'abord
+        yield return new WaitForSeconds(1.3f);      // le temps de voir le résultat et les jetons
+        while (GommeOccupee) yield return null;
+        yield return Tutoriel.Attendre();
+        Tutoriel.TerminerChapitre(JeuTuto, chapitre, Chapitres[chapitre]);
+        yield return Tutoriel.Attendre();
+        NettoyerTable();
+        OuvrirMenuChapitres();
+    }
+
+    // Chapitre 4 : la 1re carte du joueur est une spéciale pas encore vue (dorée, puis gomme, puis miroir)
+    void ForcerSpecialeChapitre()
+    {
+        if (chapitre != ChapSpeciales || paquet.Count == 0) return;
+        foreach (Speciale sp in new[] { Speciale.Doree, Speciale.Gomme, Speciale.Miroir })
+            if (!specialesVues.Contains(sp)) { paquet[paquet.Count - 1].speciale = sp; return; }
+    }
+
+    // ---------- Chapitres 1 et 2 : valeur de chaque carte et calcul du total, sous chaque main ----------
+
+    TextMeshPro calculJoueur, calculCroupier;
+
+    void AfficherCalculs()
+    {
+        if (!AvecCalcul)
+        {
+            if (calculJoueur != null) calculJoueur.gameObject.SetActive(false);
+            if (calculCroupier != null) calculCroupier.gameObject.SetActive(false);
+            return;
+        }
+        if (calculJoueur == null) calculJoueur = CreerCalcul(ancreJoueur);
+        if (calculCroupier == null) calculCroupier = CreerCalcul(ancreCroupier);
+        if (calculJoueur == null || calculCroupier == null) return;
+        calculJoueur.gameObject.SetActive(true);
+        calculCroupier.gameObject.SetActive(true);
+        Ecrire(calculJoueur, TexteCalcul(mainJoueur));
+        Ecrire(calculCroupier, TexteCalcul(mainCroupier));
+    }
+
+    // Une ligne sous les cartes de la main, alignée sur le bord gauche de la 1re carte
+    TextMeshPro CreerCalcul(Transform ancre)
+    {
+        if (ancre == null) return null;
+        GameObject g = new GameObject("Calcul du total (tutoriel)");
+        g.transform.SetParent(ancre, false);
+        TextMeshPro t = g.AddComponent<TextMeshPro>();
+        t.rectTransform.pivot = new Vector2(0f, 0.5f);
+        t.rectTransform.sizeDelta = new Vector2(7.5f, 0.42f);
+        g.transform.localPosition = new Vector3(-tailleCarte.x * 0.5f, -tailleCarte.y * 0.5f - 0.27f, -0.05f);
+        t.alignment = TextAlignmentOptions.Left;
+        t.enableAutoSizing = true;
+        t.fontSizeMin = 1f;
+        t.fontSizeMax = 3f;
+        t.fontStyle = FontStyles.Bold;
+        t.richText = true;
+        t.color = new Color(0.95f, 0.91f, 0.85f);
+        return t;
+    }
+
+    // "R=10  +  6  +  A=1  =  17" : les figures et l'As disent ce qu'ils valent ici ; carte cachée = "?"
+    string TexteCalcul(List<Carte> main)
+    {
+        if (main.Count == 0) return "";
+        int brut = 0;
+        foreach (Carte c in main) if (c.Visible && !c.effacee) brut += c.Valeur;
+        int total = Total(main);
+        int as11 = (total - brut) / 10;   // nombre d'As qui comptent 11
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        bool cache = false;
+        foreach (Carte c in main)
+        {
+            if (sb.Length > 0) sb.Append("  +  ");
+            if (c.cachee) { sb.Append("<color=#AAAAAA>?</color>"); cache = true; continue; }
+            if (c.effacee) { sb.Append("<color=#AAAAAA><s>0</s></color>"); continue; }
+            int v = c.Valeur;
+            if (c.rang == 1 && as11 > 0) { v = 11; as11--; }
+            sb.Append(c.rang == 1 || c.rang > 10 ? $"{c.Nom}<color=#F2CC4E>={v}</color>" : $"<color=#F2CC4E>{v}</color>");
+        }
+        sb.Append(total > 21 ? $"  =  <color=#FF5050>{total} : trop !</color>" : $"  =  <color=#FFFFFF>{total}</color>");
+        if (cache) sb.Append(" + ?");
+        return sb.ToString();
+    }
+
     static readonly Color tutoOr = new Color(0.95f, 0.80f, 0.30f), tutoRouge = new Color(1f, 0.35f, 0.35f),
                           tutoVert = new Color(0.49f, 1f, 0.6f), tutoCyan = new Color(0.37f, 0.89f, 1f),
                           tutoOrange = new Color(1f, 0.53f, 0f), tutoViolet = new Color(0.85f, 0.6f, 1f);
 
-    bool TutoPossible => entrainement.tutoriel && Tutoriel.Actifs;   // dans la vraie partie (plus de mode entraînement)
+    bool TutoPossible => EnChapitres && chapitre >= 0 && chapitre != ChapLibre;
 
-    bool Tuto(string cle, string titre, string texte, params Picto[] pictos)
-        => TutoPossible && Tutoriel.Etape("blackjack." + cle, titre, texte, pictos);
+    // Un écran n'apparaît que dans SON chapitre (les écrans sont oubliés à chaque lancement : Tutoriel.MenuChapitres)
+    bool Tuto(int ch, string cle, string titre, string texte, params Picto[] pictos)
+        => TutoPossible && chapitre == ch && Tutoriel.Etape(JeuTuto + "." + cle, titre, texte, pictos);
 
     static Picto C(string signe) => Picto.Carte(signe);
     static Picto T(string texte) => Picto.Texte(texte);
@@ -94,30 +325,33 @@ public partial class Blackjack
     {
         if (!TutoPossible) return;
         misesTuto++;
-        if (misesTuto == 1 && !Tutoriel.DejaVu("blackjack.mise"))
+        if (chapitre == ChapClassique && misesTuto == 1)
         {
-            foreach (Ecran e in Regles()) Tuto(e.cle, e.titre, e.texte, e.pictos);
-            Tuto("mise", "LA MISE",
-                 "<b>▲</b> : pousse un jeton sur la table.   <b>▼</b> : reprends-le.\n<b>B1</b> : valider ta mise.",
-                 Picto.Joystick("▲\n\n▼"), Picto.Fleche, Picto.Jetons, T(" "), Picto.Bouton(1));
-            Tuto("recap", "REVOIR LES RÈGLES",
+            foreach (Ecran e in Regles()) Tuto(ChapClassique, e.cle, e.titre, e.texte, e.pictos);
+            Tuto(ChapClassique, "mise.fixe", "TA MISE",
+                 $"Dans ce chapitre, la mise est <b>fixe</b> : {miseChoisie} jetons.\n<b>B1</b> : distribuer les cartes.",
+                 Picto.Jetons, T(miseChoisie.ToString(), tutoOr), Picto.Fleche, Picto.Bouton(1));
+            Tuto(ChapClassique, "recap", "REVOIR LES RÈGLES",
                  "Sur cet écran de mise, <b>◄</b> réaffiche les règles.\nQuand tu veux, autant de fois que tu veux.",
                  Picto.Joystick("◄"), Picto.Fleche, C("A"), C("R"), T("?", tutoCyan));
-            return;
         }
-        // Entre deux mains : la dette (le reste arrive pendant la main)
-        if (Tutoriel.DejaVu("blackjack.mise"))
-            Tuto("dette", "LA DETTE",
+        else if (chapitre == ChapMise && misesTuto == 1)
+            Tuto(ChapMise, "mise", "LA MISE",
+                 "<b>▲</b> : pousse un jeton sur la table.   <b>▼</b> : reprends-le.\n<b>B1</b> : valider ta mise.",
+                 Picto.Joystick("▲\n\n▼"), Picto.Fleche, Picto.Jetons, T(" "), Picto.Bouton(1));
+        else if (chapitre == ChapMise)
+            // Entre deux mains : la dette
+            Tuto(ChapMise, "dette", "LA DETTE",
                  "Plus assez de jetons ? Tu peux <b>quand même miser</b>.\nTon solde passe sous zéro : c'est la dette.",
                  Picto.Jetons, Picto.Fleche, T("-25", tutoRouge));
     }
 
     void TutoPari()
     {
-        Tuto("pari", "LE PARI « JE LA CONTRE »",
+        Tuto(ChapGomme, "pari", "LE PARI « JE LA CONTRE »",
              "Parie que tu vas <b>contrer</b> la gomme pendant la main.\n<b>◄ ►</b> : le montant (0 = pas de pari), <b>B1</b> : valider.",
              Picto.Joystick("◄   ►"), Picto.Jetons, Picto.Fleche, Picto.Gomme(1f), Picto.Bouton(3));
-        Tuto("pari.resultat", "LE PARI : RÉSULTAT",
+        Tuto(ChapGomme, "pari.resultat", "LE PARI : RÉSULTAT",
              $"Tu la contres : pari <b>x{multiplicateurPari}</b>.   Elle efface une carte : perdu.\nElle n'attaque pas : ton pari est rendu.",
              Picto.Bouton(3), Picto.Fleche, T($"x{multiplicateurPari}", tutoViolet), T(" "), Picto.CarteEffacee, Picto.Fleche, T("perdu", tutoRouge));
     }
@@ -130,30 +364,27 @@ public partial class Blackjack
     {
         if (!TutoPossible) return;
         bool montre = false;
-        if (Tuto("carte", "TIRER UNE CARTE", "<b>B1</b> : tu prends une carte de plus.\nElle s'ajoute à ton total.",
+        if (Tuto(ChapClassique, "carte", "TIRER UNE CARTE", "<b>B1</b> : tu prends une carte de plus.\nElle s'ajoute à ton total.",
                  Picto.Bouton(1), Picto.Fleche, C("+")))
         {
-            Tuto("rester", "RESTER", "<b>B2</b> : tu t'arrêtes là.\nC'est au tour du croupier.",
+            Tuto(ChapClassique, "rester", "RESTER", "<b>B2</b> : tu t'arrêtes là.\nC'est au tour du croupier.",
                  Picto.Bouton(2), Picto.Fleche, C("="));
-            Tuto("chrono", "LE CHRONO", "Décide avant la fin du temps.\nTrop lent : <b>tu restes</b> automatiquement.",
-                 Picto.Chrono, Picto.Fleche, C("="));
             montre = true;
         }
-        else
-        {
-            if (VoirDispo)
-                montre |= Tuto("voir", "VOIR LA CARTE SUIVANTE",
-                    $"<b>▲</b> : regarde la prochaine carte avant de décider.\nCoût : {CoutVoirSuivante(misePlacee)} jetons ({Mathf.RoundToInt(coutVoirSuivantePartMise * 100f)} % de ta mise).",
-                    Picto.Joystick("▲"), Picto.Fleche, Picto.CarteDos, Picto.Fleche, C("8"));
-            if (DoublerDispo)
-                montre |= Tuto("doubler", "DOUBLER",
-                    "<b>►</b> : ta mise est doublée (<b>x2</b>), et tu reçois <b>UNE seule</b> carte de plus.\nPuis le croupier joue. Seulement sur tes 2 premières cartes.",
-                    Picto.Joystick("►"), Picto.Fleche, Picto.Jetons, T("x2", tutoOrange), T("+"), T("1 carte", tutoCyan));
-            if (!montre && PeutProvoquer)
-                Tuto("provocation", "PROVOQUER LA GOMME",
-                     $"<b>B3</b> quand elle n'attaque pas : tu l'énerves.\nContre ensuite son attaque : bonus <b>+{bonusProvocation}</b> !",
-                     Picto.Bouton(3), Picto.Fleche, Picto.Gomme(0.6f), Picto.Fleche, T($"+{bonusProvocation}", new Color(1f, 0.62f, 0.85f)));
-        }
+        montre |= Tuto(ChapSpeciales, "chrono", "LE CHRONO", "Décide avant la fin du temps.\nTrop lent : <b>tu restes</b> automatiquement.",
+                       Picto.Chrono, Picto.Fleche, C("="));
+        if (VoirDispo)
+            montre |= Tuto(ChapMise, "voir", "VOIR LA CARTE SUIVANTE",
+                $"<b>▲</b> : regarde la prochaine carte avant de décider.\nCoût : {CoutVoirSuivante(misePlacee)} jetons ({Mathf.RoundToInt(coutVoirSuivantePartMise * 100f)} % de ta mise).",
+                Picto.Joystick("▲"), Picto.Fleche, Picto.CarteDos, Picto.Fleche, C("8"));
+        if (DoublerDispo)
+            montre |= Tuto(ChapMise, "doubler", "DOUBLER",
+                "<b>►</b> : ta mise est doublée (<b>x2</b>), et tu reçois <b>UNE seule</b> carte de plus.\nPuis le croupier joue. Seulement sur tes 2 premières cartes.",
+                Picto.Joystick("►"), Picto.Fleche, Picto.Jetons, T("x2", tutoOrange), T("+"), T("1 carte", tutoCyan));
+        if (!montre && PeutProvoquer)
+            Tuto(ChapGomme, "provocation", "PROVOQUER LA GOMME",
+                 $"<b>B3</b> quand elle n'attaque pas : tu l'énerves.\nContre ensuite son attaque : bonus <b>+{bonusProvocation}</b> !",
+                 Picto.Bouton(3), Picto.Fleche, Picto.Gomme(0.6f), Picto.Fleche, T($"+{bonusProvocation}", new Color(1f, 0.62f, 0.85f)));
         if (mainGuidee) ConseilDecision();
     }
 
@@ -161,7 +392,20 @@ public partial class Blackjack
 
     bool mainGuidee;
 
-    void DebuterMainGuidee() => mainGuidee = TutoPossible && session.PremiereVisite("blackjack.mainGuidee");
+    // Chapitre 1 : la 1re main est guidée
+    void DebuterMainGuidee() => mainGuidee = TutoPossible && chapitre == ChapClassique && mainsChapitre == 0;
+
+    // Chapitre 1 : le croupier vient de retourner sa carte cachée
+    void TutoTourCroupier()
+    {
+        if (!TutoPossible || chapitre != ChapClassique) return;
+        int v = Total(mainCroupier);
+        List<Picto> p = PictosMain(mainCroupier);
+        p.Add(T("="));
+        p.Add(T(v.ToString(), tutoOr));
+        Tuto(ChapClassique, "croupier.tour", "AU TOUR DU CROUPIER",
+             $"Il retourne sa carte cachée : <b>{v}</b>.\nIl tire tant qu'il a <b>moins de 17</b>, puis s'arrête.", p.ToArray());
+    }
 
     // Après la donne : ce que disent les totaux
     void TutoTotaux()
@@ -225,8 +469,11 @@ public partial class Blackjack
             else { titre = "TU PERDS"; texte = $"<b>{j}</b> contre <b>{cr}</b> : le croupier est plus proche de 21.\nTa mise est perdue."; cj = tutoRouge; cc = tutoVert; }
             Tutoriel.Revoir(titre, texte, T("Toi"), T(j.ToString(), cj), T("contre"), T(cr.ToString(), cc), T("Croupier"));
         }
+        else if (blackjack)
+            Tuto(ChapClassique, "naturel", "BLACKJACK NATUREL", "As + une carte à 10, avec tes <b>2 premières cartes</b>.\nPayé <b>x2,5</b> : le meilleur coup !",
+                 C("A"), T("+"), C("R"), T("="), T("21", tutoVert), T(" "), T("x2,5", tutoVert));
         if (gainBrut > misePlacee)
-            Tuto("serie", "LA SÉRIE",
+            Tuto(ChapMise, "serie", "LA SÉRIE",
                  $"Chaque victoire d'affilée augmente le multiplicateur, jusqu'à <b>x{session.multiplicateurMax}</b>.\nIl multiplie ton gain. Une défaite le remet à x1.",
                  T("x1"), Picto.Fleche, T("x2", tutoOrange), Picto.Fleche, T("x3", tutoOrange), Picto.Fleche, T($"x{session.multiplicateurMax}", tutoOrange));
     }
@@ -270,7 +517,7 @@ public partial class Blackjack
     {
         if (tutoColereFait || !TutoPossible) return;
         tutoColereFait = true;
-        Tuto("colere", "ELLE S'ÉNERVE", "Regarde son <b>visage</b>.\nPlus elle est en colère, plus elle attaque souvent.",
+        Tuto(ChapGomme, "colere", "ELLE S'ÉNERVE", "Regarde son <b>visage</b>.\nPlus elle est en colère, plus elle attaque souvent.",
              Picto.Gomme(0f), Picto.Fleche, Picto.Gomme(0.5f), Picto.Fleche, Picto.Gomme(1f));
     }
 
@@ -278,17 +525,17 @@ public partial class Blackjack
     {
         if (!TutoPossible) return;
         TutoColere();
-        Tuto("attaque", "ELLE ATTAQUE !", "Elle <b>tremble</b> et <b>rougit</b>...\npuis elle efface la carte qui te fait le plus de mal.",
+        Tuto(ChapGomme, "attaque", "ELLE ATTAQUE !", "Elle <b>tremble</b> et <b>rougit</b>...\npuis elle efface la carte qui te fait le plus de mal.",
              Picto.Gomme(0.3f), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, Picto.CarteEffacee);
-        Tuto("pichenette", "CONTRE-LA : B3", "Appuie sur <b>B3</b> quand elle est bien rouge.\n<b>Trop tôt = raté</b> : attends la 2e moitié de l'alerte !",
+        Tuto(ChapGomme, "pichenette", "CONTRE-LA : B3", "Appuie sur <b>B3</b> quand elle est bien rouge.\n<b>Trop tôt = raté</b> : attends la 2e moitié de l'alerte !",
              Picto.Gomme(1f), Picto.Fleche, Picto.Bouton(3), Picto.Fleche, T("PAF !", tutoCyan));
         if (explosion)
-            Tuto("explosion", "ELLE EXPLOSE !", "Au maximum de sa colère, elle explose et attaque.\nMême réponse : <b>B3</b> au bon moment.",
+            Tuto(ChapGomme, "explosion", "ELLE EXPLOSE !", "Au maximum de sa colère, elle explose et attaque.\nMême réponse : <b>B3</b> au bon moment.",
                  Picto.Gomme(1f), T("!!!", tutoRouge), Picto.Fleche, Picto.Bouton(3));
     }
 
     void TutoEffacee() =>
-        Tuto("effacee", "CARTE EFFACÉE", "La carte effacée <b>ne compte plus</b> : ton total baisse.\n<size=85%>Elle reste sur la table, grise, pour que tu voies ce qui s'est passé.</size>",
+        Tuto(ChapGomme, "effacee", "CARTE EFFACÉE", "La carte effacée <b>ne compte plus</b> : ton total baisse.\n<size=85%>Elle reste sur la table, grise, pour que tu voies ce qui s'est passé.</size>",
              C("10"), C("7"), T("17"), Picto.Fleche, C("10"), Picto.CarteEffacee, T("="), T("10", tutoRouge));
 
     // ---------- C. CARTES SPÉCIALES, CHAUFFE ----------
@@ -298,15 +545,15 @@ public partial class Blackjack
         switch (sp)
         {
             case Speciale.Doree:
-                Tuto("doree", "CARTE DORÉE", "Une carte dorée dans ta main :\nsi tu gagnes, ton gain est <b>doublé</b>.",
+                Tuto(ChapSpeciales, "doree", "CARTE DORÉE", "Une carte dorée dans ta main :\nsi tu gagnes, ton gain est <b>doublé</b>.",
                      Picto.CarteSpeciale(couleurDoree, "A"), Picto.Fleche, T($"x{multiplicateurDoree}", couleurDoree));
                 break;
             case Speciale.Gomme:
-                Tuto("cartegomme", "CARTE GOMME", "Elle appelle la gomme :\nelle <b>attaque tout de suite</b>. Prépare B3 !",
+                Tuto(ChapSpeciales, "cartegomme", "CARTE GOMME", "Elle appelle la gomme :\nelle <b>attaque tout de suite</b>. Prépare B3 !",
                      Picto.CarteSpeciale(couleurCarteGomme, "!"), Picto.Fleche, Picto.Gomme(1f), Picto.Fleche, Picto.Bouton(3));
                 break;
             case Speciale.Miroir:
-                Tuto("miroir", "CARTE MIROIR", "Elle <b>échange</b> une de tes cartes\navec une carte visible du croupier.",
+                Tuto(ChapSpeciales, "miroir", "CARTE MIROIR", "Elle <b>échange</b> une de tes cartes\navec une carte visible du croupier.",
                      C("5"), T("◄►", couleurMiroir), C("R"), T(" "), Picto.CarteSpeciale(couleurMiroir, "M"));
                 break;
         }
@@ -316,9 +563,9 @@ public partial class Blackjack
     {
         if (tutoChauffeFait || !TutoPossible) return;
         tutoChauffeFait = true;
-        Tuto("chauffe", "LA TABLE CHAUFFE", "Chaque main jouée ici fait chauffer la table.\nPlus elle est chaude, plus la gomme attaque.",
+        Tuto(ChapSpeciales, "chauffe", "LA TABLE CHAUFFE", "Chaque main jouée ici fait chauffer la table.\nPlus elle est chaude, plus la gomme attaque.",
              Picto.Chauffe, Picto.Fleche, Picto.Gomme(0.7f));
-        Tuto("chauffe.temps", "MOINS DE TEMPS", "En vraie partie, une table chaude te laisse aussi <b>moins de temps</b>.\nVa jouer ailleurs : elle refroidit.",
+        Tuto(ChapSpeciales, "chauffe.temps", "MOINS DE TEMPS", "En vraie partie, une table chaude te laisse aussi <b>moins de temps</b>.\nVa jouer ailleurs : elle refroidit.",
              Picto.Chauffe, Picto.Fleche, Picto.Chrono);
     }
 }

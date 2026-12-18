@@ -19,8 +19,9 @@ public partial class SlotMachine
     static readonly Color tutoVert = new Color(0.49f, 1f, 0.6f);
     const string CleAideAttaque = "slot.aide.attaque";
 
-    // Tutoriel affiché : activé ici, et pas passé (B2) pendant cette partie
-    bool TutoActif => entrainement.tutoriel && Tutoriel.Actifs;
+    // Le tutoriel de la machine à sous est la bande « TUTO MACHINE À SOUS » (TutoBande.cs, textes dans
+    // Resources/Tuto/tutos.json). Ces écrans pas à pas ne s'affichent plus (gardés au cas où).
+    bool TutoActif => false;
     // La 1re attaque est garantie (après les tours de grâce) pour que le joueur apprenne à la contrer
     bool PremiereAttaqueAFaire => !session.DejaVisite(CleAideAttaque);
 

@@ -1,0 +1,106 @@
+{
+  "vitesseTexte": 45,
+  "dureeAppuiLong": 1.0,
+  "jeux": [
+    {
+      "jeu": "slot",
+      "titre": "MACHINE À SOUS",
+      "ecrans": [
+        "Bienvenue à la machine à sous ! Choisis un <b>fruit cible</b> et ta mise, puis lance les rouleaux.",
+        "Arrête les rouleaux <b>un par un</b> avec B1, quand ta cible passe dans le <b>cadre doré</b>. 3 touches : tu gagnes ! Plus le fruit est rare, plus ça paie.",
+        "Attention à la <b>bombe</b> : un rouleau arrêté dessus, et ta mise est perdue tout de suite !",
+        "Après ton 1er rouleau, la gomme peut attaquer : <b>B1 quand le curseur est dans le vert</b>. Raté : ce tour rapporte au mieux ta mise.",
+        "Chaque gain d'affilée fait monter le <b>combo</b> : les gains montent... et les rouleaux accélèrent."
+      ],
+      "commandes": [
+        {
+          "touche": "joystick",
+          "fleches": "◄ ►",
+          "texte": "fruit cible"
+        },
+        {
+          "touche": "joystick",
+          "fleches": "▲ ▼",
+          "texte": "mise"
+        },
+        {
+          "touche": "B1",
+          "texte": "lancer / arrêter / contrer"
+        },
+        {
+          "touche": "B2",
+          "texte": "partir"
+        }
+      ]
+    },
+    {
+      "jeu": "roulette",
+      "titre": "ROUE",
+      "ecrans": [
+        "Bienvenue à la <b>roue de la fortune</b> ! Elle s'arrête sur la case montrée par la flèche, à droite.",
+        "Mise sur une ou plusieurs des <b>6 couleurs</b> : chacune a 7 cases sur 46 et rapporte <b>x6,2</b>.",
+        "Case <b>SPÉCIALE</b> : toutes tes mises sont remboursées... puis c'est <b>BONUS</b> ou <b>MALUS</b> pour le tour suivant !",
+        "Tu as <b>7 secondes</b> pour miser. Chaque appui sur B1 ajoute un jeton : martèle !",
+        "La gomme peut <b>repeindre</b> toute une couleur pendant que la roue tourne : tes jetons dessus sont perdus. Quand elle tremble : B3 !"
+      ],
+      "commandes": [
+        {
+          "touche": "joystick",
+          "fleches": "◄ ►",
+          "texte": "couleur"
+        },
+        {
+          "touche": "joystick",
+          "fleches": "▲ ▼",
+          "texte": "valeur du jeton"
+        },
+        {
+          "touche": "B1",
+          "texte": "miser (martèle !)"
+        },
+        {
+          "touche": "B2",
+          "texte": "reprendre / quitter"
+        },
+        {
+          "touche": "B3",
+          "texte": "pichenette"
+        }
+      ]
+    },
+    {
+      "jeu": "blackjack",
+      "titre": "BLACKJACK",
+      "ecrans": [
+        "Bienvenue au blackjack ! Approche-toi de <b>21</b> sans le dépasser, et bats le croupier.",
+        "Les figures valent 10, l'as vaut 1 ou 11. Le croupier tire jusqu'à 17.",
+        "La gomme peut effacer une de tes cartes. Quand elle <b>tremble</b> : B3, pichenette !",
+        "Tes victoires d'affilée <b>multiplient</b> tes gains. Les avantages sont à gauche, au joystick."
+      ],
+      "commandes": [
+        {
+          "touche": "joystick",
+          "fleches": "▲ ▼",
+          "texte": "mise"
+        },
+        {
+          "touche": "joystick",
+          "fleches": "◄ ►",
+          "texte": "avantages"
+        },
+        {
+          "touche": "B1",
+          "texte": "valider / carte"
+        },
+        {
+          "touche": "B2",
+          "texte": "rester / quitter"
+        },
+        {
+          "touche": "B3",
+          "texte": "gomme"
+        }
+      ]
+    }
+  ]
+}
