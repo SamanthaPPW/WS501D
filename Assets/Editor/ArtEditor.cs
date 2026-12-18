@@ -70,6 +70,7 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Decors/fond_roulette", 1920, 1080, "fond plein écran de la roue"),
         new Attendu("Decors/fond_blackjack", 1920, 1080, "fond plein écran du blackjack"),
         new Attendu("Decors/machine", 1128, 936, "corps de la machine à sous, autour des rouleaux"),
+        new Attendu("Decors/tuto_slot", 2048, 496, "bandeau du tuto de la machine à sous (titre, zone orange, personnage)"),
         new Attendu("Decors/plateau_roue", 1024, 1024, "panneau derrière la roue"),
         new Attendu("Decors/table_blackjack", 1400, 976, "table de blackjack vue de dessus"),
         new Attendu("UI/titre", 1400, 400, "logo CASI-NO! (démonstration)"),

@@ -273,6 +273,7 @@ public struct Picto
     public string texte;
     public Color fond, encre;
     public float valeur;
+    public Sprite image;   // dessin de la créa à la place de la carte (symboles de la machine à sous)
 
     static readonly Color creme = new Color(0.95f, 0.91f, 0.85f), cyan = new Color(0.37f, 0.89f, 1f);
     static readonly Color[] couleursBoutons = { new Color(0.20f, 0.75f, 0.30f), new Color(0.85f, 0.20f, 0.20f), new Color(0.20f, 0.45f, 0.90f) };
@@ -281,6 +282,9 @@ public struct Picto
     public static Picto Joystick(string fleches) => new Picto { sorte = Sorte.Joystick, texte = fleches };
     public static Picto Carte(string signe) => new Picto { sorte = Sorte.Carte, texte = signe, fond = creme, encre = new Color(0.08f, 0.08f, 0.08f) };
     public static Picto Carte(string signe, Color encre) => new Picto { sorte = Sorte.Carte, texte = signe, fond = creme, encre = encre };
+    // Un dessin de la créa (ex. symbole de la machine à sous) ; sans dessin, une carte avec le texte de secours
+    public static Picto Symbole(Sprite s, string secours, Color encre) =>
+        s != null ? new Picto { sorte = Sorte.Carte, image = s } : Carte(secours, encre);
     public static Picto CarteEffacee => new Picto { sorte = Sorte.Carte, texte = "", fond = new Color(0.55f, 0.55f, 0.57f), encre = Color.black };   // vierge et grisée
     public static Picto CarteDos => new Picto { sorte = Sorte.Carte, texte = "?", fond = new Color(0.50f, 0.06f, 0.10f), encre = new Color(0.95f, 0.80f, 0.30f) };
     public static Picto CarteSpeciale(Color fond, string signe) => new Picto { sorte = Sorte.Carte, texte = signe, fond = fond, encre = new Color(0.08f, 0.08f, 0.08f) };
@@ -319,6 +323,7 @@ public struct Picto
                 Ui.Texte("Flèches", g, new Vector2(0f, 27f), new Vector2(150f, 150f), texte, 40f, cyan);
                 break;
             case Sorte.Carte:
+                if (image != null) { Ui.Forme("Dessin", g, Vector2.zero, new Vector2(110f, 110f), Color.white, image).preserveAspect = true; break; }
                 Ui.Forme("Carte", g, Vector2.zero, new Vector2(105f, 150f), fond, Ui.Arrondi);
                 if (!string.IsNullOrEmpty(texte)) Ui.Texte("Signe", g, Vector2.zero, new Vector2(100f, 140f), texte, 70f, encre);
                 break;

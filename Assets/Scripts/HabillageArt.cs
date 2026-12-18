@@ -30,7 +30,8 @@ public static class HabillageArt
                 break;
             case "Slot":
                 Fond("decors/fond_slot");
-                Decor("decors/machine", new Vector3(0f, 0.1f, -0.61f), new Vector2(4.7f, 3.9f), "Cadre doré", "Machine", "Titre");
+                MachineSlot();
+                TutoBandeauSlot.Poser(Art.Image("decors/tuto_slot"));   // étapes du tuto en bas, avec le personnage
                 break;
             case "Roulette":
                 Fond("decors/fond_roulette");
@@ -65,6 +66,30 @@ public static class HabillageArt
         if (s == null) return;
         foreach (string nom in remplace) Cacher(nom);
         Art.Poser(cle + " (créa)", s, position, taille, OrdreDecor);
+    }
+
+    // Le corps de la machine à sous (Decors/machine.png, vitre transparente) : sa vitre est calée sur les 3 rouleaux
+    // (x -1.8..1.8, y -0.8..1.2), la cible va dans son bandeau blanc du haut. Proportions de l'image gardées.
+    static void MachineSlot()
+    {
+        Sprite s = Art.Image("decors/machine");
+        if (s == null) return;
+        Cacher("Cadre doré");
+        Cacher("Machine");
+        // Repères dans l'image (fractions de la largeur / hauteur, depuis le haut à gauche) : machine 1051 x 1301 px
+        const float vitreX = 491f / 1051f, vitreY = 538f / 1301f, vitreH = 314f / 1301f;
+        const float bandeauX = 502f / 1051f, bandeauY = 235f / 1301f, bandeauL = 389f / 1051f, bandeauH = 98f / 1301f;
+        const float hauteurRouleaux = 2f, centreRouleaux = 0.2f;
+        float h = hauteurRouleaux / vitreH;
+        float w = h * s.bounds.size.x / s.bounds.size.y;
+        float cx = (0.5f - vitreX) * w;
+        float cy = centreRouleaux - (0.5f - vitreY) * h;
+        Art.Poser("Machine (créa)", s, new Vector3(cx, cy, -0.61f), new Vector2(w, h), OrdreDecor);
+
+        // Le bandeau blanc du haut accueille la cible "→ (forme) ←" (voir BandeauCible) : plus de titre
+        Cacher("Titre");
+        BandeauCible.Poser(new Vector3(cx + (bandeauX - 0.5f) * w, cy + (0.5f - bandeauY) * h, -0.62f),
+                           new Vector2(bandeauL * w, bandeauH * h));
     }
 
     // Le mur du fond de la salle

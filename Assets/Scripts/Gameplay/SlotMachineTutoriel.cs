@@ -33,8 +33,14 @@ public partial class SlotMachine
     static Picto T(string t) => Picto.Texte(t);
     static Picto T(string t, Color c) => Picto.Texte(t, c);
     // Un symbole posé sur une case crème, comme sur les rouleaux
-    static Picto S(string t) => Picto.Carte(t, new Color(0.84f, 0f, 0.48f));
-    static Picto B(string t) => Picto.Carte(t, new Color(0.12f, 0.36f, 1f));
+    // (le dessin de l'animal s'il existe : 7 = lion, BAR = chouette, CER = cochon, CIT = grenouille)
+    static Picto S(string t) => Sym(t, new Color(0.84f, 0f, 0.48f));
+    static Picto B(string t) => Sym(t, new Color(0.12f, 0.36f, 1f));
+    static Picto Sym(string t, Color c)
+    {
+        string cle = t == "7" ? "sept" : t == "BAR" ? "bar" : t == "CER" ? "cerise" : t == "CIT" ? "citron" : "cloche";
+        return Picto.Symbole(Art.Image("symboles/" + cle), t, c);
+    }
 
     void DebutEntrainement()
     {
@@ -42,8 +48,8 @@ public partial class SlotMachine
         Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
         Tuto("but", "LE BUT", "Choisis un symbole : c'est ta <b>CIBLE</b>.\nPuis arrête les 3 rouleaux dessus.",
              S("CER"), Picto.Fleche, S("CER"), S("CER"), S("CER"), Picto.Fleche, T("GAGNÉ", tutoVert));
-        Tuto("cible", "CHOISIR LA CIBLE", $"<b>◄ ►</b> : change de cible, elle s'affiche en haut. Le 7 est rare mais paie <b>x{gain3Touches[0]:0.#}</b>,\nle citron est partout mais paie <b>x{gain3Touches[gain3Touches.Length - 1]:0.#}</b> (tableau à gauche).",
-             Picto.Joystick("◄   ►"), Picto.Fleche, Picto.Carte("7", Rouge), T($"x{gain3Touches[0]:0.#}", Or), T(" "), Picto.Carte("CIT", new Color(0.09f, 0.6f, 0f)), T($"x{gain3Touches[gain3Touches.Length - 1]:0.#}", Or));
+        Tuto("cible", "CHOISIR LA CIBLE", $"<b>◄ ►</b> : change de cible, elle s'affiche en haut. Le lion est rare mais paie <b>x{gain3Touches[0]:0.#}</b>,\nla grenouille est partout mais paie <b>x{gain3Touches[gain3Touches.Length - 1]:0.#}</b> (tableau à gauche).",
+             Picto.Joystick("◄   ►"), Picto.Fleche, Sym("7", Rouge), T($"x{gain3Touches[0]:0.#}", Or), T(" "), Sym("CIT", new Color(0.09f, 0.6f, 0f)), T($"x{gain3Touches[gain3Touches.Length - 1]:0.#}", Or));
         Tuto("mise", "LA MISE", "<b>▲ ▼</b> : combien tu mises (jamais plus que tes jetons).\n<b>B1</b> : lance les rouleaux.",
              Picto.Joystick("▲\n\n▼"), Picto.Fleche, Picto.Jetons, T(" "), Picto.Bouton(1));
     }
@@ -55,7 +61,7 @@ public partial class SlotMachine
     // Après le tout premier résultat
     void TutoTouches()
     {
-        if (Tuto("touches", "COMBIEN DE TOUCHES ?", "Aucune cible : mise perdue.   <b>1</b> : tu récupères la <b>moitié</b>.\n<b>2</b> : ta mise est <b>remboursée</b>.",
+        if (Tuto("touches", "COMBIEN DE TOUCHES ?", "Aucune cible : mise perdue.   <b>1</b> : tu récupères la <b>moitié</b>.\n<b>2</b> : ta mise est <b>remboursée</b> (le combo est gardé).",
                  T("1", Orange), Picto.Fleche, T("1/2", Orange), T(" "), T("2"), Picto.Fleche, T("x1")))
             Tuto("touches3", "3 TOUCHES : GAGNÉ !", "Les <b>3 rouleaux</b> sur ta cible : tu gagnes.\nPlus la cible est rare, plus ça paie.",
                  S("CER"), S("CER"), S("CER"), Picto.Fleche, T($"x{gain3Touches[3]:0.#}", tutoVert));

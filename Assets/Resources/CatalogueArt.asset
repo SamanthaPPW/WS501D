@@ -15,6 +15,20 @@ MonoBehaviour:
   images:
   - cle: decors/facade
     sprite: {fileID: 21300000, guid: ce1c622249c43f94a811647829af209c, type: 3}
+  - cle: decors/machine
+    sprite: {fileID: 21300000, guid: 1129b774e20ffa64fb355c857a3cadfd, type: 3}
+  - cle: decors/tuto_slot
+    sprite: {fileID: 21300000, guid: 4e969819f2973e34cacd287d1ae9f7b9, type: 3}
+  - cle: symboles/bar
+    sprite: {fileID: 21300000, guid: 3fffed85b3b2c964fab70f500ae12cc3, type: 3}
+  - cle: symboles/cerise
+    sprite: {fileID: 21300000, guid: 9e30fa49c9224574e93f778266d2fdfe, type: 3}
+  - cle: symboles/citron
+    sprite: {fileID: 21300000, guid: 4b3d0b30ea2478c4d973d935b03d5194, type: 3}
+  - cle: symboles/cloche
+    sprite: {fileID: 21300000, guid: 1bc5c6093a0ce8b4cb553e82e0c4edfc, type: 3}
+  - cle: symboles/sept
+    sprite: {fileID: 21300000, guid: 35eae629db10e48489356748fde678cd, type: 3}
   - cle: ui/qrcode
     sprite: {fileID: 21300000, guid: 621c47d41f1facd4fb8d6c9d2efe701f, type: 3}
   sequences:

@@ -57,6 +57,10 @@ public partial class SlotMachine : MonoBehaviour
 
     [Header("Équilibrage")]
     public int[] mises = { 1, 5, 10, 25 };
+    [Tooltip("Vitesse irrégulière : chaque rouleau accélère et ralentit doucement (+/- cette part), pour qu'on ne puisse pas compter les secondes")]
+    [Range(0f, 0.5f)] public float irregularite = 0.22f;
+    [Tooltip("Nombre de variations de vitesse par seconde (environ)")]
+    public float frequenceIrreguliere = 0.7f;
     public float vitesseDepart = 3.5f;         // symboles par seconde, combo à zéro
     public float accelParCombo = 0.9f;         // + vitesse par gain d'affilée
     public float vitesseMaxi = 11f;            // au-delà, même un bon joueur ne vise plus
@@ -103,6 +107,8 @@ public partial class SlotMachine : MonoBehaviour
     bool[] arretes = new bool[3];
     int prochainRouleau;
     float vitesse;
+    readonly float[] graineVitesse = new float[3];   // une variation de vitesse différente par rouleau, retirée à chaque lancer
+    float tempsRotation;
     bool rythmeEnCours;                        // rouleaux figés pendant l'attaque de la gomme
     bool joystickRelache = true;
     Partie session;      // vraie partie ou entraînement (choisi dans le hub)
@@ -257,6 +263,8 @@ public partial class SlotMachine : MonoBehaviour
 
         vitesse = Mathf.Min(vitesseMaxi, vitesseDepart + accelParCombo * Combo);
         if (Entrainement) vitesse *= entrainement.facteurVitesse;
+        for (int r = 0; r < 3; r++) graineVitesse[r] = Random.Range(0f, 1000f);
+        tempsRotation = 0f;
         toursSurMachine++;
         TutoArret();
         ConsignesRotation();
@@ -273,8 +281,9 @@ public partial class SlotMachine : MonoBehaviour
     void UpdateRotation()
     {
         if (rythmeEnCours) return;   // la gomme attaque : les rouleaux attendent
+        tempsRotation += Time.deltaTime;
         for (int r = 0; r < 3; r++)
-            if (!arretes[r]) positions[r] = (positions[r] + vitesse * Time.deltaTime) % bandes[r].Count;
+            if (!arretes[r]) positions[r] = (positions[r] + VitesseRouleau(r) * Time.deltaTime) % bandes[r].Count;
 
         if (Appui(boutonA))
         {
@@ -292,6 +301,15 @@ public partial class SlotMachine : MonoBehaviour
             if (r == 0 && DoitAttaquer()) StartCoroutine(AttaqueRythme());
         }
         AfficherRouleaux();
+    }
+
+    // Vitesse du rouleau r à cet instant : la vitesse du combo, plus ou moins "irregularite", qui varie en douceur
+    // (bruit de Perlin) : l'écart entre deux passages de la cible change sans arrêt, il faut regarder et pas compter.
+    float VitesseRouleau(int r)
+    {
+        float n = Mathf.PerlinNoise(graineVitesse[r], tempsRotation * frequenceIrreguliere) * 2f - 1f;
+        n = Mathf.Clamp(n * 1.8f, -1f, 1f);   // le bruit de Perlin reste souvent près du milieu : on l'élargit
+        return vitesse * (1f + irregularite * n);
     }
 
     // Se cale sur la cible si elle vient de passer (appui un peu tard) ou va arriver (un peu tôt), sinon sur le symbole le plus proche
@@ -459,8 +477,9 @@ public partial class SlotMachine : MonoBehaviour
             session.Encaisser(mise);
             Sons.Jouer(Son.Egalite);
             JetonsVolants.Gagner(this, PointMachine, mise);
+            // 2 touches : mise remboursée, le combo ne monte pas mais ne retombe pas non plus
             info.text = (PresqueGagne() ? "<color=orange>2 TOUCHES... PRESQUE !!!</color>" : "2 touches : remboursé.") +
-                        "\n<size=75%>Ni gagné, ni perdu...</size>";
+                        "\n<size=75%>Ton combo est gardé, mais il ne monte pas.</size>";
             AfficherResultat(PresqueGagne() ? "PRESQUE !" : "REMBOURSÉ", Gris, "", false);
             LancerFlash(new Color(0.85f, 0.85f, 0.9f, 0.35f));
             yield return new WaitForSeconds(1.5f);
@@ -549,7 +568,7 @@ public partial class SlotMachine : MonoBehaviour
     // Chaque rouleau = 5 lignes de texte qui défilent de haut en bas.
     // Le symbole i+1 est au-dessus du symbole i : quand la position augmente, tout descend.
     const float Interligne = 0.62f;     // écart vertical entre deux symboles
-    const float HauteurVisible = 0.95f; // au-delà, la ligne est invisible (sort du cadre)
+    const float HauteurVisible = 0.75f; // au-delà, la ligne est invisible (le dessin sortirait de la vitre)
     TextMeshPro[,] lignes;
     SpriteRenderer[,] dessins;    // symboles de la créa (Assets/Art/Symboles), à la place du texte s'ils existent
     MaterialPropertyBlock blocAlpha;   // transparence des symboles sans refaire leur texte
@@ -620,24 +639,25 @@ public partial class SlotMachine : MonoBehaviour
                 }
                 t.transform.localScale = Vector3.one * Mathf.Lerp(0.7f, 1.15f, proche);
                 string sym = Symbole(r, decalage);
-                if (dessins[r, o].enabled)   // la cible en couleurs vives, le reste atténué
+                if (cibleChangee || sym != symbolesAffiches[r, o])   // texte ou dessin refait seulement si le symbole (ou la cible) change
+                {
+                    symbolesAffiches[r, o] = sym;
+                    Sprite image = Art.Image("symboles/" + (sym == "7" ? "sept" : sym.ToLowerInvariant()));
+                    dessins[r, o].enabled = image != null;
+                    if (image != null)
+                    {
+                        dessins[r, o].sprite = image;
+                        dessins[r, o].transform.localScale = Vector3.one * Mathf.Min(1f / image.bounds.size.x, 0.5f / image.bounds.size.y);
+                        t.text = "";
+                    }
+                    else t.text = sym == cibleR ? $"<mark=#FFE06655><b>{Couleur(sym)}</b></mark>" : $"<b>{Couleur(sym)}</b>";
+                }
+                if (dessins[r, o].enabled)   // après le changement de dessin : la cible en couleurs vives, le reste atténué, invisible hors de la vitre
                 {
                     Color c = sym == cibleR ? Color.white : new Color(0.72f, 0.72f, 0.72f);
                     c.a = alpha;
                     dessins[r, o].color = c;
                 }
-                if (!cibleChangee && sym == symbolesAffiches[r, o]) continue;   // texte inchangé : pas de nouvelle mise en page
-                symbolesAffiches[r, o] = sym;
-                Sprite image = Art.Image("symboles/" + (sym == "7" ? "sept" : sym.ToLowerInvariant()));
-                dessins[r, o].enabled = image != null;
-                if (image != null)
-                {
-                    dessins[r, o].sprite = image;
-                    dessins[r, o].transform.localScale = Vector3.one * Mathf.Min(1f / image.bounds.size.x, 0.5f / image.bounds.size.y);
-                    t.text = "";
-                    continue;
-                }
-                t.text = sym == cibleR ? $"<mark=#FFE06655><b>{Couleur(sym)}</b></mark>" : $"<b>{Couleur(sym)}</b>";
             }
         }
     }
@@ -648,11 +668,11 @@ public partial class SlotMachine : MonoBehaviour
     {
         switch (s)
         {
-            case "7": return "<color=#E00000><size=130%>7</size></color>";
-            case "BAR": return "<color=#1E5BFF>BAR</color>";
-            case "CLOCHE": return "<color=#E0A800>CLO</color>";
-            case "CERISE": return "<color=#D6007A>CER</color>";
-            case "CITRON": return "<color=#16A000>CIT</color>";
+            case "7": return "<color=#E00000>LION</color>";
+            case "BAR": return "<color=#1E5BFF>CHOUETTE</color>";
+            case "CLOCHE": return "<color=#E0A800>CHAT</color>";
+            case "CERISE": return "<color=#FF5FA8>COCHON</color>";
+            case "CITRON": return "<color=#16A000>GRENOUILLE</color>";
             default: return s;
         }
     }
@@ -730,6 +750,12 @@ public partial class SlotMachine : MonoBehaviour
         if (texteCible != null && tableAffichee < 0)
         {
             tableAffichee = 1;
+            if (!texteCible.enableAutoSizing)   // la table rétrécit pour tenir dans son cadre (noms d'animaux longs)
+            {
+                texteCible.fontSizeMax = texteCible.fontSize;
+                texteCible.fontSizeMin = 12f;
+                texteCible.enableAutoSizing = true;
+            }
             texteCible.text = TableDesGains();
         }
     }
@@ -739,7 +765,7 @@ public partial class SlotMachine : MonoBehaviour
     {
         var sb = new System.Text.StringBuilder("<b>GAINS</b>  <size=70%>(3 touches)</size>\n");
         for (int i = 0; i < symboles.Length; i++)
-            sb.Append($"{Couleur(symboles[i])}   <color=#F2CC4E>x{Paie(i):0.#}</color>\n");
+            sb.Append($"<size=80%>{Couleur(symboles[i])}</size><pos=74%><color=#F2CC4E>x{Paie(i):0.#}</color>\n");   // noms longs : multiplicateur aligné à droite
         return sb.ToString();
     }
 
