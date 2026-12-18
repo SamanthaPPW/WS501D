@@ -36,7 +36,7 @@ public class HUDCasino : MonoBehaviour
         Partie.Obtenir();   // la partie (créée si besoin : le chrono démarre)
         if (texteSolde != null) GameSession.HudExterne(this, true);   // la barre du haut est dessinée ici
         if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
-        if (cameraJeu != null) positionCamera = cameraJeu.position;
+        if (cameraJeu != null) positionCamera = cameraJeu.localPosition;   // local : la caméra de la roue est portée (zoom)
         if (flash != null) flash.color = Transparent(flash.color);
         if (blocResultat != null) blocResultat.gameObject.SetActive(false);
     }
@@ -169,10 +169,10 @@ public class HUDCasino : MonoBehaviour
         float d = dureeTremblement, f = forceTremblement * multForce;
         for (float t = 0f; t < d; t += Time.deltaTime)
         {
-            cameraJeu.position = positionCamera + Random.insideUnitSphere * f * (1f - t / d);
+            cameraJeu.localPosition = positionCamera + Random.insideUnitSphere * f * (1f - t / d);
             yield return null;
         }
-        cameraJeu.position = positionCamera;
+        cameraJeu.localPosition = positionCamera;
         routineTremblement = null;
     }
 

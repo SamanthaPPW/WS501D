@@ -1,0 +1,22 @@
+{
+    "couleurs": [
+        { "nom": "ROUGE",  "couleur": "#C8102E", "taille": 30, "gain": 0, "bonus": "TempsBonus" },
+        { "nom": "BLEU",   "couleur": "#1F5BD6", "taille": 22, "gain": 0, "bonus": "GommeBloquee" },
+        { "nom": "VERT",   "couleur": "#159447", "taille": 18, "gain": 0, "bonus": "JetonsBonus" },
+        { "nom": "JAUNE",  "couleur": "#F2C230", "taille": 14, "gain": 0, "bonus": "MiseRemboursee" },
+        { "nom": "VIOLET", "couleur": "#7B2FBF", "taille": 10, "gain": 0, "bonus": "GainDouble" },
+        { "nom": "OR",     "couleur": "#FFD86B", "taille": 6,  "gain": 0, "bonus": "GainTriple" }
+    ],
+    "rendement": 0.95,
+    "secondesMise": 7,
+    "valeursJeton": [1, 5, 10, 25],
+    "miseMaxParTour": 200,
+    "vitesseTour": 140,
+    "dureeRalentiMin": 3.5,
+    "dureeRalentiMax": 5,
+    "dureeZoom": 0.7,
+    "dureeResultat": 2.2,
+    "chanceGomme": 0.65,
+    "jetonsBonus": 10,
+    "secondesBonus": 3
+}
