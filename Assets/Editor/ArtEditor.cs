@@ -77,6 +77,9 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Tuto/slot", 2048, 704, "bande TUTO MACHINE À SOUS (perso costumé à droite)"),
         new Attendu("Tuto/roulette", 2048, 704, "bande TUTO ROUE (perso costumé à droite)"),
         new Attendu("Tuto/blackjack", 2048, 704, "bande TUTO BLACKJACK (perso costumé à droite)"),
+        new Attendu("Tuto/perso_slot", 300, 400, "facultatif : perso seul du tuto machine à sous"),
+        new Attendu("Tuto/perso_roulette", 300, 400, "facultatif : perso seul du tuto roue"),
+        new Attendu("Tuto/perso_blackjack", 300, 400, "facultatif : perso seul du tuto blackjack"),
     };
 
     static readonly Attendu[] sequences =

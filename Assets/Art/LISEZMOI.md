@@ -128,19 +128,26 @@ Les fonds : sombres et peu contrastés, des textes passent par-dessus.
 
 ## Tutoriels (`Tuto/`)
 
-La bande « TUTO <NOM DU JEU> » qui s'ouvre la première fois qu'on arrive sur un jeu : bande orange contour noir,
-le titre du jeu, et le personnage costumé **à droite**. **2048 x 704** (ou toute taille multiple de 4, rapport ≈ 2,9).
-Laisser **la zone de 6 % à 80 % de la largeur et de 40 % à 78 % de la hauteur** sans dessin : le jeu y écrit le texte
-(en noir). Au-dessus de cette zone : le titre « TUTO ... » dessiné par la créa.
+Le tuto s'affiche **en bas de l'écran, comme une boîte de dialogue** : la bande pleine largeur collée au bas
+(250 px de haut sur 1080), le titre « TUTO ... » posé sur son bord haut à gauche, le perso en bas à droite.
+Le jeu reste visible au-dessus.
 
-| Fichier | Taille | Où |
-|---|---|---|
-| `slot.png` | 2048 x 704 | TUTO MACHINE À SOUS |
-| `roulette.png` | 2048 x 704 | TUTO ROUE (livré en 4010 x 1381 : à réexporter en 2048 x 704) |
-| `blackjack.png` | 2048 x 704 | TUTO BLACKJACK |
+Une image complète par jeu, comme `roulette.png` (titre + bande orange contour noir + perso à droite).
+**Le jeu la découpe en trois morceaux** (titre, bande étirée sur toute la largeur, perso) : garder la même
+disposition que `roulette.png`. Format conseillé : **2048 x 704** (multiple de 4).
 
-Sans image, le jeu dessine une bande orange provisoire. Les textes des écrans sont dans
-`Assets/Resources/Tuto/tutos.json` (modifiables sans coder).
+| Fichier | Où |
+|---|---|
+| `slot.png` | TUTO MACHINE À SOUS |
+| `roulette.png` | TUTO ROUE (livré en 4010 x 1381 : à réexporter en 2048 x 704) |
+| `blackjack.png` | TUTO BLACKJACK |
+| `perso_slot.png`, `perso_roulette.png`, `perso_blackjack.png` | *facultatif* : le perso seul (fond transparent, environ 300 x 400), à la place du perso découpé |
+
+La bande est étirée en largeur : éviter les motifs qui se déforment (cercles). Le texte est écrit par le jeu, en noir.
+Sans image, le jeu dessine une bande orange et un perso provisoires. Les textes des écrans sont dans
+`Assets/Resources/Tuto/tutos.json` (2 lignes au plus par écran : un texte trop long est découpé tout seul).
+Si la mise en page d'une nouvelle image diffère, les zones de découpe sont en haut de `TutoBande.cs` (`coupeTitre`,
+`coupeBande`, `coupePerso`).
 
 ## Interface (`UI/`)
 
