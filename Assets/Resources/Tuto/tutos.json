@@ -12,29 +12,64 @@
                 "La gomme veut effacer tes symboles. Quand elle <b>tremble</b> : B3, pichenette !"
             ],
             "commandes": [
-                { "touche": "joystick", "fleches": "◄ ►", "texte": "symbole cible" },
-                { "touche": "joystick", "fleches": "▲ ▼", "texte": "mise" },
-                { "touche": "B1", "texte": "lancer / arrêter" },
-                { "touche": "B2", "texte": "encaisser / partir" },
-                { "touche": "B3", "texte": "pichenette" }
+                {
+                    "touche": "joystick",
+                    "fleches": "◄ ►",
+                    "texte": "symbole cible"
+                },
+                {
+                    "touche": "joystick",
+                    "fleches": "▲ ▼",
+                    "texte": "mise"
+                },
+                {
+                    "touche": "B1",
+                    "texte": "lancer / arrêter"
+                },
+                {
+                    "touche": "B2",
+                    "texte": "encaisser / partir"
+                },
+                {
+                    "touche": "B3",
+                    "texte": "pichenette"
+                }
             ]
         },
         {
             "jeu": "roulette",
             "titre": "ROUE",
             "ecrans": [
-                "Bienvenue à la <b>roue de la fortune</b> ! Six couleurs, et la roue s'arrête devant le repère de droite.",
-                "Plus une couleur est <b>petite</b> sur la roue, plus elle <b>rapporte</b>. Le gain est écrit sur chaque part.",
-                "Tu as <b>7 secondes</b> pour miser. Chaque appui sur B1 ajoute un jeton sur la couleur choisie : martèle !",
-                "Pendant que la roue tourne, la gomme peut <b>repeindre</b> une couleur : tes jetons dessus sont perdus. Quand elle tremble : B3 !",
-                "Chaque couleur cache un <b>bonus</b> de roue : gain doublé, mises remboursées, gomme bloquée..."
+                "Bienvenue à la <b>roue de la fortune</b> ! Elle s'arrête sur la case montrée par la flèche, à droite.",
+                "Mise sur une couleur : chacune a 8 cases sur 46 et rapporte <b>x5,4</b>.",
+                "Les 6 cases <b>SPÉCIALES</b> remboursent toutes tes mises... puis tirent un <b>BONUS</b> ou un <b>MALUS</b> pour le tour suivant !",
+                "Tu peux aussi miser directement sur SPÉCIALE : elle rapporte <b>x7,2</b>.",
+                "Tu as <b>7 secondes</b> pour miser. Chaque appui sur B1 ajoute un jeton : martèle !",
+                "La gomme peut <b>repeindre</b> toute une couleur pendant que la roue tourne : tes jetons dessus sont perdus. Quand elle tremble : B3 !"
             ],
             "commandes": [
-                { "touche": "joystick", "fleches": "◄ ►", "texte": "couleur" },
-                { "touche": "joystick", "fleches": "▲ ▼", "texte": "valeur du jeton" },
-                { "touche": "B1", "texte": "miser (martèle !)" },
-                { "touche": "B2", "texte": "reprendre / quitter" },
-                { "touche": "B3", "texte": "pichenette" }
+                {
+                    "touche": "joystick",
+                    "fleches": "◄ ►",
+                    "texte": "couleur / spéciale"
+                },
+                {
+                    "touche": "joystick",
+                    "fleches": "▲ ▼",
+                    "texte": "valeur du jeton"
+                },
+                {
+                    "touche": "B1",
+                    "texte": "miser (martèle !)"
+                },
+                {
+                    "touche": "B2",
+                    "texte": "reprendre / quitter"
+                },
+                {
+                    "touche": "B3",
+                    "texte": "pichenette"
+                }
             ]
         },
         {
@@ -47,11 +82,28 @@
                 "Tes victoires d'affilée <b>multiplient</b> tes gains. Les avantages sont à gauche, au joystick."
             ],
             "commandes": [
-                { "touche": "joystick", "fleches": "▲ ▼", "texte": "mise" },
-                { "touche": "joystick", "fleches": "◄ ►", "texte": "avantages" },
-                { "touche": "B1", "texte": "valider / carte" },
-                { "touche": "B2", "texte": "rester / quitter" },
-                { "touche": "B3", "texte": "gomme" }
+                {
+                    "touche": "joystick",
+                    "fleches": "▲ ▼",
+                    "texte": "mise"
+                },
+                {
+                    "touche": "joystick",
+                    "fleches": "◄ ►",
+                    "texte": "avantages"
+                },
+                {
+                    "touche": "B1",
+                    "texte": "valider / carte"
+                },
+                {
+                    "touche": "B2",
+                    "texte": "rester / quitter"
+                },
+                {
+                    "touche": "B3",
+                    "texte": "gomme"
+                }
             ]
         }
     ]

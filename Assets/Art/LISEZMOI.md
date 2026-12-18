@@ -126,6 +126,18 @@ Le croupier du blackjack, en buste derrière la table. **600 x 480**, même cadr
 
 Les fonds : sombres et peu contrastés, des textes passent par-dessus.
 
+## La roue (`Roue/`)
+
+| Fichier | Taille | Remarque |
+|---|---|---|
+| `roue.png` | 1024 x 1024 | la roue vue de face, **46 cases égales et BLANCHES** (le jeu les colore), bords et séparations dessinés. **La 1re case commence en haut (midi)** et l'ordre va dans le sens horaire. Cercle centré, qui touche les bords de l'image. Le moyeu et le bord gardent leurs couleurs (seul l'anneau des cases est coloré). |
+| `speciale.png` | 128 x 128 | le visuel posé sur chacune des 6 cases SPÉCIALES (fond transparent, haut de l'image = vers l'extérieur de la roue) |
+| `fleche.png` | 256 x 128 | la fine flèche fixe à droite de la roue, **pointe à gauche** (vers la roue), au bord gauche de l'image |
+
+Les cases colorées commencent à 24 % et finissent à 93 % du rayon de l'image : si la roue dessinée est différente,
+régler `rayonCasesInterieur` / `rayonCasesExterieur` (et `decalageImage`) dans `Assets/Resources/Roue/roue.json`.
+Rien n'est écrit dans les cases : les gains sont sur le banc de mise.
+
 ## Tutoriels (`Tuto/`)
 
 Le tuto s'affiche **en bas de l'écran, comme une boîte de dialogue** : la bande pleine largeur collée au bas
