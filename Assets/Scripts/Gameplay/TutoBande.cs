@@ -17,7 +17,9 @@ using UnityEngine.UI;
 // existe, remplace le perso découpé. Sans image : bande orange, titre et perso provisoires dessinés.
 //   - texte qui s'écrit (machine à écrire), 2 lignes au plus : un texte trop long est découpé en plusieurs écrans ;
 //   - B1 = écran suivant (le 1er appui finit d'écrire le texte) ; B1 maintenu dureeAppuiLong (1 s) = tout passer ;
-//   - le dernier écran montre les boutons du jeu avec les icônes des commandes (Picto, voir Tutoriel.cs).
+//   - le dernier écran montre les boutons du jeu avec les icônes des commandes (Picto, voir Tutoriel.cs) ;
+//   - animation très discrète (sinus sur les RectTransform) : la bande respire, le croupier se balance et rebondit
+//     à chaque nouvel écran.
 // Pendant la bande : jeu figé (Time.timeScale = 0, donc chrono de partie en pause) et entrées du jeu bloquées
 // (AttractMode.EntreesBloquees), jusqu'au relâchement du B1 qui l'a fermée.
 public class TutoBande : MonoBehaviour
@@ -314,15 +316,27 @@ public class TutoBande : MonoBehaviour
         }
     }
 
-    // ---------- Arrivée ----------
+    // ---------- Animation (sinus sur les RectTransform : presque rien à calculer) ----------
+
+    const float PeriodeBande = 3f, PeriodePerso = 2.4f, DureeRebond = 0.15f;
 
     void Animer(float t)
     {
-        // Arrivée : la bande et le croupier montent du bas (0,25 s)
+        // Arrivée : la bande monte du bas (0,25 s)
         float k = Mathf.Clamp01((t - ouverteA) / 0.25f);
         float arrivee = (1f - (1f - k) * (1f - k)) - 1f;   // -1 → 0
-        bande.anchoredPosition = new Vector2(0f, arrivee * (HauteurBande + 120f));
-        perso.anchoredPosition = posPerso + new Vector2(0f, arrivee * (perso.sizeDelta.y + 40f));
+
+        // La bande respire : échelle 1,000 à 1,008, ±2 px, boucle de 3 s
+        float sb = Mathf.Sin(t * (2f * Mathf.PI / PeriodeBande));
+        bande.localScale = Vector3.one * (1.004f + 0.004f * sb);
+        bande.anchoredPosition = new Vector2(0f, 2f * sb + arrivee * (HauteurBande + 120f));
+
+        // Le croupier se balance : ±4 px, ±1°, boucle de 2,4 s, décalée ; rebond de 6 px à chaque nouvel écran
+        float sp = Mathf.Sin(t * (2f * Mathf.PI / PeriodePerso) + 1.7f);
+        float r = Mathf.Clamp01((t - debutEcran) / DureeRebond);
+        float rebond = r < 1f ? 6f * Mathf.Sin(r * Mathf.PI) : 0f;
+        perso.anchoredPosition = posPerso + new Vector2(0f, 4f * sp + rebond + arrivee * (perso.sizeDelta.y + 40f));
+        perso.localRotation = Quaternion.Euler(0f, 0f, sp * 1f);
     }
 
     void Fermer()
@@ -434,6 +448,10 @@ public class TutoBande : MonoBehaviour
         corps.rectTransform.anchoredPosition = new Vector2(0f, -60f);
         Ui.Forme("Tête", pp, new Vector2(0f, 110f), new Vector2(130f, 130f), new Color(0.86f, 0.55f, 0.6f), Ui.Rond);
         Ui.Texte("?", pp, new Vector2(0f, 110f), new Vector2(120f, 120f), "?", 90f, Noir);
+
+        // Animés à chaque image : chacun dans son sous-canvas, le reste de l'interface n'est pas refait
+        bande.gameObject.AddComponent<Canvas>();
+        perso.gameObject.AddComponent<Canvas>();
 
         racine.SetActive(false);
     }
