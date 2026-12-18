@@ -5,35 +5,51 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 
-// Scène de la roue mixte (jetons et effets), dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
+// Scène de la roue de la fortune, dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
 // Appelé par le menu "Tools > Construire la scène Roulette" (BuildMiniJeuxScenes).
-// La roue elle-même (parts, anneau doré, pointeur) est créée par Roulette.cs au lancement ; ses cases et leurs tailles
-// sont dans l'Inspector de l'objet "Roulette" (une régénération remet les valeurs par défaut de Roulette.cs).
+// La roue elle-même (46 cases en un seul mesh, cases SPÉCIALES, flèche à droite) est créée par Roulette.cs au
+// lancement, d'après Assets/Resources/Roue/roue.json (couleurs, ordre des cases, effets : voir ConfigRoue.cs).
+// Deux vues : la caméra est portée par "Rig caméra", que Roulette.cs déplace de "Vue mise" (le banc au premier plan,
+// la roue derrière) à "Vue roue" (zoom sur la roue) et retour.
+// Le banc a 6 places (une par couleur ; on ne mise pas sur SPÉCIALE) : un panneau à la couleur (nom, gain) et la pile de jetons misés devant.
 public static class BuildRouletteScene
 {
     const string cheminScene = "Assets/Scenes/Roulette.unity";
+    const int Places = 6;
 
     static readonly Color bordeaux = new Color(0.48f, 0.04f, 0.04f);
     static readonly Color dore = new Color(0.95f, 0.80f, 0.30f);
     static readonly Color creme = new Color(0.95f, 0.91f, 0.85f);
     static readonly Color fondUI = new Color(0.03f, 0.02f, 0.02f, 1f);
 
-    public static void Construire()
+    static readonly Vector3 posVueMise = new Vector3(0f, -1.2f, -15f);
+    static readonly Vector3 posVueRoue = new Vector3(0f, 0.3f, -8.2f);
+
+    // demander = false : sans boîte de dialogue (scripts, MCP)
+    public static void Construire(bool demander = true)
     {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        if (System.IO.File.Exists(cheminScene) &&
+        if (demander && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (demander && System.IO.File.Exists(cheminScene) &&
             !EditorUtility.DisplayDialog("Scène Roulette", "Roulette.unity existe déjà. La remplacer ?", "Remplacer", "Annuler"))
             return;
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
+        // --- Caméra portée par un rig (le zoom déplace le rig ; le tremblement agit sur la caméra, en local) ---
         Camera cam = Camera.main;
-        cam.transform.position = new Vector3(0f, 0.1f, -9.5f);
-        cam.transform.rotation = Quaternion.identity;
+        Transform rig = new GameObject("Rig caméra").transform;
+        rig.position = posVueMise;
+        cam.transform.SetParent(rig, false);
+        cam.transform.localPosition = Vector3.zero;
+        cam.transform.localRotation = Quaternion.identity;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.04f, 0.02f, 0.03f);
+        Transform vueMise = new GameObject("Vue mise").transform;
+        vueMise.position = posVueMise;
+        Transform vueRoue = new GameObject("Vue roue").transform;
+        vueRoue.position = posVueRoue;
 
-        // --- Éclairage tamisé + spot sur la roue (comme la table du blackjack) ---
+        // --- Éclairage tamisé + spot sur la roue (Allegement.cs le passe en une seule lumière directionnelle) ---
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.10f, 0.08f, 0.09f);
         GameObject soleil = GameObject.Find("Directional Light");
@@ -55,26 +71,28 @@ public static class BuildRouletteScene
         spot.shadows = LightShadows.None;   // coûteuses sur la borne (voir Allegement.cs)
 
         // --- Décor : mur sombre, plateau bordeaux dans un cadre doré ---
-        Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(34f, 18f, 0.2f), new Color(0.06f, 0.03f, 0.04f));
+        Cube("Mur", new Vector3(0f, 0f, 1.5f), new Vector3(40f, 24f, 0.2f), new Color(0.06f, 0.03f, 0.04f));
         Cube("Cadre doré", new Vector3(0f, 0.3f, 0.3f), new Vector3(7.4f, 7.4f, 0.2f), dore * 0.7f);
         Cube("Plateau", new Vector3(0f, 0.3f, 0.2f), new Vector3(7.1f, 7.1f, 0.2f), bordeaux);
 
         Roulette r = new GameObject("Roulette").AddComponent<Roulette>();
-        GameObject centre = new GameObject("Centre roue");
-        centre.transform.position = new Vector3(0f, 0.3f, 0f);
-        r.centre = centre.transform;
+        Transform roue = new GameObject("Roue").transform;
+        roue.position = new Vector3(0f, 0.3f, 0f);
+        r.roue = roue;
+        r.rig = rig;
+        r.vueMise = vueMise;
+        r.vueRoue = vueRoue;
 
-        // --- La mise : une tablette à gauche de la roue, avec sa pile de jetons ---
-        Cube("Tablette (bord)", new Vector3(-5.2f, -3.3f, -0.4f), new Vector3(2.4f, 0.12f, 1f), dore * 0.7f);
-        Cube("Tablette", new Vector3(-5.2f, -3.23f, -0.4f), new Vector3(2.2f, 0.06f, 0.9f), bordeaux);
-        r.pileMise = CreerPileMise(new Vector3(-5.2f, -3.2f, -0.4f));
+        // --- Le banc de mise, au premier plan ---
+        CreerBanc(r);
 
-        // --- La gomme, posée à droite de la roue, avec sa bulle ---
-        r.gomme = CreerGomme(new Vector3(4.6f, -1.6f, -0.6f));
+        // --- La gomme, à droite de la roue (près du repère), avec sa bulle ---
+        r.gomme = CreerGomme(new Vector3(5.4f, -1.2f, -0.6f));
 
         // --- Interface 1920x1080, comme le blackjack ---
-        r.hud = ConstruireHUD(cam, out TextMeshProUGUI aide);
+        r.hud = ConstruireHUD(cam, out TextMeshProUGUI aide, out TextMeshProUGUI compte);
         r.info = aide;
+        r.compteARebours = compte;
 
         PreparationBorne.AjouterInterfaceAnatidae(scene);   // bouton blanc, retour après 60 s, saisie du score
         EditorSceneManager.MarkSceneDirty(scene);
@@ -82,7 +100,7 @@ public static class BuildRouletteScene
         Debug.Log("Scène construite : " + cheminScene);
     }
 
-    static HUDCasino ConstruireHUD(Camera cam, out TextMeshProUGUI aide)
+    static HUDCasino ConstruireHUD(Camera cam, out TextMeshProUGUI aide, out TextMeshProUGUI compte)
     {
         GameObject cv = new GameObject("HUD Roue");
         Canvas canvas = cv.AddComponent<Canvas>();
@@ -115,7 +133,13 @@ public static class BuildRouletteScene
         h.texteChauffe = TexteUI("Explication chauffe", sous.transform, new Vector2(0f, 0f), new Vector2(0.6f, 1f), new Vector2(285f, 0f), new Vector2(-590f, 0f), 26, creme, TextAlignmentOptions.Left);
         h.texteEffet = TexteUI("Effet roue", sous.transform, new Vector2(0.6f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-40f, 0f), 24, creme, TextAlignmentOptions.Right);
 
-        // --- Panneau à gauche : mise choisie, ou effet en cours et son compte à rebours ---
+        // --- Compte à rebours des mises, en haut à gauche (au-dessus du panneau des mises) ---
+        compte = TexteUI("Compte à rebours", racine, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(200f, -235f), new Vector2(320f, 170f), 150, creme, TextAlignmentOptions.Center);
+        compte.fontStyle = FontStyles.Bold;
+        compte.outlineWidth = 0.2f;
+        compte.outlineColor = new Color32(20, 8, 8, 255);
+
+        // --- Panneau à gauche : les mises du tour ---
         Image bord = Panneau("Panneau effet", racine, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 40f), new Vector2(320f, 300f), dore * 0.85f);
         Image fond = Panneau("Fond panneau", bord.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), new Color(0.06f, 0.035f, 0.04f, 1f));
         h.panneau = TexteUI("Texte panneau", fond.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20f, -20f), 40, creme, TextAlignmentOptions.Center);
@@ -186,20 +210,48 @@ public static class BuildRouletteScene
         return t;
     }
 
-    // Même pile que le blackjack, plus petite : 25 jetons de mise = 9 jetons dessinés
-    static PileJetons CreerPileMise(Vector3 position)
+    // Le banc : une étagère sous la roue, 6 places. Chaque place = un panneau debout (cadre + plaque repeinte à la
+    // couleur par Roulette.cs + texte gain / bonus), et la pile des jetons misés posée devant, sur l'étagère.
+    static void CreerBanc(Roulette r)
     {
-        PileJetons p = new GameObject("Pile mise").AddComponent<PileJetons>();
+        const float z = -5f, ecart = 2.0f, yPanneau = -2.75f, yEtagere = -4.2f;
+        Cube("Banc (fond)", new Vector3(0f, -3.2f, z + 0.25f), new Vector3(13.2f, 2.2f, 0.1f), new Color(0.10f, 0.04f, 0.05f));
+        Cube("Banc (bord)", new Vector3(0f, yEtagere - 0.06f, z - 0.45f), new Vector3(13.4f, 0.12f, 1.3f), dore * 0.7f);
+        Cube("Banc", new Vector3(0f, yEtagere, z - 0.45f), new Vector3(13.2f, 0.06f, 1.2f), bordeaux);
+        Cube("Banc (façade)", new Vector3(0f, yEtagere - 1.2f, z - 1.08f), new Vector3(13.4f, 2.3f, 0.1f), new Color(0.30f, 0.03f, 0.04f));
+        r.banc = new Roulette.PlaceBanc[Places];
+        for (int i = 0; i < Places; i++)
+        {
+            float x = (i - (Places - 1) * 0.5f) * ecart;
+            Transform place = new GameObject("Place " + (i + 1)).transform;
+            place.position = new Vector3(x, yPanneau, z);
+            Roulette.PlaceBanc p = new Roulette.PlaceBanc();
+            p.cadre = Cube("Cadre", place.position + new Vector3(0f, 0f, 0.05f), new Vector3(1.9f, 1.45f, 0.08f), new Color(0.16f, 0.10f, 0.08f)).GetComponent<Renderer>();
+            p.cadre.transform.SetParent(place, true);
+            p.plaque = Cube("Plaque", place.position, new Vector3(1.74f, 1.29f, 0.08f), Color.gray).GetComponent<Renderer>();
+            p.plaque.transform.SetParent(place, true);
+            TextMeshPro t = Texte("Texte", place.position + new Vector3(0f, 0f, -0.06f), new Vector2(1.64f, 1.22f), "", creme);
+            t.transform.SetParent(place, true);
+            t.fontSizeMax = 4f;
+            t.lineSpacing = -10f;
+            p.texte = t;
+            p.pile = CreerPile("Pile " + (i + 1), new Vector3(x, yEtagere + 0.03f, z - 0.5f));
+            r.banc[i] = p;
+        }
+    }
+
+    // Même pile que le blackjack, plus petite : 3 jetons de mise = 1 jeton dessiné
+    static PileJetons CreerPile(string nom, Vector3 position)
+    {
+        PileJetons p = new GameObject(nom).AddComponent<PileJetons>();
         p.transform.position = position;
         p.unite = 3;
-        p.jetonsParColonne = 12;
+        p.jetonsParColonne = 9;
         p.colonnesMax = 3;
+        p.diametre = 0.42f;
+        p.ecartColonnes = 0.46f;
         p.alignerAGauche = false;
-        p.margeEtiquette = 0.5f;
-        p.etiquette = Texte("Étiquette mise", position + new Vector3(0f, 0.5f, 0f), new Vector2(2.6f, 0.7f), "", creme);
-        p.etiquette.fontSizeMax = 4f;
-        p.etiquette.fontStyle = FontStyles.Bold;
-        return p;
+        return p;   // pas d'étiquette : la mise est écrite sur la plaque (Roulette.cs)
     }
 
     static Gomme CreerGomme(Vector3 position)

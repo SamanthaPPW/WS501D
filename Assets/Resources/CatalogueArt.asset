@@ -15,6 +15,8 @@ MonoBehaviour:
   images:
   - cle: decors/facade
     sprite: {fileID: 21300000, guid: ce1c622249c43f94a811647829af209c, type: 3}
+  - cle: tuto/roulette
+    sprite: {fileID: 21300000, guid: b9191900db2fc21468e9e4d303b64894, type: 3}
   - cle: ui/qrcode
     sprite: {fileID: 21300000, guid: 621c47d41f1facd4fb8d6c9d2efe701f, type: 3}
   sequences:

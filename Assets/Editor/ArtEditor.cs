@@ -74,6 +74,15 @@ public class ArtEditor : AssetPostprocessor
         new Attendu("Decors/table_blackjack", 1400, 976, "table de blackjack vue de dessus"),
         new Attendu("UI/titre", 1400, 400, "logo CASI-NO! (démonstration)"),
         new Attendu("UI/qrcode", 1024, 1024, "QR code du site, sur le hub et l'écran de fin"),
+        new Attendu("Roue/roue", 1024, 1024, "la roue de 46 cases, cases BLANCHES (le jeu les colore), 1re case en haut"),
+        new Attendu("Roue/speciale", 128, 128, "visuel posé sur les 4 cases SPÉCIALES"),
+        new Attendu("Roue/fleche", 256, 128, "fine flèche à droite de la roue, pointe à GAUCHE"),
+        new Attendu("Tuto/slot", 2048, 704, "bande TUTO MACHINE À SOUS (perso costumé à droite)"),
+        new Attendu("Tuto/roulette", 2048, 704, "bande TUTO ROUE (perso costumé à droite)"),
+        new Attendu("Tuto/blackjack", 2048, 704, "bande TUTO BLACKJACK (perso costumé à droite)"),
+        new Attendu("Tuto/perso_slot", 300, 400, "facultatif : perso seul du tuto machine à sous"),
+        new Attendu("Tuto/perso_roulette", 300, 400, "facultatif : perso seul du tuto roue"),
+        new Attendu("Tuto/perso_blackjack", 300, 400, "facultatif : perso seul du tuto blackjack"),
     };
 
     static readonly Attendu[] sequences =
@@ -121,7 +130,7 @@ public class ArtEditor : AssetPostprocessor
         t.isReadable = false;
         t.alphaIsTransparency = true;
         t.wrapMode = TextureWrapMode.Clamp;
-        t.maxTextureSize = assetPath.StartsWith(Dossier + "Decors/") ? 2048 : 1024;
+        t.maxTextureSize = assetPath.StartsWith(Dossier + "Decors/") || assetPath.StartsWith(Dossier + "Tuto/") ? 2048 : 1024;
         t.textureCompression = TextureImporterCompression.Compressed;
         t.filterMode = FilterMode.Bilinear;
         if (Cle(assetPath) == "ui/qrcode")

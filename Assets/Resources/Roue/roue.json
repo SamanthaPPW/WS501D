@@ -1,0 +1,38 @@
+{
+    "couleurs": [
+        { "nom": "ROUGE", "couleur": "#B83A46" },
+        { "nom": "BLEU", "couleur": "#3D64BD" },
+        { "nom": "VERT", "couleur": "#2F8A57" },
+        { "nom": "JAUNE", "couleur": "#DDB84E" },
+        { "nom": "VIOLET", "couleur": "#7650A8" },
+        { "nom": "ORANGE", "couleur": "#D27A3A" }
+    ],
+    "speciale": { "nom": "SPÉCIALE", "couleur": "#1A1414" },
+    "ordre": [
+        "SPÉCIALE", "ROUGE", "BLEU", "ROUGE", "JAUNE", "VERT", "VIOLET", "JAUNE",
+        "VERT", "ORANGE", "ROUGE", "ORANGE", "SPÉCIALE", "VERT", "ORANGE", "VIOLET",
+        "JAUNE", "VIOLET", "BLEU", "ORANGE", "VERT", "ROUGE", "BLEU", "SPÉCIALE",
+        "VERT", "VIOLET", "JAUNE", "ORANGE", "VIOLET", "JAUNE", "ROUGE", "BLEU",
+        "VERT", "BLEU", "ROUGE", "SPÉCIALE", "BLEU", "JAUNE", "BLEU", "VERT",
+        "VIOLET", "ORANGE", "VIOLET", "ORANGE", "ROUGE", "JAUNE"
+    ],
+    "rendement": 0.95,
+    "chanceBonus": 0.5,
+    "bonus": ["GainDouble", "GommeBloquee", "JetonsOfferts", "TempsEnPlus"],
+    "malus": ["GommeDouble", "TempsReduit", "GainMoitie"],
+    "jetonsBonus": 10,
+    "secondesBonus": 3,
+    "secondesMalus": 3,
+    "secondesMise": 7,
+    "valeursJeton": [1, 5, 10, 25],
+    "miseMaxParTour": 200,
+    "vitesseTour": 140,
+    "dureeRalentiMin": 3.5,
+    "dureeRalentiMax": 5,
+    "dureeZoom": 0.7,
+    "dureeResultat": 2.2,
+    "decalageImage": 0,
+    "rayonCasesInterieur": 0.24,
+    "rayonCasesExterieur": 0.93,
+    "chanceGomme": 0.65
+}

@@ -3,12 +3,14 @@ using TMPro;
 using UnityEngine;
 
 // La façade de la créa (Assets/Art/Decors/facade), qui est l'écran du hub. Posée par HabillageArt.
-//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER, ENTRAÎNEMENT, PIRES) ; ses flèches réagissent
-//     au joystick et s'éteignent en bout de liste.
+//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER) ; ses flèches réagissent
+//     au joystick et s'éteignent en bout de liste. Sur MEILLEURS, B1 : VOIR fait basculer ce même panneau entre
+//     la présentation de l'option et le classement (top 5 : rang, nom, score), écrit dans le panneau avec sa perspective.
+//     La caméra ne bouge plus entre les choix (CasinoCamera.SelecteurSurFacade) et le cube du classement est caché.
 //   - Panneau orange en bas à droite : l'action du bouton B1.
 //   - Auvent : le titre CASI-NO! qui pulse et ses ampoules.
 // C'est un fond plein écran porté par la caméra, qui s'efface quand elle entre dans le casino.
-// Les cubes "Jouer" et "Entraînement" sont masqués ; les cubes des classements restent.
+// Les cubes "Jouer" et "Meilleurs" sont masqués.
 // Les positions sont en pixels de l'image, ramenée à 1280 x 720 (0, 0 = en haut à gauche) : si la créa déplace
 // un panneau dans l'image, il suffit de changer les nombres de Construire().
 // Sans image de façade, rien de tout ça n'existe : le hub garde ses cubes.
@@ -27,7 +29,12 @@ public class FacadeHub : MonoBehaviour
     CasinoCamera hub;
     Vector2 taille;                              // de l'image, en unités locales
 
-    TextMeshPro choix, sousTitre, points, action, titre;
+    TextMeshPro choix, sousTitre, points, action, titre, classement;
+    [Tooltip("Lignes du classement affichées dans le panneau")]
+    public int lignesClassement = 5;
+    static readonly Color EncreScore = new Color(0.42f, 0.16f, 0.02f);
+    string classementVu;
+    float prochainClassement;
     SpriteRenderer logo;
     readonly SpriteRenderer[] fleches = new SpriteRenderer[2];
     readonly List<SpriteRenderer> ampoules = new List<SpriteRenderer>();
@@ -49,6 +56,7 @@ public class FacadeHub : MonoBehaviour
         FacadeHub f = new GameObject("Façade (créa)").AddComponent<FacadeHub>();
         f.cam = cam;
         f.hub = cam.GetComponent<CasinoCamera>();
+        if (f.hub != null) f.hub.SelecteurSurFacade = true;
         f.taille = s.bounds.size;
         f.rendu = f.gameObject.AddComponent<SpriteRenderer>();
         f.rendu.sprite = s;   // ordre 0 : trié par distance, elle cache ainsi les textes de la salle
@@ -61,15 +69,16 @@ public class FacadeHub : MonoBehaviour
         GameObject go = GameObject.Find("/Sol exterieur");
         if (go != null) f.sol = go.GetComponent<Renderer>();
         if (f.sol != null) Palette.Peindre(f.sol, new Color(0.07f, 0.06f, 0.10f));
-        // Les classements, décalés vers la droite : ils cachaient une flèche du sélecteur
-        foreach (string nom in new[] { "Meilleurs", "Texte Meilleurs", "Liste Meilleurs", "Pires", "Texte Pires", "Liste Pires" })
+        // Le classement s'affiche dans le panneau de la façade : le cube (et son fond crème) n'a plus lieu d'être
+        foreach (string nom in new[] { "Meilleurs", "Texte Meilleurs", "Liste Meilleurs" })
         {
             GameObject c = GameObject.Find("/Hub/" + nom);
-            if (c != null) c.transform.position += c.transform.right * 0.3f;
+            if (c != null) c.SetActive(false);
         }
+        PanneauClassement.Charger(f);
         cam.clearFlags = CameraClearFlags.SolidColor;   // derrière la façade : la nuit, plus le ciel bleu d'Unity
         cam.backgroundColor = new Color(0.05f, 0.06f, 0.12f);
-        foreach (string nom in new[] { "Jouer", "Texte Jouer", "Entrainement", "Texte Entrainement", "Sous-titre Entrainement" })
+        foreach (string nom in new[] { "Jouer", "Texte Jouer" })
         {
             GameObject c = GameObject.Find("/Hub/" + nom);
             if (c != null && c.TryGetComponent(out Renderer r)) r.enabled = false;
@@ -95,6 +104,11 @@ public class FacadeHub : MonoBehaviour
         choix = Texte("Choix", 232f, 372f, 220f, 130f, Encre, true);
         sousTitre = Texte("Sous-titre", 233f, 470f, 226f, 72f, Encre, false);
         points = Texte("Points", 232f, 540f, 200f, 40f, Encre, true);
+        // Classement : sous le titre, à la place du sous-titre (lignes de 44 px en 1280 de large, 66 px sur la borne)
+        classement = Texte("Classement", 236f, 403f, 216f, 228f, Encre, true);
+        classement.alignment = TextAlignmentOptions.Left;
+        classement.lineSpacing = 6f;
+        classement.gameObject.SetActive(false);
         fleches[0] = Fleche(new Vector2(24f, 401f), new Vector2(61f, 373f), new Vector2(61f, 429f));
         fleches[1] = Fleche(new Vector2(427f, 401f), new Vector2(390f, 373f), new Vector2(390f, 429f));
 
@@ -148,7 +162,7 @@ public class FacadeHub : MonoBehaviour
         float claque = Mathf.Clamp01((temps - debutChoix) / 0.18f);
         choix.transform.localScale = Vector3.one * Mathf.Lerp(1.3f, 1f, claque);
         action.transform.localScale = Vector3.one * (1f + 0.04f * Mathf.Sin(temps * 5f));
-        choix.alpha = action.alpha = points.alpha = alpha;
+        choix.alpha = action.alpha = points.alpha = classement.alpha = alpha;
         sousTitre.alpha = 0.85f * alpha;
 
         for (int i = 0; i < 2 && hub != null; i++)
@@ -185,27 +199,50 @@ public class FacadeHub : MonoBehaviour
         foreach (SpriteRenderer l in lueurs) l.color = Avec(Rose, (0.10f + 0.10f * pouls) * alpha);
     }
 
-    static readonly string[] noms = { "MEILLEURS", "JOUER", "ENTRAÎNEMENT", "PIRES" };
-    static readonly string[] details = { "le classement des champions", "à toi de jouer !", "temps illimité, jetons fictifs", "les plus endettés" };
+    static readonly string[] noms = { "MEILLEURS", "JOUER" };
+    static readonly string[] details = { "le classement des champions", "à toi de jouer !" };
 
     void AfficherChoix()
     {
         int i = Mathf.Clamp(hub.IndexHub, 0, noms.Length - 1);
         bool partie = Partie.VraiePartieEnCours;
+        bool surClassement = i != hub.indexJouer;
+        bool voir = surClassement && hub.ClassementDePres;
+        if (voir) AfficherClassement();
         if (i == choixVu && partie == partieVue && hub.ClassementDePres == presVu) return;
-        if (choixVu >= 0 && i != choixVu) debutChoix = Time.unscaledTime;
+        if (choixVu >= 0 && (i != choixVu || hub.ClassementDePres != presVu)) debutChoix = Time.unscaledTime;
         choixVu = i;
         partieVue = partie;
         presVu = hub.ClassementDePres;
+
+        // Vue classement : le titre remonte et rapetisse, le classement prend la place du sous-titre
+        choix.transform.localPosition = voir ? Point(232f, 262f) : Point(232f, 372f);
+        choix.rectTransform.sizeDelta = (voir ? new Vector2(200f, 62f) : new Vector2(220f, 130f)) * Px;
         choix.text = noms[i];
+        sousTitre.gameObject.SetActive(!voir);
+        classement.gameObject.SetActive(voir);
         sousTitre.text = partie && i == hub.indexJouer ? "ta partie est en cours" : details[i];
-        bool classement = i != hub.indexJouer && i != hub.indexEntrainement;
-        action.text = classement ? (presVu ? "B1 : RETOUR" : "B1 : VOIR") : "B1 : ENTRER";
+        action.text = surClassement ? (presVu ? "B1 : RETOUR" : "B1 : VOIR") : "B1 : ENTRER";
         string s = "";
         for (int k = 0; k < noms.Length; k++) s += k == i ? "<color=#1A0A10>•</color> " : "<color=#B06A10>•</color> ";
         points.text = s.TrimEnd();
         Perspective(choix);
         Perspective(sousTitre);
+        if (voir) { classementVu = null; AfficherClassement(); }
+    }
+
+    // Le top du classement de la borne, dans le panneau ; relu deux fois par seconde (un nom vient d'être saisi)
+    void AfficherClassement()
+    {
+        if (classementVu != null && Time.unscaledTime < prochainClassement) return;
+        prochainClassement = Time.unscaledTime + 0.5f;
+        string t = PanneauClassement.Texte(lignesClassement, ColorUtility.ToHtmlStringRGB(EncreScore),
+            "Pas encore de score", "Classement indisponible\n<size=70%>(borne hors ligne)</size>", out bool liste, "68%");
+        if (t == classementVu) return;
+        classementVu = t;
+        classement.text = t;
+        classement.alignment = liste ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
+        Perspective(classement);
     }
 
     // Le panneau de gauche est dessiné de biais : les textes rapetissent vers la droite, comme lui

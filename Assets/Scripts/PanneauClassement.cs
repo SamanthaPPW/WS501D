@@ -1,54 +1,59 @@
 using System.Collections;
-using System.Collections.Generic;
 using System.Text;
 using Anatidae;
 using TMPro;
 using UnityEngine;
 
-// Panneau de classement du hub (scène Casino), posé sur le texte du cube "Meilleurs" ou "Pires" :
-//   - Meilleurs : le classement de la borne (HighscoreManager, les 10 meilleurs) ;
-//   - Pires     : le classement des pires (ClassementPires, extradata "pires" de la borne).
+// Panneau de classement du hub (scène Casino), posé sur le texte du cube "Meilleurs" : le classement de la borne
+// (HighscoreManager, les 10 meilleurs). C'est le seul classement du jeu.
 // Chargé au démarrage de la scène ; se met à jour tout seul quand un nom vient d'être saisi.
+// Avec l'image de façade, le classement s'affiche dans le panneau jaune du sélecteur (FacadeHub) : ce cube est caché.
 public class PanneauClassement : MonoBehaviour
 {
-    public enum Sorte { Meilleurs, Pires }
-
-    public Sorte sorte;
     public TMP_Text texte;
     [Range(1, 10)] public int lignes = 10;
     public Color couleurScore = new Color(0.10f, 0.35f, 0.10f);
     public string messageVide = "Pas encore de score.";
     public string messageIndisponible = "Classement indisponible\n<size=60%>(borne hors ligne)</size>";
 
-    bool chargement = true, indisponible;
+    // État du chargement, partagé avec le sélecteur de la façade
+    public static bool Chargement { get; private set; } = true;
+    public static bool Indisponible { get; private set; }
+    static int sceneDemandee = -1;
+
     float prochaineMiseAJour;
+
+    // Lance la lecture du classement une seule fois par chargement de scène (plusieurs lecteurs : le cube, la façade)
+    public static void Charger(MonoBehaviour hote)
+    {
+        int scene = hote.gameObject.scene.handle;
+        if (sceneDemandee == scene) return;
+        sceneDemandee = scene;
+        hote.StartCoroutine(RoutineCharger());
+    }
+
+    static IEnumerator RoutineCharger()
+    {
+        Chargement = true;
+        if (HighscoreManager.HasFetchedHighscores) yield return HighscoreManager.FetchHighscores();   // relecture
+        else
+        {
+            // 1re lecture : le HighscoreManager de la scène la fait déjà (Start) ; on l'attend au lieu d'en lancer une 2e
+            float limite = Time.realtimeSinceStartup + 6f;
+            while (!HighscoreManager.HasFetchedHighscores && Time.realtimeSinceStartup < limite) yield return null;
+        }
+        Indisponible = !HighscoreManager.HasFetchedHighscores;
+        Chargement = false;
+    }
 
     void Start()
     {
         if (texte == null) texte = GetComponent<TMP_Text>();
-        StartCoroutine(Charger());
-    }
-
-    IEnumerator Charger()
-    {
-        chargement = true;
-        Afficher();
-        if (sorte == Sorte.Pires)
-        {
-            bool ok = false;
-            yield return ClassementPires.Charger(v => ok = v);
-            indisponible = !ok;
-        }
-        else
-        {
-            yield return HighscoreManager.FetchHighscores();
-            indisponible = !HighscoreManager.HasFetchedHighscores;
-        }
-        chargement = false;
+        Charger(this);
         Afficher();
     }
 
-    // Les classements changent après une saisie de nom (SetHighscore / ClassementPires.Ajouter)
+    // Le classement change après une saisie de nom (SetHighscore relit la borne)
     void Update()
     {
         if (Time.unscaledTime < prochaineMiseAJour) return;
@@ -59,46 +64,30 @@ public class PanneauClassement : MonoBehaviour
     void Afficher()
     {
         if (texte == null) return;
-        string contenu;
-        bool liste = false;
-        if (chargement) contenu = "Chargement...";
-        else if (indisponible) contenu = messageIndisponible;
-        else
-        {
-            List<(string nom, int score)> scores = Scores();
-            if (scores.Count == 0) contenu = messageVide;
-            else
-            {
-                liste = true;
-                string couleur = ColorUtility.ToHtmlStringRGB(couleurScore);
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < scores.Count && i < lignes; i++)
-                {
-                    if (i > 0) sb.Append('\n');
-                    if (i == 0) sb.Append("<b>");
-                    sb.Append(i + 1).Append(". ").Append(scores[i].nom)
-                      .Append("<pos=58%><color=#").Append(couleur).Append('>').Append(scores[i].score).Append("</color>");
-                    if (i == 0) sb.Append("</b>");
-                }
-                contenu = sb.ToString();
-            }
-        }
+        string contenu = Texte(lignes, ColorUtility.ToHtmlStringRGB(couleurScore), messageVide, messageIndisponible, out bool liste);
         if (texte.text == contenu) return;
         texte.text = contenu;
         texte.alignment = liste ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
     }
 
-    List<(string nom, int score)> Scores()
+    // Le classement en texte riche : "1. ABC   420" par ligne, ou un message (chargement, vide, borne hors ligne)
+    public static string Texte(int lignes, string couleurScore, string vide, string indisponible, out bool liste, string tabulation = "58%")
     {
-        List<(string, int)> l = new List<(string, int)>();
-        if (sorte == Sorte.Pires)
+        liste = false;
+        if (Chargement && !HighscoreManager.HasFetchedHighscores) return "Chargement...";
+        if (Indisponible && !HighscoreManager.HasFetchedHighscores) return indisponible;
+        var scores = HighscoreManager.Highscores;
+        if (scores == null || scores.Count == 0) return vide;
+        liste = true;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < scores.Count && i < lignes; i++)
         {
-            foreach (ClassementPires.Entree e in ClassementPires.Pires) l.Add((e.nom, e.score));
+            if (i > 0) sb.Append('\n');
+            if (i == 0) sb.Append("<b>");
+            sb.Append(i + 1).Append(". ").Append(scores[i].name)
+              .Append("<pos=").Append(tabulation).Append("><color=#").Append(couleurScore).Append('>').Append(scores[i].score).Append("</color>");
+            if (i == 0) sb.Append("</b>");
         }
-        else if (HighscoreManager.Highscores != null)
-        {
-            foreach (HighscoreManager.HighscoreEntry e in HighscoreManager.Highscores) l.Add((e.name, e.score));
-        }
-        return l;
+        return sb.ToString();
     }
 }

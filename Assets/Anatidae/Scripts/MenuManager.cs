@@ -35,7 +35,7 @@ public class MenuManager : MonoBehaviour
             BackToMenu();
         }
 
-        // Temps réel : le minuteur continue même quand le jeu est figé (étape de tutoriel de l'entraînement)
+        // Temps réel : le minuteur continue même quand le jeu est figé (tutoriel affiché)
         if (Input.GetButton("Coin"))
             heldQuitTimer += Time.unscaledDeltaTime;
         else

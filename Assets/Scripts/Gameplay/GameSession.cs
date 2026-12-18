@@ -17,11 +17,11 @@ using UnityEngine.SceneManagement;
 //   g.ElementsEffaces      attaques de la gomme réussies (carte, symbole, case de la roue, chiffre du score...)
 //   g.SerieMax             plus longue série de victoires d'affilée
 //   g.MeilleurGain         plus gros gain net en un tour (0 si jamais gagné)
-//   g.PirePerte            plus grosse perte nette en un tour, en positif : 25 = 25 jetons perdus (0 si jamais perdu)
+//   g.PlusGrossePerte      plus grosse perte nette en un tour, en positif : 25 = 25 jetons perdus (0 si jamais perdu)
 //   g.Rang()               place du score actuel dans le classement de la borne : 1 à 10,
 //                          11 = hors du top 10 (la borne ne donne pas plus), 0 = classement inconnu (borne hors ligne)
 //
-//   MeilleurGain et PirePerte sont mis à jour quand le tour suivant commence, et une dernière fois à la fin de la partie.
+//   MeilleurGain et PlusGrossePerte sont mis à jour quand le tour suivant commence, et une dernière fois à la fin de la partie.
 //   Ne pas compter le nom qui vient d'être saisi : appeler Rang() AVANT la saisie, ensuite le score est dans la liste.
 public class GameSession : Partie
 {
@@ -59,10 +59,6 @@ public class GameSession : Partie
     {
         if (Instance == null)
         {
-            // Un mini-jeu pas encore adapté à l'entraînement (GameSession.Get au lieu de Partie.Obtenir) :
-            // le hub ne devrait pas y laisser entrer (CasinoCamera.scenesAvecEntrainement)
-            if (PartieEntrainement.Actif)
-                Debug.LogWarning("GameSession.Get() pendant l'entraînement : utiliser Partie.Obtenir() (voir Tutoriel.cs)");
             GameObject go = new GameObject("GameSession");
             go.AddComponent<GameSession>(); // Awake remplit Instance
         }
@@ -235,8 +231,7 @@ public class GameSession : Partie
     }
 
     // Attend le HighscoreManager du hub (celui du mini-jeu disparaît avec sa scène), puis propose la saisie.
-    // Score négatif (dette) : saisie proposée aussi ; le nom part alors au classement des pires (ClassementPires),
-    // jamais dans celui de la borne (voir HighscoreManager.SetHighscore).
+    // Score négatif (dette) : pas de saisie, il n'entre jamais au classement (un seul classement, celui des meilleurs).
     System.Collections.IEnumerator ProposerHighscore(int score)
     {
         float limite = Time.realtimeSinceStartup + 5f;
@@ -254,7 +249,7 @@ public class GameSession : Partie
         // Hors borne (serveur localhost:3000 absent, ex. dans l'éditeur) : pas de classement, on n'insiste pas
         if (!Anatidae.HighscoreManager.HasFetchedHighscores) yield break;
 
-        if (score < 0 || Anatidae.HighscoreManager.IsHighscore(score))
+        if (score >= 0 && Anatidae.HighscoreManager.IsHighscore(score))
             Anatidae.HighscoreManager.ShowHighscoreInput(score);
     }
 

@@ -23,7 +23,8 @@ public partial class SlotMachine
     static readonly Color tutoVert = new Color(0.49f, 1f, 0.6f), tutoCyan = new Color(0.37f, 0.89f, 1f);
     const string CleAideAttaque = "slot.aide.attaque";
 
-    bool Entrainement => session != null && session.Entrainement;
+    // Mode entraînement supprimé : ces écrans ne s'affichent plus (textes repris par le tuto en bande, TutoBande.cs)
+    static bool Entrainement => false;
     bool GommeFigee => gomme != null && gomme.Figee;
     // La 1re attaque est garantie (après les tours de grâce) pour que le joueur apprenne à la contrer
     bool PremiereAttaqueAFaire => !session.DejaVisite(CleAideAttaque);
@@ -40,7 +41,6 @@ public partial class SlotMachine
     void DebutEntrainement()
     {
         if (!Entrainement) return;
-        Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
         Tuto("but", "LE BUT", "Choisis un symbole : c'est ta <b>CIBLE</b>.\nPuis arrête les 3 rouleaux dessus.",
              S("CER"), Picto.Fleche, S("CER"), S("CER"), S("CER"), Picto.Fleche, T("GAGNÉ", tutoVert));
         Tuto("cible", "CHOISIR LA CIBLE", $"<b>◄ ►</b> : change de cible. Le 7 est rare mais paie <b>x{gain3Touches[0]:0.#}</b>,\nle citron est partout mais paie <b>x{gain3Touches[gain3Touches.Length - 1]:0.#}</b>.",

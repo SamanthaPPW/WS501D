@@ -2,31 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Ce que les mini-jeux utilisent pendant qu'on joue : jetons, série, multiplicateur, gomme, chauffe, effets de la roue.
-// Deux sortes de parties :
-//   - GameSession        : la vraie partie (chrono, classements, borne, site), une seule à la fois, persistante ;
-//   - PartieEntrainement : le mode entraînement, choisi dans le hub (temps illimité, jetons fictifs, rien n'est
-//                          envoyé), persistant pour toute la salle jusqu'au retour au hub. Voir Tutoriel.cs.
-// Un mini-jeu qui propose l'entraînement passe par Partie.Active / Partie.Obtenir() au lieu de GameSession.
+// La partie concrète est GameSession (chrono, classement, borne, site), une seule à la fois, persistante.
 public abstract class Partie : MonoBehaviour
 {
-    // La partie en cours : l'entraînement s'il y en a un, sinon la vraie partie (null s'il n'y a rien). Ne crée rien.
-    public static Partie Active
-    {
-        get
-        {
-            if (PartieEntrainement.Instance != null) return PartieEntrainement.Instance;
-            return GameSession.Instance;
-        }
-    }
+    // La partie en cours (null s'il n'y en a pas). Ne crée rien.
+    public static Partie Active => GameSession.Instance;
 
-    // Comme Active, mais démarre une vraie partie s'il n'y a rien (comportement historique de GameSession.Get()).
-    public static Partie Obtenir()
-    {
-        if (PartieEntrainement.Instance != null) return PartieEntrainement.Instance;
-        return GameSession.Get();
-    }
+    // Comme Active, mais démarre une partie s'il n'y a rien (comme GameSession.Get()).
+    public static Partie Obtenir() => GameSession.Get();
 
-    // L'entraînement n'est possible que si aucune vraie partie n'est en cours (voir CasinoCamera).
     public static bool VraiePartieEnCours => GameSession.Instance != null && GameSession.Instance.EnCours;
 
     [Header("Réglages communs")]
@@ -37,7 +21,6 @@ public abstract class Partie : MonoBehaviour
     public int colereMax = 6;
     public string sceneHub = "Casino";
 
-    public virtual bool Entrainement => false;
     public abstract bool EnCours { get; }
 
     public int Jetons { get; protected set; }
@@ -55,7 +38,7 @@ public abstract class Partie : MonoBehaviour
     public int ElementsEffaces { get; private set; }
     public int SerieMax { get; private set; }
     public int MeilleurGain { get; private set; }
-    public int PirePerte { get; private set; }
+    public int PlusGrossePerte { get; private set; }
     int jetonsAvantTour;
     bool tourOuvert;
 
@@ -66,7 +49,7 @@ public abstract class Partie : MonoBehaviour
         tourOuvert = false;
         int net = Jetons - jetonsAvantTour;
         MeilleurGain = Mathf.Max(MeilleurGain, net);
-        PirePerte = Mathf.Max(PirePerte, -net);
+        PlusGrossePerte = Mathf.Max(PlusGrossePerte, -net);
     }
 
     // Des jetons gagnés ou perdus hors d'un tour de jeu (ex. score effacé) : pas comptés dans le tour
@@ -155,7 +138,7 @@ public abstract class Partie : MonoBehaviour
 
     // --- Effets de la roue des bonus ---
     // La roue donne UN effet pour un certain nombre de SECONDES (temps réel, sur toutes les machines).
-    // Il compte au moment où un tour se termine (gain, perte). Tant qu'il dure, la roue est fermée.
+    // Il compte au moment où un tour se termine (gain, perte). Un seul effet à la fois (voir DonnerEffet).
 
     public enum Effet { Aucun, Jackpot, Taxe, SerieProtegee, SerieBloquee, Assurance, DoublePeine, Museliere, GommeEnragee }
 
@@ -166,12 +149,15 @@ public abstract class Partie : MonoBehaviour
     public Effet EffetTour => SecondesEffet > 0f ? effetActif : Effet.Aucun;        // effet actif maintenant
     public Effet EffetEnAttente => EffetTour;
     public int ToursEffet => Mathf.CeilToInt(SecondesEffet);                        // en SECONDES restantes
-    public bool RoueOuverte => SecondesEffet <= 0f;
-
+    // La roue reste jouable pendant un effet : un nouvel effet remplace l'ancien, le même effet se prolonge
     public void DonnerEffet(Effet e, float secondes)
     {
-        effetActif = e;
-        SecondesEffet = secondes;
+        if (e != Effet.Aucun && EffetTour == e) SecondesEffet += secondes;
+        else
+        {
+            effetActif = e;
+            SecondesEffet = secondes;
+        }
     }
 
     // À appeler à chaque frame par la partie concrète : l'effet s'écoule en temps réel
@@ -289,7 +275,7 @@ public abstract class Partie : MonoBehaviour
         return true;
     }
 
-    // --- Première visite (ex. intro d'un mini-jeu, une seule fois par joueur / par entraînement) ---
+    // --- Première visite (ex. intro d'un mini-jeu, une seule fois par joueur) ---
 
     readonly HashSet<string> visites = new HashSet<string>();
 
@@ -297,4 +283,9 @@ public abstract class Partie : MonoBehaviour
     public bool PremiereVisite(string cle) => visites.Add(cle);
     // Sans la marquer : déjà vue ?
     public bool DejaVisite(string cle) => visites.Contains(cle);
+    // Oublie les visites qui commencent par ce préfixe (ex. un chapitre de tutoriel rejoué remontre ses écrans)
+    public void OublierVisites(string prefixe) => visites.RemoveWhere(k => k.StartsWith(prefixe, System.StringComparison.Ordinal));
+
+    // La machine est remise à froid (ex. début d'un chapitre de tutoriel)
+    public void Refroidir(string machine) => chauffes.Remove(machine);
 }

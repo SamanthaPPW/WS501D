@@ -144,13 +144,8 @@ namespace Anatidae {
         {
             SiteStats.Nom(name); // site du jeu : rattache le nom à la dernière partie (scores négatifs compris)
 
-            // Rage Casino : un score négatif (dette) ne va jamais dans le classement de la borne (les 10 meilleurs),
-            // mais dans le classement des pires (extradata "pires")
-            if (score < 0)
-            {
-                yield return ClassementPires.Ajouter(name, score);
-                yield break;
-            }
+            // Rage Casino : un score négatif (dette) ne va jamais dans le classement de la borne (les 10 meilleurs)
+            if (score < 0) yield break;
 
             Debug.Log(JsonUtility.ToJson(new HighscoreEntry { name = name, score = score }));
 

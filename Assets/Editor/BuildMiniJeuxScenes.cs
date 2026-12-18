@@ -88,7 +88,8 @@ public static class BuildMiniJeuxScenes
         b.pileMise = CreerPile("Pile mise", new Vector3(-1.3f, -3.3f, -0.25f), 5, 15, 3, true);
 
         // --- La gomme debout dans la marge droite, au bord de la table (muette : pas de bulle) ---
-        b.gomme = CreerGommePersonnage(out HumeurGomme humeur);
+        // Son décor (halo, ombre) est caché avec elle dans les chapitres du tutoriel sans gomme (BlackjackTutoriel.cs)
+        b.gomme = CreerGommePersonnage(out HumeurGomme humeur, out b.decorGomme);
         b.humeur = humeur;
 
         // --- Interface 1920x1080 ---
@@ -141,7 +142,7 @@ public static class BuildMiniJeuxScenes
     // rire quand elle efface, grimace quand on la contre. Elle est muette : aucune bulle, que des sons.
     // AncrageEcran la place selon le format d'écran.
     // Sprites des créas : remplir GommeBlackjack.sprite + les 4 poses, puis désactiver le MeshRenderer du cube et "Visage".
-    static GommeBlackjack CreerGommePersonnage(out HumeurGomme humeur)
+    static GommeBlackjack CreerGommePersonnage(out HumeurGomme humeur, out GameObject[] decor)
     {
         Color blanc = new Color(0.97f, 0.97f, 0.95f), sombre = new Color(0.12f, 0.05f, 0.06f);
 
@@ -184,6 +185,7 @@ public static class BuildMiniJeuxScenes
         Ancrer(halo.transform, new Vector2(0.915f, 0.27f), 8.3f);   // juste devant le bord de la table, derrière elle
         HaloDoux ombre = Ombre("Ombre gomme", null, Vector3.zero, new Vector2(1.3f, 2.2f));
         Ancrer(ombre.transform, new Vector2(0.885f, 0.2f), 8.3f);
+        decor = new[] { halo.gameObject, ombre.gameObject };
         return g;
     }
 
@@ -324,8 +326,7 @@ public static class BuildMiniJeuxScenes
     //   à gauche  : panneau AVANTAGES dans la marge, hors de la table ; au-dessus, le rappel du pari (icône gomme) ;
     //   en bas    : une ligne d'aide ;
     //   par-dessus : le titre (même bloc que le résultat), les commandes en icônes, la notification de pari ;
-    //                à droite, l'aide "B3 !" de l'entraînement. Le mode (jouer / entraînement) se choisit dans le hub ;
-    //                le bandeau ENTRAÎNEMENT et le tutoriel sont construits en jeu (AmbianceEntrainement, Tutoriel).
+    //                à droite, l'aide "B3 !" du tutoriel. La bande TUTO est construite en jeu (TutoBande).
     static void ConstruireHUDBlackjack(Blackjack b)
     {
         GameObject cv = new GameObject("HUD Blackjack");
@@ -561,7 +562,7 @@ public static class BuildMiniJeuxScenes
         p.gameObject.SetActive(false);
     }
 
-    // Aide "B3 !" de la 1re attaque à l'entraînement : dans la marge droite, au-dessus de la gomme
+    // Aide "B3 !" de la 1re attaque : dans la marge droite, au-dessus de la gomme
     static void ConstruireAide(Blackjack b, Transform racine)
     {
         RectTransform r = Groupe("Aide entraînement", racine, Vector2.zero, new Vector2(296f, 250f));
