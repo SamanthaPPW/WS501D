@@ -94,7 +94,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     public string motTitre = "BLACKJACK";
     public float dureeTitre = 1.1f;      // temps où le titre reste affiché
     public RectTransform blocCommandes;  // les commandes en icônes (masqué hors 1re visite)
-    public RectTransform boutonContinuer; // l'icône B1 qui pulse en bas des commandes
+    public RectTransform boutonContinuer; // ancien écran des commandes (remplacé par la bande TUTO, TutoBande.cs)
 
     [Header("Entraînement : rythme ralenti, tutoriel pas à pas, aide \"B3 !\" de la 1re attaque")]
     public RectTransform blocAide;           // l'aide "B3 !" de la 1re attaque
@@ -259,7 +259,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
 
     Etat etat = Etat.Titre;
     int miseChoisie, pariChoisi, misePlacee, miseSurTable, pariSurTable;
-    bool aDouble, occupe, apercuEnCours, commandesVues, notifEnMouvement, reexplosionALaCarte;
+    bool aDouble, occupe, apercuEnCours, notifEnMouvement, reexplosionALaCarte;
     bool provoqueeCetteMain, bonusProvocationDonne;
     bool contreeCetteMain, subieCetteMain;   // pari : au moins une pichenette réussie / une attaque réussie par elle
     bool mainARegler;   // de la mise payée au règlement : retient la fin de partie si le chrono tombe (bug B6)
@@ -357,7 +357,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         if (session == null) return;
         if (!entreesBloquees) switch (etat)
         {
-            case Etat.Commandes: if (Input.GetButtonDown(boutonCarte)) commandesVues = true; break;
+            case Etat.Commandes: break;   // la bande TUTO lit B1 elle-même
             case Etat.Mise: UpdateMise(pas); break;
             case Etat.Pari: UpdatePari(pas); break;
             case Etat.Joueur: UpdateJoueur(pas); break;
@@ -416,21 +416,13 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         // Entraînement avec tutoriel : le menu des chapitres (BlackjackTutoriel.cs)
         if (EnChapitres) { OuvrirMenuChapitres(); yield break; }
 
-        bool premiereVisite = session.PremiereVisite(NomMachine);
-        if (premiereVisite && blocCommandes != null && !Entrainement)
+        // 1re visite dans la partie : la bande TUTO BLACKJACK (jeu figé ; son dernier écran montre les commandes)
+        session.PremiereVisite(NomMachine);
+        if (TutoBande.Lancer("blackjack"))
         {
             etat = Etat.Commandes;
-            commandesVues = false;
             if (humeur != null && session.TailleGomme > 0f) { humeur.Exprimer(HumeurGomme.Expression.Rire, 1f); Sons.Jouer(Son.Rire); }
-            yield return Surgir(blocCommandes, 1.15f);
-            Sons.Jouer(Son.Clac);
-            while (!commandesVues)
-            {
-                if (boutonContinuer != null) boutonContinuer.localScale = Vector3.one * (1f + 0.12f * Mathf.Abs(Mathf.Sin(Time.time * 4f)));
-                yield return null;
-            }
-            Sons.Jouer(Son.Clac);
-            yield return Disparaitre(blocCommandes);
+            yield return TutoBande.Attendre();
         }
         EntrerMise();
     }
@@ -1299,7 +1291,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         switch (etat)
         {
             case Etat.Titre: return "";
-            case Etat.Commandes: return "B1 : jouer";
+            case Etat.Commandes: return "";   // la bande TUTO a sa propre consigne
             case Etat.Chapitres: return "";
             case Etat.Mise:
                 string b2 = chapitre >= 0 ? "B2 menu des chapitres" : Entrainement ? "B2 retour à la salle" : "B2 quitter";

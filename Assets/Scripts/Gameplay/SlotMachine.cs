@@ -130,6 +130,7 @@ public partial class SlotMachine : MonoBehaviour
         AfficherRouleaux();
         AfficherMise();
         DebutEntrainement();
+        TutoBande.Lancer("slot");   // 1re visite dans la partie : la bande TUTO (jeu figé)
     }
 
     void OnDestroy()

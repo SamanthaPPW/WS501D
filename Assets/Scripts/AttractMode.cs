@@ -51,7 +51,7 @@ public class AttractMode : MonoBehaviour
     public static bool Actif => instance != null && instance.actif;
     // Vrai tant que le jeu doit ignorer les entrées : démonstration affichée, ou entrée d'arrêt pas encore relâchée,
     // ou tutoriel affiché (voir Tutoriel) : un seul test pour les mini-jeux
-    public static bool EntreesBloquees => DemoAffichee || Tutoriel.BloqueEntrees;
+    public static bool EntreesBloquees => DemoAffichee || Tutoriel.BloqueEntrees || TutoBande.BloqueEntrees;
     // La démonstration seule (sans le tutoriel)
     public static bool DemoAffichee => instance != null && (instance.actif || instance.attendRelache);
 

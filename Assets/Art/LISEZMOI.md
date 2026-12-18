@@ -126,6 +126,22 @@ Le croupier du blackjack, en buste derrière la table. **600 x 480**, même cadr
 
 Les fonds : sombres et peu contrastés, des textes passent par-dessus.
 
+## Tutoriels (`Tuto/`)
+
+La bande « TUTO <NOM DU JEU> » qui s'ouvre la première fois qu'on arrive sur un jeu : bande orange contour noir,
+le titre du jeu, et le personnage costumé **à droite**. **2048 x 704** (ou toute taille multiple de 4, rapport ≈ 2,9).
+Laisser **la zone de 6 % à 80 % de la largeur et de 40 % à 78 % de la hauteur** sans dessin : le jeu y écrit le texte
+(en noir). Au-dessus de cette zone : le titre « TUTO ... » dessiné par la créa.
+
+| Fichier | Taille | Où |
+|---|---|---|
+| `slot.png` | 2048 x 704 | TUTO MACHINE À SOUS |
+| `roulette.png` | 2048 x 704 | TUTO ROUE (livré en 4010 x 1381 : à réexporter en 2048 x 704) |
+| `blackjack.png` | 2048 x 704 | TUTO BLACKJACK |
+
+Sans image, le jeu dessine une bande orange provisoire. Les textes des écrans sont dans
+`Assets/Resources/Tuto/tutos.json` (modifiables sans coder).
+
 ## Interface (`UI/`)
 
 | Fichier | Taille | Où |

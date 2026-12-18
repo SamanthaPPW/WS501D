@@ -96,6 +96,7 @@ public class Roulette : MonoBehaviour
         PreparerBanc();
         if (rig != null && vueMise != null) rig.SetPositionAndRotation(vueMise.position, vueMise.rotation);
         NouveauTour();
+        TutoBande.Lancer("roulette");   // 1re visite dans la partie : la bande TUTO (jeu figé, chrono en pause)
     }
 
     void OnDestroy()
