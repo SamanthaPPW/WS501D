@@ -32,14 +32,14 @@ public partial class Roulette
     bool PremiereAttaqueAFaire => !session.DejaVisite(CleAideAttaque);
 
     bool Tuto(string cle, string titre, string texte, params Picto[] pictos)
-        => Entrainement && entrainement.tutoriel && Tutoriel.Etape("roue." + cle, titre, texte, pictos);
+        => entrainement.tutoriel && Tutoriel.Actifs && Tutoriel.Etape("roue." + cle, titre, texte, pictos);   // dans la vraie partie
 
     static Picto T(string t) => Picto.Texte(t);
     static Picto T(string t, Color c) => Picto.Texte(t, c);
 
     void DebutEntrainement()
     {
-        if (!Entrainement) return;
+        if (!entrainement.tutoriel || !Tutoriel.Actifs) return;
         Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
         Tuto("but", "LA ROUE", "Arrête-la : tu gagnes des <b>jetons</b>,\nou un <b>effet</b> sur <b>toutes les machines</b>.",
              T("ROUE", tutoOr), Picto.Fleche, Picto.Jetons, T("ou", tutoCyan), T("EFFET", tutoVert));

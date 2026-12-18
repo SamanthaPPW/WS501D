@@ -103,6 +103,10 @@ public class TutoBandeauSlot : MonoBehaviour
         if (texte != null && texte.TryGetComponent(out TMP_Text tx))
             Placer(tx, centreOrange + new Vector2(270f, -28f) * K, new Vector2(660f, 130f) * K, 32f * K, encre);
 
+        Transform passer = panneau.Find("Passer");   // "B2 : passer le tuto", sous les pictos
+        if (passer != null && passer.TryGetComponent(out TMP_Text tp))
+            Placer(tp, centreOrange + new Vector2(-380f, -92f) * K, new Vector2(560f, 36f) * K, 24f * K, encre);
+
         Transform b1 = panneau.Find("Continuer");
         if (b1 != null) ((RectTransform)b1).anchoredPosition = centreOrange + new Vector2(660f, -60f) * K;
     }

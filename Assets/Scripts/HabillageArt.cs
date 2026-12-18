@@ -70,6 +70,8 @@ public static class HabillageArt
 
     // Le corps de la machine à sous (Decors/machine.png, vitre transparente) : sa vitre est calée sur les 3 rouleaux
     // (x -1.8..1.8, y -0.8..1.2), la cible va dans son bandeau blanc du haut. Proportions de l'image gardées.
+    const float ZoomMachine = 0.9f;   // de combien la caméra avance vers la machine à sous (unités)
+
     static void MachineSlot()
     {
         Sprite s = Art.Image("decors/machine");
@@ -85,6 +87,15 @@ public static class HabillageArt
         float cx = (0.5f - vitreX) * w;
         float cy = centreRouleaux - (0.5f - vitreY) * h;
         Art.Poser("Machine (créa)", s, new Vector3(cx, cy, -0.61f), new Vector2(w, h), OrdreDecor);
+
+        // La machine paraissait trop petite : la caméra avance (≈ +15 %) ; la gomme et sa bulle s'écartent pour ne pas la toucher
+        Camera cam = Camera.main;
+        if (cam != null) cam.transform.position += cam.transform.forward * ZoomMachine;
+        foreach (string nom in new[] { "Gomme", "Bulle gomme" })
+        {
+            GameObject g = GameObject.Find("/" + nom);
+            if (g != null) g.transform.position += Vector3.right * 0.9f;
+        }
 
         // Le bandeau blanc du haut accueille la cible "→ (forme) ←" (voir BandeauCible) : plus de titre
         Cacher("Titre");

@@ -19,7 +19,7 @@ public partial class Blackjack
                           tutoVert = new Color(0.49f, 1f, 0.6f), tutoCyan = new Color(0.37f, 0.89f, 1f),
                           tutoOrange = new Color(1f, 0.53f, 0f), tutoViolet = new Color(0.85f, 0.6f, 1f);
 
-    bool TutoPossible => Entrainement && entrainement.tutoriel;
+    bool TutoPossible => entrainement.tutoriel && Tutoriel.Actifs;   // dans la vraie partie (plus de mode entraînement)
 
     bool Tuto(string cle, string titre, string texte, params Picto[] pictos)
         => TutoPossible && Tutoriel.Etape("blackjack." + cle, titre, texte, pictos);

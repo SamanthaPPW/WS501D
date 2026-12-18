@@ -19,6 +19,8 @@ public class CasinoCamera : MonoBehaviour
     public int indexEntrainement = 2;
 
     [Header("Mode entraînement")]
+    [Tooltip("Retiré du jeu : le cube Entraînement est caché et sauté (les tutoriels sont dans la vraie partie). Cocher pour le remettre.")]
+    public bool avecEntrainement = false;
     public PartieEntrainement.Reglages reglagesEntrainement = new PartieEntrainement.Reglages();
     [Tooltip("Mini-jeux qui savent jouer en entraînement (Partie.Obtenir au lieu de GameSession.Get)")]
     public string[] scenesAvecEntrainement = { "Slot", "Roulette", "Blackjack" };
@@ -69,6 +71,22 @@ public class CasinoCamera : MonoBehaviour
 
     // Machine d'où on revient après un tour (-1 = début de partie, on part du hub)
     public static int machineDeRetour = -1;
+
+    void Awake()
+    {
+        if (avecEntrainement || !EntrainementPossible) return;
+        // Plus de mode entraînement : sa vue disparaît de la liste du hub, son cube est caché
+        var vues = new System.Collections.Generic.List<Transform>(vuesHub);
+        vues.RemoveAt(indexEntrainement);
+        if (indexJouer > indexEntrainement) indexJouer--;
+        vuesHub = vues.ToArray();
+        indexEntrainement = -1;
+        foreach (string nom in new[] { "Entrainement", "Texte Entrainement", "Sous-titre Entrainement" })
+        {
+            GameObject go = GameObject.Find(nom);
+            if (go != null) go.SetActive(false);
+        }
+    }
 
     void Start()
     {

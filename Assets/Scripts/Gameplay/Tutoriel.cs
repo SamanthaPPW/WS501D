@@ -65,10 +65,23 @@ public class Tutoriel : MonoBehaviour
     // Le jeu doit ignorer ses entrées : étape affichée, ou B1 qui l'a fermée pas encore relâché
     public static bool BloqueEntrees => instance != null && (instance.courante != null || instance.attendRelache);
 
+    // Les tutoriels s'affichent dans la partie en cours (plus de mode entraînement) ; B2 pendant une étape
+    // les passe jusqu'à la fin de la partie.
+    const string CleCoupe = "tuto.coupe";
+    public static bool Actifs
+    {
+        get
+        {
+            Partie p = Partie.Active;
+            if (p == null || p.DejaVisite(CleCoupe)) return false;
+            return !(p is PartieEntrainement e) || e.reglages.tutoriels;
+        }
+    }
+
     public static bool Etape(string cle, string titre, string texte, params Picto[] pictos)
     {
-        PartieEntrainement p = PartieEntrainement.Instance;
-        if (p == null || !p.reglages.tutoriels) return false;
+        Partie p = Partie.Active;
+        if (!Actifs) return false;
         if (!p.PremiereVisite("tuto." + cle)) return false;
         Tutoriel t = Obtenir();
         t.file.Enqueue(new Donnees { titre = titre, texte = texte, pictos = pictos });
@@ -80,13 +93,13 @@ public class Tutoriel : MonoBehaviour
     // Seulement en entraînement, même si les étapes automatiques sont coupées.
     public static void Revoir(string titre, string texte, params Picto[] pictos)
     {
-        if (PartieEntrainement.Instance == null) return;
+        if (Partie.Active == null) return;
         Tutoriel t = Obtenir();
         t.file.Enqueue(new Donnees { titre = titre, texte = texte, pictos = pictos });
         if (t.courante == null) t.Ouvrir(t.file.Dequeue());
     }
 
-    public static bool DejaVu(string cle) => PartieEntrainement.Instance != null && PartieEntrainement.Instance.DejaVisite("tuto." + cle);
+    public static bool DejaVu(string cle) => Partie.Active != null && Partie.Active.DejaVisite("tuto." + cle);
 
     public static IEnumerator Attendre()
     {
@@ -100,6 +113,7 @@ public class Tutoriel : MonoBehaviour
     // ---------- Réglages d'affichage (l'objet est créé en jeu : valeurs par défaut) ----------
 
     public string bouton = "P1_B1";
+    public string boutonPasser = "P1_B2";     // passe tout le tutoriel de la partie
     public float delaiAvantB1 = 0.45f;       // évite de fermer l'étape avec un appui déjà en cours
     public int ordreCanvas = 800;            // sous l'attract mode (900), au-dessus du jeu
     public Color couleurCadre = new Color(0.37f, 0.89f, 1f);
@@ -144,7 +158,7 @@ public class Tutoriel : MonoBehaviour
         if (courante == null)
         {
             if (file.Count > 0) { Ouvrir(file.Dequeue()); return; }
-            if (attendRelache && !Input.GetButton(bouton)) attendRelache = false;
+            if (attendRelache && !Input.GetButton(bouton) && !Input.GetButton(boutonPasser)) attendRelache = false;
             return;
         }
 
@@ -155,6 +169,17 @@ public class Tutoriel : MonoBehaviour
         panneau.transform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1f, 1f - (1f - k) * (1f - k));
 
         bool demo = AttractMode.DemoAffichee;   // la démonstration passe par-dessus : B1 ne compte pas
+        if (!demo && t - ouverteA >= delaiAvantB1 && Input.GetButtonDown(boutonPasser))
+        {
+            // B2 : plus aucun tutoriel jusqu'à la fin de la partie (le B2 n'arrive pas au jeu)
+            Sons.Jouer(Son.Clac);
+            if (Partie.Active != null) Partie.Active.PremiereVisite(CleCoupe);
+            file.Clear();
+            courante = null;
+            attendRelache = true;
+            Fermer();
+            return;
+        }
         if (!demo && t - ouverteA >= delaiAvantB1 && Input.GetButtonDown(bouton))
         {
             Sons.Jouer(Son.Clac);
@@ -245,6 +270,7 @@ public class Tutoriel : MonoBehaviour
         txtTexte.fontStyle = FontStyles.Normal;
         rtB1 = Ui.Groupe("Continuer", p, new Vector2(500f, -205f), new Vector2(110f, 110f));
         Picto.DessinerBouton(rtB1, 1, 96f);
+        Ui.Texte("Passer", p, new Vector2(-400f, -235f), new Vector2(360f, 44f), "B2 : passer le tuto", 28f, new Color(couleurTexte.r, couleurTexte.g, couleurTexte.b, 0.6f));
 
         // Message court (Tutoriel.Message), en bas
         RectTransform m = Ui.Groupe("Message", r, new Vector2(0f, -360f), new Vector2(1300f, 110f));

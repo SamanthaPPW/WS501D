@@ -185,8 +185,12 @@ public class FacadeHub : MonoBehaviour
         foreach (SpriteRenderer l in lueurs) l.color = Avec(Rose, (0.10f + 0.10f * pouls) * alpha);
     }
 
-    static readonly string[] noms = { "MEILLEURS", "JOUER", "ENTRAÎNEMENT", "PIRES" };
-    static readonly string[] details = { "le classement des champions", "à toi de jouer !", "temps illimité, jetons fictifs", "les plus endettés" };
+    static readonly string[] nomsEntrainement = { "MEILLEURS", "JOUER", "ENTRAÎNEMENT", "PIRES" };
+    static readonly string[] detailsEntrainement = { "le classement des champions", "à toi de jouer !", "temps illimité, jetons fictifs", "les plus endettés" };
+    static readonly string[] nomsSans = { "MEILLEURS", "JOUER", "PIRES" };   // mode entraînement retiré (CasinoCamera.avecEntrainement)
+    static readonly string[] detailsSans = { "le classement des champions", "à toi de jouer !", "les plus endettés" };
+    string[] noms => hub.indexEntrainement >= 0 ? nomsEntrainement : nomsSans;
+    string[] details => hub.indexEntrainement >= 0 ? detailsEntrainement : detailsSans;
 
     void AfficherChoix()
     {
