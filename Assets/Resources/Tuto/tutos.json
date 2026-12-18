@@ -41,9 +41,8 @@
             "titre": "ROUE",
             "ecrans": [
                 "Bienvenue à la <b>roue de la fortune</b> ! Elle s'arrête sur la case montrée par la flèche, à droite.",
-                "Mise sur une couleur : chacune a 8 cases sur 46 et rapporte <b>x5,4</b>.",
-                "Les 6 cases <b>SPÉCIALES</b> remboursent toutes tes mises... puis tirent un <b>BONUS</b> ou un <b>MALUS</b> pour le tour suivant !",
-                "Tu peux aussi miser directement sur SPÉCIALE : elle rapporte <b>x7,2</b>.",
+                "Mise sur une ou plusieurs des <b>6 couleurs</b> : chacune a 7 cases sur 46 et rapporte <b>x6,2</b>.",
+                "Case <b>SPÉCIALE</b> : toutes tes mises sont remboursées... puis c'est <b>BONUS</b> ou <b>MALUS</b> pour le tour suivant !",
                 "Tu as <b>7 secondes</b> pour miser. Chaque appui sur B1 ajoute un jeton : martèle !",
                 "La gomme peut <b>repeindre</b> toute une couleur pendant que la roue tourne : tes jetons dessus sont perdus. Quand elle tremble : B3 !"
             ],
@@ -51,7 +50,7 @@
                 {
                     "touche": "joystick",
                     "fleches": "◄ ►",
-                    "texte": "couleur / spéciale"
+                    "texte": "couleur"
                 },
                 {
                     "touche": "joystick",

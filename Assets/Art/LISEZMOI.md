@@ -131,7 +131,7 @@ Les fonds : sombres et peu contrastés, des textes passent par-dessus.
 | Fichier | Taille | Remarque |
 |---|---|---|
 | `roue.png` | 1024 x 1024 | la roue vue de face, **46 cases égales et BLANCHES** (le jeu les colore), bords et séparations dessinés. **La 1re case commence en haut (midi)** et l'ordre va dans le sens horaire. Cercle centré, qui touche les bords de l'image. Le moyeu et le bord gardent leurs couleurs (seul l'anneau des cases est coloré). |
-| `speciale.png` | 128 x 128 | le visuel posé sur chacune des 6 cases SPÉCIALES (fond transparent, haut de l'image = vers l'extérieur de la roue) |
+| `speciale.png` | 128 x 128 | le visuel posé sur chacune des 4 cases SPÉCIALES (fond transparent, haut de l'image = vers l'extérieur de la roue) |
 | `fleche.png` | 256 x 128 | la fine flèche fixe à droite de la roue, **pointe à gauche** (vers la roue), au bord gauche de l'image |
 
 Les cases colorées commencent à 24 % et finissent à 93 % du rayon de l'image : si la roue dessinée est différente,

@@ -11,7 +11,7 @@ using TMPro;
 // lancement, d'après Assets/Resources/Roue/roue.json (couleurs, ordre des cases, effets : voir ConfigRoue.cs).
 // Deux vues : la caméra est portée par "Rig caméra", que Roulette.cs déplace de "Vue mise" (le banc au premier plan,
 // la roue derrière) à "Vue roue" (zoom sur la roue) et retour.
-// Le banc a 6 places (5 couleurs + SPÉCIALE) : un panneau à la couleur (nom, gain) et la pile de jetons misés devant.
+// Le banc a 6 places (une par couleur ; on ne mise pas sur SPÉCIALE) : un panneau à la couleur (nom, gain) et la pile de jetons misés devant.
 public static class BuildRouletteScene
 {
     const string cheminScene = "Assets/Scenes/Roulette.unity";

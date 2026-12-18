@@ -6,33 +6,33 @@ using UnityEngine.SceneManagement;
 using Effet = ConfigRoue.Effet;
 
 // LA ROUE DE LA FORTUNE (scène "Roulette"). Réglages : Assets/Resources/Roue/roue.json (ConfigRoue.cs).
-//   46 cases de même taille : 5 couleurs x 8 cases + 6 cases SPÉCIALES, dans l'ordre fixe de roue.json.
-//   Chaque couleur a la même chance (8/46) ; SPÉCIALE 6/46. Gain = rendement / chance.
+//   46 cases de même taille : 6 couleurs x 7 cases + 4 cases SPÉCIALES, dans l'ordre fixe de roue.json.
+//   On mise sur les couleurs seulement. Chaque couleur a la même chance (7/46). Gain = rendement / chance.
 //   Une fine flèche fixe à DROITE de la roue montre la case d'arrêt. La roue tourne en continu ; une fois les mises
 //   fermées, elle ralentit et s'arrête. Le résultat est la case sous la flèche, lue sur l'angle RÉEL de la roue :
 //   ce qui est payé est toujours ce qui est affiché.
 //
 // Deux vues (la caméra est portée par "rig", déplacé entre vueMise et vueRoue) :
-//   MISE : le banc de mise au premier plan (5 couleurs + SPÉCIALE), la roue derrière. secondesMise pour miser.
+//   MISE : le banc de mise au premier plan (une place par couleur), la roue derrière. secondesMise pour miser.
 //          Gauche / Droite = case du banc, B1 = un jeton de plus (on peut marteler), Haut / Bas = valeur du jeton,
 //          B2 = reprendre ses mises (sans mise : quitter).
 //   ROUE : à la fin du temps, zoom sur la roue, qui ralentit et s'arrête. Résultat, puis retour à la vue MISE.
 //
-// CASE SPÉCIALE : toutes les mises du tour sont remboursées (celles sur SPÉCIALE gagnent leur gain), puis un effet
+// CASE SPÉCIALE (on ne peut pas miser dessus) : toutes les mises du tour sont remboursées, puis un effet
 //   BONUS ou MALUS est tiré au hasard (listes de roue.json) : « BONUS ! » / « MALUS ! » en grand. Roue seulement.
-// GOMME : pendant la rotation, elle repeint une couleur entière en une autre (ses 8 cases d'un coup, la plus misée
+// GOMME : pendant la rotation, elle repeint une couleur entière en une autre (toutes ses cases d'un coup, la plus misée
 //   en priorité) ; jamais les cases SPÉCIALES. Les mises sur la couleur effacée sont perdues. B3 = pichenette
 //   (même fenêtre de réaction que dans les autres jeux : c'est la même Gomme).
 //
 // Dessin (borne sans carte graphique) : les 46 cases sont UN seul mesh coloré par sommet (un matériau, un appel de
 // dessin) ; l'image de la créa (Art "roue/roue", cases blanches) sert de texture, le code colore chaque case.
-// Les 6 visuels SPÉCIALE (Art "roue/speciale") sont un 2e mesh de 6 carrés. La flèche : Art "roue/fleche".
+// Les visuels SPÉCIALE (Art "roue/speciale") sont un 2e mesh de carrés. La flèche : Art "roue/fleche".
 // Gains : seul le gain net est multiplié par la série (comme au blackjack et à la machine à sous). Dette permise.
 public class Roulette : MonoBehaviour
 {
     enum Etat { Mise, Zoom, Rotation, Resultat, Retour }
 
-    // Le banc a une place par pari (5 couleurs + SPÉCIALE), posées par le générateur (Tools > Construire la scène Roulette)
+    // Le banc a une place par couleur, posées par le générateur (Tools > Construire la scène Roulette)
     [System.Serializable]
     public class PlaceBanc
     {
@@ -71,8 +71,8 @@ public class Roulette : MonoBehaviour
     Etat etat = Etat.Mise;
     readonly Manette manette = new Manette();
 
-    int n;                               // nombre de couleurs ; n = index de la SPÉCIALE ; n + 1 paris
-    int Paris => n + 1;
+    int n;                               // nombre de couleurs = nombre de paris ; n = index de la SPÉCIALE (pas pariable)
+    int Paris => n;
 
     // La roue : un mesh, une couleur par case (sommets de la case dans l'anneau des cases)
     int nbCases;
@@ -428,7 +428,7 @@ public class Roulette : MonoBehaviour
         int[] posees = (int[])mises.Clone();   // pour les jetons qui voleront au retour au banc
         bool speciale = resultat == n;
         ConfigRoue.CouleurRoue c = cfg.Pari(resultat);
-        int misee = mises[resultat];
+        int misee = speciale ? 0 : mises[resultat];
         int net = 0;
 
         // Le pari gagnant : la mise revient, plus le gain net (série, effet du tour)
@@ -441,8 +441,8 @@ public class Roulette : MonoBehaviour
 
         if (speciale)
         {
-            // Toutes les autres mises du tour sont remboursées (la mise effacée par la gomme reste perdue)
-            int rendu = miseTotale - perteEffacee - misee;
+            // Toutes les mises du tour sont remboursées (la mise effacée par la gomme reste perdue)
+            int rendu = miseTotale - perteEffacee;
             if (rendu > 0) session.Encaisser(rendu);
             net -= perteEffacee;
 
@@ -464,9 +464,9 @@ public class Roulette : MonoBehaviour
             Sons.Jouer(bonus ? Son.Fanfare : Son.Grogne);
             Secouer(bonus ? flashOr : flashRouge, bonus ? 1.4f : 1f);
             if (gomme != null) gomme.Reagir(!bonus);
-            string gains = miseTotale == 0 ? "" : misee > 0 ? $"  ·  <color=#F2CC4E>+{net}</color>" : "  ·  mises remboursées";
+            string gains = miseTotale == 0 ? "" : net > 0 ? $"  ·  mises remboursées, <color=#F2CC4E>+{net}</color>" : "  ·  mises remboursées";
             Ecrire(info, $"{Hex(c)} : <color={(bonus ? "#66FF66>BONUS" : "#FF5A5A>MALUS")}</color>, {cfg.DetailEffet(e)}{gains}");
-            StartCoroutine(JetonsApresRetour(posees, resultat, misee + Mathf.Max(0, net), true));
+            StartCoroutine(JetonsApresRetour(posees, -1, 0, true));
             return;
         }
 
@@ -550,7 +550,7 @@ public class Roulette : MonoBehaviour
         if (etat != Etat.Mise) { MajPanneau(); return; }
         ConfigRoue.CouleurRoue c = cfg.Pari(choix);
         bool credit = session.Jetons < ValeurJeton;
-        string detail = choix == n ? "  ·  remboursé + bonus ou malus" : $"  ·  {c.cases} cases sur {nbCases}";
+        string detail = $"  ·  {c.cases} cases sur {nbCases}";
         Ecrire(info, $"{Hex(c)} {ConfigRoue.TexteGain(c.gainReel)}{detail}" +
                      (credit ? "  <color=#FF5050>(à crédit)</color>" : "") +
                      $"\n<size=75%>◄ ► pari   ·   B1 : miser {ValeurJeton} (martèle !)   ·   ▲ ▼ jeton   ·   B2 : {(miseTotale > 0 ? "reprendre" : "quitter")}</size>");
@@ -575,7 +575,7 @@ public class Roulette : MonoBehaviour
         if (t != null && t.text != s) t.text = s;
     }
 
-    // ---------- Le banc (5 couleurs + SPÉCIALE) ----------
+    // ---------- Le banc (une place par couleur) ----------
 
     void PreparerBanc()
     {
@@ -590,10 +590,9 @@ public class Roulette : MonoBehaviour
             Palette.Peindre(p.plaque, c.rgb, 0.15f);
             if (p.texte != null)
             {
-                texteBanc[i] = $"<b>{c.nom}</b>\n<size=150%><b>{ConfigRoue.TexteGain(c.gainReel)}</b></size>" +
-                               (i == n ? "\n<size=70%>BONUS / MALUS</size>" : "");
+                texteBanc[i] = $"<b>{c.nom}</b>\n<size=150%><b>{ConfigRoue.TexteGain(c.gainReel)}</b></size>";
                 p.texte.text = texteBanc[i];
-                p.texte.color = i == n ? Or : c.rgb.grayscale > 0.5f ? Sombre : Color.white;
+                p.texte.color = c.rgb.grayscale > 0.5f ? Sombre : Color.white;
             }
         }
     }
@@ -747,7 +746,7 @@ public class Roulette : MonoBehaviour
         maillageRoue.colors = couleursSommets;
     }
 
-    // Les visuels des cases SPÉCIALES : un 2e mesh de 6 carrés (image de la créa, sinon un losange doré)
+    // Les visuels des cases SPÉCIALES : un 2e mesh, un carré par case (image de la créa, sinon un losange doré)
     void ConstruireSpeciales(float rInt, float rExt)
     {
         Sprite s = Art.Image("roue/speciale");

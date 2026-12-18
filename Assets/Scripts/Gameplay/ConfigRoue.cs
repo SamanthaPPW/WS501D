@@ -7,7 +7,8 @@ using UnityEngine;
 // Fichier absent ou illisible : les valeurs par défaut ci-dessous sont utilisées (avec un avertissement).
 //
 // La roue : 46 cases de même taille, dans l'ordre de "ordre" (sens horaire, la 1re case commence en haut) :
-// 5 couleurs x 8 cases + 6 cases SPÉCIALES. La chance d'un pari = nombre de ses cases / nombre de cases.
+// 6 couleurs x 7 cases + 4 cases SPÉCIALES. On mise sur les couleurs seulement (pas sur SPÉCIALE).
+// Chance d'une couleur = nombre de ses cases / nombre de cases.
 // Gain (ce que rend 1 jeton misé, mise comprise) = rendement / chance, arrondi au dixième inférieur.
 // Case SPÉCIALE : les mises du tour sont remboursées, puis un effet BONUS ou MALUS est tiré au hasard
 // (listes "bonus" et "malus"). Les effets n'agissent que sur la roue.
@@ -42,25 +43,27 @@ public class ConfigRoue
 
     public CouleurRoue[] couleurs =
     {
-        new CouleurRoue { nom = "ROUGE",  couleur = "#C8102E" },
-        new CouleurRoue { nom = "BLEU",   couleur = "#1F5BD6" },
-        new CouleurRoue { nom = "VERT",   couleur = "#159447" },
-        new CouleurRoue { nom = "JAUNE",  couleur = "#F2C230" },
-        new CouleurRoue { nom = "VIOLET", couleur = "#7B2FBF" },
+        new CouleurRoue { nom = "ROUGE", couleur = "#B83A46" },
+        new CouleurRoue { nom = "BLEU", couleur = "#3D64BD" },
+        new CouleurRoue { nom = "VERT", couleur = "#2F8A57" },
+        new CouleurRoue { nom = "JAUNE", couleur = "#DDB84E" },
+        new CouleurRoue { nom = "VIOLET", couleur = "#7650A8" },
+        new CouleurRoue { nom = "ORANGE", couleur = "#D27A3A" },
     };
 
     // La case SPÉCIALE (son visuel : Assets/Art/Roue/speciale.png ; sans image, cette couleur et un losange doré)
     public CouleurRoue speciale = new CouleurRoue { nom = "SPÉCIALE", couleur = "#1A1414" };
 
     // Les 46 cases, sens horaire depuis le haut. Jamais deux cases de la même couleur côte à côte.
+    // Couleurs un peu atténuées (moins saturées) : la roue est dessinée sans éclairage.
     public string[] ordre =
     {
-        "SPÉCIALE", "BLEU", "ROUGE", "JAUNE", "ROUGE", "VIOLET", "VERT", "VIOLET",
-        "SPÉCIALE", "JAUNE", "BLEU", "ROUGE", "VIOLET", "BLEU", "JAUNE", "VERT",
-        "SPÉCIALE", "VIOLET", "ROUGE", "JAUNE", "VERT", "JAUNE", "BLEU",
-        "SPÉCIALE", "ROUGE", "VERT", "ROUGE", "BLEU", "VERT", "VIOLET", "ROUGE",
-        "SPÉCIALE", "VIOLET", "JAUNE", "BLEU", "JAUNE", "VIOLET", "BLEU", "VERT",
-        "SPÉCIALE", "JAUNE", "VIOLET", "VERT", "ROUGE", "VERT", "BLEU",
+        "SPÉCIALE", "ROUGE", "BLEU", "ROUGE", "JAUNE", "VERT", "VIOLET", "JAUNE",
+        "VERT", "ORANGE", "ROUGE", "ORANGE", "SPÉCIALE", "VERT", "ORANGE", "VIOLET",
+        "JAUNE", "VIOLET", "BLEU", "ORANGE", "VERT", "ROUGE", "BLEU", "SPÉCIALE",
+        "VERT", "VIOLET", "JAUNE", "ORANGE", "VIOLET", "JAUNE", "ROUGE", "BLEU",
+        "VERT", "BLEU", "ROUGE", "SPÉCIALE", "BLEU", "JAUNE", "BLEU", "VERT",
+        "VIOLET", "ORANGE", "VIOLET", "ORANGE", "ROUGE", "JAUNE",
     };
 
     [Tooltip("Part des mises rendue en moyenne (0.95 = la maison garde 5 %), sans les effets")]
@@ -99,7 +102,7 @@ public class ConfigRoue
     [NonSerialized] public int[] cases;       // pour chaque case : index de couleur, ou couleurs.Length (SPÉCIALE)
     [NonSerialized] public Effet[] effetsBonus, effetsMalus;
     public int NbCases => cases.Length;
-    public int Speciale => couleurs.Length;   // index de la SPÉCIALE (dans les mises, le banc, les cases)
+    public int Speciale => couleurs.Length;   // index de la SPÉCIALE dans les cases (pas un pari : on ne mise pas dessus)
     public CouleurRoue Pari(int i) => i < couleurs.Length ? couleurs[i] : speciale;
 
     // ---------- Chargement ----------

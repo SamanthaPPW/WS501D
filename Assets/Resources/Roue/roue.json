@@ -1,19 +1,20 @@
 {
     "couleurs": [
-        { "nom": "ROUGE",  "couleur": "#C8102E" },
-        { "nom": "BLEU",   "couleur": "#1F5BD6" },
-        { "nom": "VERT",   "couleur": "#159447" },
-        { "nom": "JAUNE",  "couleur": "#F2C230" },
-        { "nom": "VIOLET", "couleur": "#7B2FBF" }
+        { "nom": "ROUGE", "couleur": "#B83A46" },
+        { "nom": "BLEU", "couleur": "#3D64BD" },
+        { "nom": "VERT", "couleur": "#2F8A57" },
+        { "nom": "JAUNE", "couleur": "#DDB84E" },
+        { "nom": "VIOLET", "couleur": "#7650A8" },
+        { "nom": "ORANGE", "couleur": "#D27A3A" }
     ],
     "speciale": { "nom": "SPÉCIALE", "couleur": "#1A1414" },
     "ordre": [
-        "SPÉCIALE", "BLEU", "ROUGE", "JAUNE", "ROUGE", "VIOLET", "VERT", "VIOLET",
-        "SPÉCIALE", "JAUNE", "BLEU", "ROUGE", "VIOLET", "BLEU", "JAUNE", "VERT",
-        "SPÉCIALE", "VIOLET", "ROUGE", "JAUNE", "VERT", "JAUNE", "BLEU", "SPÉCIALE",
-        "ROUGE", "VERT", "ROUGE", "BLEU", "VERT", "VIOLET", "ROUGE", "SPÉCIALE",
-        "VIOLET", "JAUNE", "BLEU", "JAUNE", "VIOLET", "BLEU", "VERT", "SPÉCIALE",
-        "JAUNE", "VIOLET", "VERT", "ROUGE", "VERT", "BLEU"
+        "SPÉCIALE", "ROUGE", "BLEU", "ROUGE", "JAUNE", "VERT", "VIOLET", "JAUNE",
+        "VERT", "ORANGE", "ROUGE", "ORANGE", "SPÉCIALE", "VERT", "ORANGE", "VIOLET",
+        "JAUNE", "VIOLET", "BLEU", "ORANGE", "VERT", "ROUGE", "BLEU", "SPÉCIALE",
+        "VERT", "VIOLET", "JAUNE", "ORANGE", "VIOLET", "JAUNE", "ROUGE", "BLEU",
+        "VERT", "BLEU", "ROUGE", "SPÉCIALE", "BLEU", "JAUNE", "BLEU", "VERT",
+        "VIOLET", "ORANGE", "VIOLET", "ORANGE", "ROUGE", "JAUNE"
     ],
     "rendement": 0.95,
     "chanceBonus": 0.5,
