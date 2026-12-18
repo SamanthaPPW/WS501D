@@ -73,7 +73,6 @@ public partial class Blackjack
         aVuChapitre = aDoubleChapitre = chapitreReussi = mainGuidee = false;
         tutoColereFait = tutoChauffeFait = false;
         specialesVues.Clear();
-        if (session is PartieEntrainement pe) pe.RepartirAZero(NomMachine);
         if (i == ChapSpeciales) { session.Chauffer(NomMachine); session.Chauffer(NomMachine); }   // tiède dès la 1re main
         miseChoisie = memoMise = Mathf.Clamp(miseDepart, 0, miseMax);
         pariChoisi = memoPari = 0;

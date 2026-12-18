@@ -8,7 +8,7 @@ using UnityEngine;
 //   1. elle tremble et rougit (le joueur la voit venir, sans jauge) ;
 //   2. si le joueur appuie sur Pichenette dans la 2e partie de l'alerte → elle rebondit, rien n'est effacé ;
 //   3. s'il appuie trop tôt (spam) ou pas du tout → elle efface, et rétrécit.
-// Sa taille est gardée dans la partie (Partie.Active : vraie partie ou entraînement) : plus elle a travaillé, plus elle est petite,
+// Sa taille est gardée dans la partie (Partie.Active) : plus elle a travaillé, plus elle est petite,
 // et plus son alerte est courte (donc plus dure à contrer).
 // muette = vrai (blackjack) : elle ne parle plus du tout (pas de bulle) ; elle s'exprime par ses poses
 // et des sons : rire quand elle efface, grimace quand on la contre (HumeurGomme écoute ARi / AGrimace).
@@ -48,7 +48,7 @@ public class GommeBlackjack : MonoBehaviour
     public bool Occupee { get; private set; }
     public AnimGomme Anim { get; private set; }   // animations de la créa, null si absentes
 
-    // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
+    // Aide du tutoriel : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
     // et attend B3 (les appuis trop tôt sont ignorés). AFige / ADefige : afficher / retirer l'aide.
     [NonSerialized] public bool figerPourAide;
     public bool Figee { get; private set; }
@@ -91,7 +91,7 @@ public class GommeBlackjack : MonoBehaviour
             }
         }
         if (sprite == null && rend != null) Palette.Peindre(rend, couleurNormale, lueur);   // matériau partagé avec lueur
-        Partie p = Partie.Active;   // ne crée pas de partie (l'écran titre du blackjack choisit jouer / s'entraîner)
+        Partie p = Partie.Active;   // ne crée pas de partie (écran titre du blackjack, avant la partie)
         generationVue = p != null ? p.GenerationGomme : 0;
         AppliquerTaille();
         Colorer(0f);

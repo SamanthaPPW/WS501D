@@ -2,28 +2,16 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // Caméra du casino.
-// Dehors (le hub) : 4 cubes "Meilleurs", "Jouer", "Entraînement", "Pires", gauche/droite pour passer de l'un à l'autre.
-//   JOUER        : entre dans la salle ; le 1er mini-jeu lancé démarre la partie chronométrée (GameSession).
-//   ENTRAÎNEMENT : entre dans la salle en mode entraînement (PartieEntrainement, voir Tutoriel.cs), sauf si une
-//                  partie est en cours (message). B2 dans la salle ramène au hub et arrête l'entraînement.
-// Dedans (la salle) : 3 machines, gauche/droite pour changer, valider pour lancer le jeu.
-// En entraînement, seules les machines de scenesAvecEntrainement s'ouvrent (les autres créeraient une vraie partie).
+// Dehors (le hub) : 3 cubes "Meilleurs", "Jouer", "Pires", gauche/droite pour passer de l'un à l'autre.
+//   JOUER : entre dans la salle ; le 1er mini-jeu lancé démarre la partie chronométrée (GameSession).
+// Dedans (la salle) : 3 machines, gauche/droite pour changer, valider pour lancer le jeu, B2 pour ressortir.
 // Entre les deux, la caméra fait un trajet en passant par la "Vue Porte".
 // À mettre sur la Main Camera de la scène Casino.
 public class CasinoCamera : MonoBehaviour
 {
-    [Header("Hub (de gauche à droite : Meilleurs, Jouer, Entraînement, Pires)")]
+    [Header("Hub (de gauche à droite : Meilleurs, Jouer, Pires)")]
     public Transform[] vuesHub;
     public int indexJouer = 1;          // la vue de départ, celle du cube "Jouer"
-    [Tooltip("Vue du cube \"Entraînement\" (-1 : pas de cube, ancienne scène à 3 cubes)")]
-    public int indexEntrainement = 2;
-
-    [Header("Mode entraînement")]
-    public PartieEntrainement.Reglages reglagesEntrainement = new PartieEntrainement.Reglages();
-    [Tooltip("Mini-jeux qui savent jouer en entraînement (Partie.Obtenir au lieu de GameSession.Get)")]
-    public string[] scenesAvecEntrainement = { "Slot", "Roulette", "Blackjack" };
-    public string messagePartieEnCours = "Termine ta partie avant de t'entraîner !";
-    public string messageMachineSansEntrainement = "Pas encore d'entraînement sur cette machine";
 
     [Header("Salle du casino")]
     public Transform vuePorte;          // point de passage pour entrer / sortir
@@ -31,7 +19,6 @@ public class CasinoCamera : MonoBehaviour
     public string[] scenesMachines = { "Slot", "Roulette", "Blackjack" };
 
     [Header("Durées (secondes)")]
-    public float dureeHubProche = 0.25f; // entre "Jouer" et "Entraînement" (rien à voir entre les deux)
     public float dureeHub = 1.2f;       // entre deux cubes du hub (ils sont loin l'un de l'autre)
     public float dureeRapide = 0.6f;    // entre deux machines
     public float dureeTrajet = 1.8f;    // entrer dans le casino / en sortir
@@ -74,7 +61,7 @@ public class CasinoCamera : MonoBehaviour
     {
         indexHub = indexJouer;
 
-        // Retour d'un mini-jeu pendant une partie (ou d'un entraînement, ou de l'écran titre sans avoir joué) :
+        // Retour d'un mini-jeu pendant une partie (ou de l'écran titre sans avoir joué) :
         // on se replace directement devant la machine. Partie terminée : Terminer() a remis machineDeRetour à -1.
         if (machineDeRetour >= 0 && machineDeRetour < vuesMachines.Length &&
             (GameSession.Instance == null || GameSession.Instance.EnCours))
@@ -86,8 +73,7 @@ public class CasinoCamera : MonoBehaviour
             return;
         }
 
-        // Sinon on démarre dans le hub, devant le cube "Jouer", sans animation (et sans entraînement)
-        PartieEntrainement.Arreter();
+        // Sinon on démarre dans le hub, devant le cube "Jouer", sans animation
         Transform depart = vuesHub[indexHub];
         transform.SetPositionAndRotation(depart.position, depart.rotation);
     }
@@ -130,9 +116,6 @@ public class CasinoCamera : MonoBehaviour
         else EntreesHub(dirX, valider, retour);
     }
 
-    // Ancienne scène à 3 cubes (pas encore reconstruite) : la vue n°2 est celle des Pires, pas d'entraînement
-    bool EntrainementPossible => vuesHub.Length >= 4 && indexEntrainement >= 0 && indexEntrainement < vuesHub.Length;
-
     // --- Dehors : les cubes du hub ---
     void EntreesHub(int dirX, bool valider, bool retour)
     {
@@ -144,29 +127,19 @@ public class CasinoCamera : MonoBehaviour
             if (cible != indexHub)
             {
                 ClassementDePres = false;
-                bool proche = !EstClassement(indexHub) && !EstClassement(cible);
                 indexHub = cible;
                 Sons.Jouer(Son.Clac);
-                LancerTrajet(proche ? dureeHubProche : dureeHub, vuesHub[indexHub]);
+                LancerTrajet(dureeHub, vuesHub[indexHub]);
             }
             else Sons.Jouer(Son.Refus);
             return;
         }
 
         bool surJouer = indexHub == indexJouer;
-        bool surEntrainement = EntrainementPossible && indexHub == indexEntrainement;
 
         if (valider && surJouer)
         {
             // Entrée dans le casino : porte, puis 1re machine
-            PartieEntrainement.Arreter();
-            EntrerDansLaSalle();
-        }
-        else if (valider && surEntrainement)
-        {
-            // Jamais pendant une partie (ni pendant son écran de fin)
-            if (GameSession.Instance != null) { Tutoriel.Message(messagePartieEnCours, 2.2f); return; }
-            PartieEntrainement.Demarrer(reglagesEntrainement);
             EntrerDansLaSalle();
         }
         else if (EstClassement(indexHub) && (valider || (retour && ClassementDePres)))
@@ -187,7 +160,7 @@ public class CasinoCamera : MonoBehaviour
         }
     }
 
-    bool EstClassement(int i) => i != indexJouer && !(EntrainementPossible && i == indexEntrainement);
+    bool EstClassement(int i) => i != indexJouer;
 
     void EntrerDansLaSalle()
     {
@@ -202,11 +175,9 @@ public class CasinoCamera : MonoBehaviour
     {
         if (retour)
         {
-            // Sortie : porte, puis le cube d'où l'on vient ("Jouer", ou "Entraînement" qui s'arrête ici)
+            // Sortie : porte, puis le cube "Jouer"
             dansCasino = false;
-            bool entrainement = PartieEntrainement.Actif;
-            PartieEntrainement.Arreter();
-            indexHub = entrainement && EntrainementPossible ? indexEntrainement : indexJouer;
+            indexHub = indexJouer;
             LancerTrajet(dureeTrajet, vuePorte, vuesHub[indexHub]);
             return;
         }
@@ -227,12 +198,6 @@ public class CasinoCamera : MonoBehaviour
         {
             // Bug B2 : pas d'entrée dans une machine pendant l'écran de fin (session terminée)
             if (GameSession.Instance != null && !GameSession.Instance.EnCours) return;
-            // Entraînement : seulement les mini-jeux qui le gèrent (les autres lanceraient une vraie partie)
-            if (PartieEntrainement.Actif && System.Array.IndexOf(scenesAvecEntrainement, scenesMachines[indexMachine]) < 0)
-            {
-                Tutoriel.Message(messageMachineSansEntrainement, 2.2f);
-                return;
-            }
             enChargement = true;
             machineDeRetour = indexMachine;
             SceneManager.LoadScene(scenesMachines[indexMachine]);

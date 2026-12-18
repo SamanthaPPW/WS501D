@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 //     et encore plus sur les 30 dernières secondes du chrono.
 // Vraie musique : un fichier dans Assets/Art/Musique (voir Musique.cs), le beat se coupe alors tout seul.
 // Vrai bruitage : un fichier nommé comme le son (ex. "Rire.wav") dans Assets/Art/Sons remplace le son généré.
-// Créé automatiquement par la partie (GameSession ou PartieEntrainement), rien à poser dans les scènes.
+// Créé automatiquement par la partie (GameSession), rien à poser dans les scènes.
 public enum Son
 {
     Alerte, Clac, Gain, Perte, Pichenette, Efface,

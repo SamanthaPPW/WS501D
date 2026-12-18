@@ -763,12 +763,12 @@ public partial class SlotMachine : MonoBehaviour
     {
         Partie s = session;
         if (s == null) return;
-        int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
+        int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : 0;
         if (texteChronoPartie != null && sec != secAffichee)
         {
             secAffichee = sec;
-            texteChronoPartie.text = sec < 0 ? HUDCasino.TexteIllimite : $"{sec / 60}:{sec % 60:00}";
-            texteChronoPartie.color = sec < 0 ? HUDCasino.Cyan : sec <= 15 ? Rouge : Creme;
+            texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
+            texteChronoPartie.color = sec <= 15 ? Rouge : Creme;
         }
         if (texteSolde != null && s.Jetons != jetonsAffiches)
         {

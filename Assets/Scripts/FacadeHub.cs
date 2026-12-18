@@ -3,12 +3,12 @@ using TMPro;
 using UnityEngine;
 
 // La façade de la créa (Assets/Art/Decors/facade), qui est l'écran du hub. Posée par HabillageArt.
-//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER, ENTRAÎNEMENT, PIRES) ; ses flèches réagissent
+//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER, PIRES) ; ses flèches réagissent
 //     au joystick et s'éteignent en bout de liste.
 //   - Panneau orange en bas à droite : l'action du bouton B1.
 //   - Auvent : le titre CASI-NO! qui pulse et ses ampoules.
 // C'est un fond plein écran porté par la caméra, qui s'efface quand elle entre dans le casino.
-// Les cubes "Jouer" et "Entraînement" sont masqués ; les cubes des classements restent.
+// Le cube "Jouer" est masqué ; les cubes des classements restent.
 // Les positions sont en pixels de l'image, ramenée à 1280 x 720 (0, 0 = en haut à gauche) : si la créa déplace
 // un panneau dans l'image, il suffit de changer les nombres de Construire().
 // Sans image de façade, rien de tout ça n'existe : le hub garde ses cubes.
@@ -69,7 +69,7 @@ public class FacadeHub : MonoBehaviour
         }
         cam.clearFlags = CameraClearFlags.SolidColor;   // derrière la façade : la nuit, plus le ciel bleu d'Unity
         cam.backgroundColor = new Color(0.05f, 0.06f, 0.12f);
-        foreach (string nom in new[] { "Jouer", "Texte Jouer", "Entrainement", "Texte Entrainement", "Sous-titre Entrainement" })
+        foreach (string nom in new[] { "Jouer", "Texte Jouer" })
         {
             GameObject c = GameObject.Find("/Hub/" + nom);
             if (c != null && c.TryGetComponent(out Renderer r)) r.enabled = false;
@@ -185,8 +185,8 @@ public class FacadeHub : MonoBehaviour
         foreach (SpriteRenderer l in lueurs) l.color = Avec(Rose, (0.10f + 0.10f * pouls) * alpha);
     }
 
-    static readonly string[] noms = { "MEILLEURS", "JOUER", "ENTRAÎNEMENT", "PIRES" };
-    static readonly string[] details = { "le classement des champions", "à toi de jouer !", "temps illimité, jetons fictifs", "les plus endettés" };
+    static readonly string[] noms = { "MEILLEURS", "JOUER", "PIRES" };
+    static readonly string[] details = { "le classement des champions", "à toi de jouer !", "les plus endettés" };
 
     void AfficherChoix()
     {
@@ -199,7 +199,7 @@ public class FacadeHub : MonoBehaviour
         presVu = hub.ClassementDePres;
         choix.text = noms[i];
         sousTitre.text = partie && i == hub.indexJouer ? "ta partie est en cours" : details[i];
-        bool classement = i != hub.indexJouer && i != hub.indexEntrainement;
+        bool classement = i != hub.indexJouer;
         action.text = classement ? (presVu ? "B1 : RETOUR" : "B1 : VOIR") : "B1 : ENTRER";
         string s = "";
         for (int k = 0; k < noms.Length; k++) s += k == i ? "<color=#1A0A10>•</color> " : "<color=#B06A10>•</color> ";

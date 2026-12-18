@@ -26,17 +26,14 @@ public class HUDCasino : MonoBehaviour
                                  Orange = new Color(1f, 0.55f, 0.1f), Gris = new Color(0.85f, 0.85f, 0.9f),
                                  Vert = new Color(0.4f, 1f, 0.4f), Creme = new Color(0.95f, 0.91f, 0.85f);
 
-    // Entraînement : mêmes textes que le blackjack
-    public static readonly Color Cyan = new Color(0.37f, 0.89f, 1f);
-    public const string TexteIllimite = "<size=70%>TEMPS ILLIMITÉ</size>";
-    public static string TexteSolde(Partie p) => p.Entrainement ? $"{p.Jetons} jetons <size=60%>(fictifs)</size>" : $"{p.Jetons} jetons";
+    public static string TexteSolde(Partie p) => $"{p.Jetons} jetons";
 
     Vector3 positionCamera;
     Coroutine routineResultat, routineFlash, routineTremblement;
 
     void Start()
     {
-        Partie.Obtenir();   // l'entraînement s'il est actif, sinon la vraie partie (créée si besoin)
+        Partie.Obtenir();   // la partie (créée si besoin : le chrono démarre)
         if (texteSolde != null) GameSession.HudExterne(this, true);   // la barre du haut est dessinée ici
         if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
         if (cameraJeu != null) positionCamera = cameraJeu.position;
@@ -58,9 +55,9 @@ public class HUDCasino : MonoBehaviour
         prochaineMaj = Time.unscaledTime + 0.1f;   // dix fois par seconde suffisent (borne)
         if (texteChronoPartie != null)
         {
-            int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : -1;   // -1 : entraînement
-            texteChronoPartie.text = sec < 0 ? TexteIllimite : $"{sec / 60}:{sec % 60:00}";
-            texteChronoPartie.color = sec < 0 ? Cyan : sec <= 15 ? Rouge : Creme;
+            int sec = s is GameSession g ? Mathf.CeilToInt(g.TempsRestant) : 0;
+            texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
+            texteChronoPartie.color = sec <= 15 ? Rouge : Creme;
         }
         if (texteSolde != null)
         {

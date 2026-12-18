@@ -26,7 +26,8 @@ public partial class Roulette
                           tutoVert = new Color(0.49f, 1f, 0.6f), tutoCyan = new Color(0.37f, 0.89f, 1f);
     const string CleAideAttaque = "roue.aide.attaque";
 
-    bool Entrainement => session != null && session.Entrainement;
+    // Mode entraînement supprimé : ces écrans ne s'affichent plus (textes repris par le tuto en bande, TutoBande.cs)
+    static bool Entrainement => false;
     bool GommeFigee => gomme != null && gomme.Figee;
     // La 1re attaque est garantie (à partir du 2e lancer) pour que le joueur apprenne à la contrer
     bool PremiereAttaqueAFaire => !session.DejaVisite(CleAideAttaque);
@@ -44,7 +45,6 @@ public partial class Roulette
     void DebutEntrainement()
     {
         if (!Entrainement) return;
-        Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
         Tuto("but", "LA ROULETTE", "Parie sur une <b>couleur</b>, puis <b>arrête la roue</b> dessus.\nIci, ce n'est pas la chance : c'est toi qui vises !",
              T("PARI", tutoCyan), Picto.Fleche, T("ROUE", tutoOr), Picto.Fleche, Picto.Jetons);
         Tuto("couleurs", "ROUGE, NOIR OU VERT", $"<b>Rouge</b> ou <b>noir</b> : ta mise <b>x{gainCouleur}</b>.\nLe <b>vert</b> (le zéro, tout fin) : ta mise <b>x{gainVert}</b> !",

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 // (CasinoCamera, Blackjack, Manette, gommes) ignore les boutons et le joystick.
 // Le minuteur de 60 s de MenuManager (retour au menu de la borne) n'est pas touché : il continue de compter.
 //
-// Actif seulement quand aucune partie chronométrée n'existe : hub, et toute la salle en mode entraînement.
+// Actif seulement quand aucune partie chronométrée n'existe : hub et salle avant le 1er mini-jeu.
 // Jamais pendant une partie, ni pendant l'écran de fin, ni pendant la saisie du nom.
 //
 // Posé dans chaque scène par PreparationBorne (prefab Assets/Prefabs/AttractMode.prefab) : le délai se règle
@@ -50,12 +50,12 @@ public class AttractMode : MonoBehaviour
     // Vrai tant que la démonstration est affichée
     public static bool Actif => instance != null && instance.actif;
     // Vrai tant que le jeu doit ignorer les entrées : démonstration affichée, ou entrée d'arrêt pas encore relâchée,
-    // ou étape de tutoriel de l'entraînement affichée (voir Tutoriel) : un seul test pour les mini-jeux
+    // ou tutoriel affiché (voir Tutoriel) : un seul test pour les mini-jeux
     public static bool EntreesBloquees => DemoAffichee || Tutoriel.BloqueEntrees;
     // La démonstration seule (sans le tutoriel)
     public static bool DemoAffichee => instance != null && (instance.actif || instance.attendRelache);
 
-    // Sprites et police transmis à l'interface construite en jeu (tutoriel, bandeau d'entraînement)
+    // Sprites et police transmis à l'interface construite en jeu (tutoriel, bande TUTO)
     public static Sprite SpriteRondPartage => instance != null ? instance.spriteRond : null;
     public static Sprite SpriteArrondiPartage => instance != null ? instance.spriteArrondi : null;
     public static TMP_FontAsset PolicePartagee => instance != null ? instance.police : null;

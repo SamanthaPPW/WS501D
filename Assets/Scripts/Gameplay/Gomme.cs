@@ -8,7 +8,7 @@ using UnityEngine;
 //   1. elle tremble et rougit (le joueur la voit venir, sans jauge) ;
 //   2. si le joueur appuie sur Pichenette dans la 2e partie de l'alerte → elle rebondit, rien n'est effacé ;
 //   3. s'il appuie trop tôt (spam) ou pas du tout → elle efface, et rétrécit.
-// Sa taille est gardée dans la partie (Partie : vraie partie ou entraînement) : plus elle a travaillé, plus elle est petite,
+// Sa taille est gardée dans la partie (Partie) : plus elle a travaillé, plus elle est petite,
 // et plus son alerte est courte (donc plus dure à contrer).
 public class Gomme : MonoBehaviour
 {
@@ -40,7 +40,7 @@ public class Gomme : MonoBehaviour
     public bool Occupee { get; private set; }
     public AnimGomme Anim { get; private set; }   // animations de la créa, null si absentes
 
-    // Aide de l'entraînement : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
+    // Aide du tutoriel : à vrai, la PROCHAINE attaque se fige dès que la pichenette devient possible
     // et attend B3 (les appuis trop tôt sont ignorés). Comme GommeBlackjack.
     [NonSerialized] public bool figerPourAide;
     public bool Figee { get; private set; }

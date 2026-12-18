@@ -326,8 +326,7 @@ public static class BuildMiniJeuxScenes
     //   à gauche  : panneau AVANTAGES dans la marge, hors de la table ; au-dessus, le rappel du pari (icône gomme) ;
     //   en bas    : une ligne d'aide ;
     //   par-dessus : le titre (même bloc que le résultat), les commandes en icônes, la notification de pari ;
-    //                à droite, l'aide "B3 !" de l'entraînement. Le mode (jouer / entraînement) se choisit dans le hub ;
-    //                le bandeau ENTRAÎNEMENT et le tutoriel sont construits en jeu (AmbianceEntrainement, Tutoriel).
+    //                à droite, l'aide "B3 !" du tutoriel. La bande TUTO est construite en jeu (TutoBande).
     static void ConstruireHUDBlackjack(Blackjack b)
     {
         GameObject cv = new GameObject("HUD Blackjack");
@@ -563,7 +562,7 @@ public static class BuildMiniJeuxScenes
         p.gameObject.SetActive(false);
     }
 
-    // Aide "B3 !" de la 1re attaque à l'entraînement : dans la marge droite, au-dessus de la gomme
+    // Aide "B3 !" de la 1re attaque : dans la marge droite, au-dessus de la gomme
     static void ConstruireAide(Blackjack b, Transform racine)
     {
         RectTransform r = Groupe("Aide entraînement", racine, Vector2.zero, new Vector2(296f, 250f));

@@ -5,91 +5,25 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // =====================================================================================================
-//  ENTRAÎNEMENT ET TUTORIEL : l'interface commune à tous les mini-jeux (blackjack, machine à sous, roue)
+//  TUTORIEL : panneaux d'aide communs aux mini-jeux (blackjack, machine à sous, roue)
 // =====================================================================================================
 //
-// Le mode entraînement est choisi dans le HUB (cube ENTRAÎNEMENT, voir CasinoCamera). Il vaut pour toute la
-// salle et tous les mini-jeux jusqu'au retour au hub (B2 dans la salle) :
-//   - aucune GameSession : pas de chrono de partie, jetons fictifs, rien n'est envoyé (borne, site) ;
-//   - une PartieEntrainement persistante (DontDestroyOnLoad) qui remplace la GameSession ;
-//   - une ambiance bleutée et un bandeau "ENTRAÎNEMENT" posés tout seuls dans chaque scène (AmbianceEntrainement).
-//
-// ---- 1. Lire la partie et savoir si on est en entraînement -------------------------------------------
-//
-//   Partie partie = Partie.Obtenir();       // au Start du mini-jeu, À LA PLACE de GameSession.Get() :
-//                                           // l'entraînement s'il est actif, sinon la vraie partie (créée si besoin)
-//   bool ent = Tutoriel.EnEntrainement;     // ou partie.Entrainement
-//
-//   Partie a tout ce qu'il faut : Jetons, Miser / MiserADette / Payer / Encaisser, Victoire / Defaite,
-//   Multiplicateur, GainAvecEffets, Chauffer / Chaleur, la gomme (TailleGomme, GommeAAgi...), EnCours.
-//   Ce qui n'existe qu'en vraie partie (TempsRestant, attaque du score...) : tester "partie is GameSession g".
-//   Les trois mini-jeux sont adaptés. Pour un nouveau : ajouter sa scène dans CasinoCamera.scenesAvecEntrainement
-//   (générateur BuildCasinoScene), sinon le hub refuse d'y entrer en entraînement.
-//
-// ---- 2. Ajouter des étapes de tutoriel -----------------------------------------------------------------
-//
-//   Tutoriel.Etape("slot.levier", "LE LEVIER", "Appuie pour lancer les rouleaux.",
-//                  Picto.Bouton(1), Picto.Fleche, Picto.Texte("7 7 7"));
-//
-//   - N'affiche rien hors entraînement, ni si les tutoriels sont coupés (CasinoCamera > Réglages entraînement),
-//     ni si cette clé a déjà été montrée pendant cet entraînement : on peut l'appeler sans précaution,
-//     au moment exact où la mécanique arrive. Renvoie vrai si l'étape va être montrée.
-//   - Le jeu est FIGÉ (Time.timeScale = 0) tant que l'étape est affichée, et les entrées sont bloquées
-//     (AttractMode.EntreesBloquees est vrai : le tester avant de lire les boutons, comme pour l'attract mode).
-//     B1 ferme l'étape ; le B1 qui la ferme n'arrive pas au jeu. Plusieurs étapes appelées ensemble
-//     s'enchaînent dans l'ordre.
-//   - Dans une coroutine, "yield return Tutoriel.Attendre();" attend que toutes les étapes soient fermées.
-//   - Pictogrammes : Picto.Bouton(1|2|3), Picto.Joystick("▲"), Picto.Carte("A"), Picto.CarteEffacee,
-//     Picto.CarteSpeciale(couleur, "★"), Picto.Gomme(colere 0..1), Picto.Jetons, Picto.Chrono, Picto.Chauffe,
-//     Picto.Texte("21"), Picto.Fleche ("→").
-//   - Tutoriel.DejaVu("cle") : vrai si l'étape a déjà été montrée (pour les enchaîner sur plusieurs tours).
-//   - Tutoriel.Revoir(titre, texte, pictos...) : montre un écran même déjà vu (récapitulatif à la demande,
-//     conseil qui dépend de la situation). Seulement en entraînement.
-//
-// ---- 3. Divers ---------------------------------------------------------------------------------------------
-//
-//   Tutoriel.Message("Texte", 2f)            : petit message en bas de l'écran (tous modes, sans figer le jeu).
-//   Tutoriel.PlacerBandeau(ancre, position)  : déplace le bandeau "ENTRAÎNEMENT" s'il cache le HUD du mini-jeu
-//                                              (ancre en 0..1 sur l'écran, position en pixels de 1920x1080).
-//
-// ---- 4. Tutoriel en CHAPITRES au choix (blackjack ; prévu pour la machine à sous et la roue) ---------------
-//
-//   Un mini-jeu découpe son tutoriel en chapitres. Chacun n'active QUE ses mécaniques (et celles des chapitres
-//   d'avant), explique ce qui est nouveau, et se termine sur un petit objectif. Le menu est commun :
-//
-//   static readonly Chapitre[] chapitres =
-//   {
-//       new Chapitre("LES ROULEAUX", "Le levier, les symboles, les gains.", "Gagne 2 fois"),
-//       new Chapitre("LA GOMME", "Elle efface un symbole : contre-la avec B3.", "Contre la gomme une fois"),
-//       new Chapitre("PARTIE LIBRE", "Tout est activé, sans explications."),   // sans objectif : jamais coché
-//   };
-//
-//   if (Tutoriel.ChapitresPossibles)                           // entraînement, tutoriels non coupés
-//       Tutoriel.MenuChapitres("slot", "MACHINE À SOUS", chapitres, LancerChapitre, RetourSalle);
-//
-//   - Le menu : joystick ▲▼ pour choisir, B1 pour lancer, B2 pour revenir (callback "retour", ex. charger la salle).
-//     Les entrées du jeu sont bloquées tant qu'il est ouvert (AttractMode.EntreesBloquees), le jeu n'est pas figé :
-//     mettre le mini-jeu dans un état d'attente qui ne fait rien.
-//   - B1 : les étapes déjà vues du jeu (clés "slot.xxx" de Tutoriel.Etape) sont OUBLIÉES, pour que le chapitre
-//     les remontre s'il est rejoué ; un écran "CHAPITRE n" (titre + objectif) s'ouvre, puis LancerChapitre(index)
-//     est appelé. Au mini-jeu de remettre sa partie à zéro (PartieEntrainement.RepartirAZero) et de n'activer
-//     que les mécaniques du chapitre ; ses Tutoriel.Etape ne doivent se déclencher que dans le bon chapitre.
-//   - Tutoriel.Objectif("Gagne 2 fois : 1 / 2") : petit cadre d'objectif affiché pendant le chapitre (null = masqué).
-//     Tutoriel.PlacerObjectif(ancre, position, taille) s'il cache le HUD du mini-jeu.
-//   - Objectif atteint : Tutoriel.TerminerChapitre("slot", index, chapitres[index]) coche le chapitre (pour toute
-//     la session d'entraînement) et affiche "CHAPITRE TERMINÉ" ; puis "yield return Tutoriel.Attendre();" et
-//     rouvrir le menu (MenuChapitres) : la sélection passe au premier chapitre pas encore terminé.
-//   - Tutoriel.ChapitreFait("slot", index) : le chapitre est-il coché ?
-//
+// Le mode entraînement a été supprimé. Le tutoriel joué à la 1re arrivée sur chaque jeu est TutoBande.cs
+// (la bande « TUTO <JEU> », textes dans Assets/Resources/Tuto/tutos.json).
+// Ce fichier garde l'infrastructure réutilisable :
+//   Tutoriel.Message("Texte", 2f) : petit message en bas de l'écran (sans figer le jeu) ;
+//   Picto (icônes des commandes : Picto.Bouton(1), Picto.Joystick("◄ ►"), ...) et Ui (formes, textes) ;
+//   Tutoriel.Etape / Revoir / MenuChapitres : écrans et chapitres de l'ancien tutoriel pas à pas, inactifs tant
+//   qu'aucun mini-jeu ne les rappelle (ChapitresPossibles est faux).
 // L'affichage est construit au premier appel, dans la scène courante (aucune référence à remplir).
+
 public class Tutoriel : MonoBehaviour
 {
     // ---------- API statique ----------
 
-    public static bool EnEntrainement => PartieEntrainement.Instance != null;
     public static Partie PartieEnCours => Partie.Active;
-    // Entraînement avec les tutoriels activés (CasinoCamera > Réglages entraînement) : chapitres possibles
-    public static bool ChapitresPossibles => PartieEntrainement.Instance != null && PartieEntrainement.Instance.reglages.tutoriels;
+    // Les chapitres n'étaient proposés qu'à l'entraînement (supprimé)
+    public static bool ChapitresPossibles => false;
 
     // Une étape est affichée (le jeu est figé)
     public static bool Ouvert => instance != null && instance.courante != null;
@@ -100,8 +34,8 @@ public class Tutoriel : MonoBehaviour
 
     public static bool Etape(string cle, string titre, string texte, params Picto[] pictos)
     {
-        PartieEntrainement p = PartieEntrainement.Instance;
-        if (p == null || !p.reglages.tutoriels) return false;
+        Partie p = Partie.Active;
+        if (p == null) return false;
         if (!p.PremiereVisite("tuto." + cle)) return false;
         Tutoriel t = Obtenir();
         t.file.Enqueue(new Donnees { titre = titre, texte = texte, pictos = pictos });
@@ -110,16 +44,15 @@ public class Tutoriel : MonoBehaviour
     }
 
     // Réaffiche un écran même déjà vu (récapitulatif demandé par le joueur, conseil qui dépend de la situation).
-    // Seulement en entraînement, même si les étapes automatiques sont coupées.
     public static void Revoir(string titre, string texte, params Picto[] pictos)
     {
-        if (PartieEntrainement.Instance == null) return;
+        if (Partie.Active == null) return;
         Tutoriel t = Obtenir();
         t.file.Enqueue(new Donnees { titre = titre, texte = texte, pictos = pictos });
         if (t.courante == null) t.Ouvrir(t.file.Dequeue());
     }
 
-    public static bool DejaVu(string cle) => PartieEntrainement.Instance != null && PartieEntrainement.Instance.DejaVisite("tuto." + cle);
+    public static bool DejaVu(string cle) => Partie.Active != null && Partie.Active.DejaVisite("tuto." + cle);
 
     public static IEnumerator Attendre()
     {
@@ -128,17 +61,15 @@ public class Tutoriel : MonoBehaviour
 
     public static void Message(string texte, float duree = 2f) => Obtenir().AfficherMessage(texte, duree);
 
-    public static void PlacerBandeau(Vector2 ancre, Vector2 position) => AmbianceEntrainement.PlacerBandeau(ancre, position);
-
     // ---------- Chapitres (section 4 de l'en-tête) ----------
 
     static string CleChapitre(string jeu, int i) => $"chapitre.{jeu}.{i}";
 
-    public static bool ChapitreFait(string jeu, int i) => PartieEntrainement.Instance != null && PartieEntrainement.Instance.DejaVisite(CleChapitre(jeu, i));
+    public static bool ChapitreFait(string jeu, int i) => Partie.Active != null && Partie.Active.DejaVisite(CleChapitre(jeu, i));
 
     public static void MenuChapitres(string jeu, string titreJeu, Chapitre[] chapitres, System.Action<int> lancer, System.Action retour)
     {
-        if (PartieEntrainement.Instance == null || chapitres == null || chapitres.Length == 0) return;
+        if (Partie.Active == null || chapitres == null || chapitres.Length == 0) return;
         Tutoriel t = Obtenir();
         // Sélection : le premier chapitre (à objectif) pas encore terminé ; tous faits : le dernier
         int sel = chapitres.Length - 1;
@@ -147,10 +78,10 @@ public class Tutoriel : MonoBehaviour
         t.OuvrirMenu(new Menu { jeu = jeu, titreJeu = titreJeu, chapitres = chapitres, lancer = lancer, retour = retour, sel = sel });
     }
 
-    // Objectif atteint : le chapitre est coché pour la session d'entraînement, écran "CHAPITRE TERMINÉ"
+    // Objectif atteint : le chapitre est coché pour la partie, écran "CHAPITRE TERMINÉ"
     public static void TerminerChapitre(string jeu, int i, Chapitre c)
     {
-        PartieEntrainement p = PartieEntrainement.Instance;
+        Partie p = Partie.Active;
         if (p == null) return;
         p.PremiereVisite(CleChapitre(jeu, i));
         Objectif(null);
@@ -346,7 +277,7 @@ public class Tutoriel : MonoBehaviour
             attendRelache = true;   // le B1 qui lance n'arrive pas au jeu
             Sons.Jouer(Son.Claque);
             // Le chapitre remontre ses explications, même déjà vues
-            PartieEntrainement.Instance?.OublierVisites("tuto." + m.jeu + ".");
+            Partie.Active?.OublierVisites("tuto." + m.jeu + ".");
             Chapitre c = m.chapitres[m.sel];
             Revoir($"CHAPITRE {m.sel + 1}", c.AObjectif ? $"<b>{c.titre}</b>\n<color=#F2CC4E>Objectif : {c.objectif}</color>" : $"<b>{c.titre}</b>\n{c.resume}",
                    Picto.Texte((m.sel + 1).ToString(), couleurTitre));
@@ -633,7 +564,7 @@ public struct Picto
     }
 }
 
-// Petits outils d'interface construite en jeu (tutoriel, bandeau d'entraînement)
+// Petits outils d'interface construite en jeu (tutoriel, bande TUTO)
 public static class Ui
 {
     // Sprites intégrés de Unity, transmis par l'attract mode (présent dans chaque scène) ; sinon formes carrées

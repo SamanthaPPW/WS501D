@@ -12,10 +12,8 @@ using UnityEngine.UI;
 // et des sons. Les résultats sont des retours visuels et sonores immédiats, avec au plus UN mot géant
 // au centre ("GAGNÉ", "PERDU", "BUST", "ÉGALITÉ", "21 !") qui reste jusqu'à B1.
 //   TITRE     : "BLACKJACK" claque au centre à chaque entrée dans la scène, puis disparaît.
-//               Le mode est décidé dans le hub (cube JOUER ou ENTRAÎNEMENT) : la scène prend Partie.Obtenir(),
-//               l'entraînement s'il est actif, sinon la vraie partie (créée ici si besoin : le chrono démarre).
-//   COMMANDES : 1re visite de la vraie partie seulement : les commandes en icônes. B1 = jouer.
-//               (À l'entraînement, le tutoriel pas à pas les remplace.)
+//               La scène prend Partie.Obtenir() : la partie (créée ici si besoin : le chrono démarre).
+//   COMMANDES : 1re visite seulement : les commandes en icônes. B1 = jouer.
 //   MISE      : Haut/Bas = pousser / reprendre un jeton de mise, B1 = valider, B2 = quitter.
 //   PARI      : notification qui glisse : "TU LA CONTRES ?" sur la gomme. Gauche/Droite = montant (0 = pas de pari),
 //               B1 = valider ; elle repart en glissant et la distribution commence.
@@ -27,13 +25,7 @@ using UnityEngine.UI;
 //   CROUPIER : tire jusqu'à 17.
 //   RÉSULTAT : B1 = rejouer.
 // Dette : on peut toujours miser, le solde peut devenir négatif. Seul le chrono de partie arrête le jeu.
-// ENTRAÎNEMENT : temps illimité, jetons fictifs, rien n'est envoyé ; tout est plus lent (voir ReglagesEntrainement),
-//   ambiance et bandeau communs (AmbianceEntrainement). Tutoriel pas à pas pour débutant (BlackjackTutoriel.cs) :
-//   les règles avant la 1re mise, la 1re main guidée, puis chaque mécanique quand elle arrive ; "B3 !" au bon moment
-//   de la 1re attaque. Coupable : entrainement.tutoriel. ◄ sur l'écran de mise = revoir les règles.
-//   Le tutoriel est découpé en CHAPITRES au choix (menu à l'entrée de la scène, voir BlackjackTutoriel.cs) :
-//   chacun n'active que ses mécaniques. B2 sur l'écran de mise = retour au menu des chapitres (sans tutoriel :
-//   retour à la salle) ; B2 dans le menu = retour à la salle.
+// Le mode entraînement a été supprimé : le code de son tutoriel en chapitres (BlackjackTutoriel.cs) reste en veille.
 // Colère (HumeurGomme) : elle monte avec le temps et les cartes, explose au dernier palier.
 // Carte effacée : elle NE COMPTE PLUS (retirée du total, joueur comme croupier ; les As restants sont recalculés).
 // Elle reste sur la table, vierge et grisée ; le total reste visible et descend en s'animant ("-7").
@@ -286,7 +278,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     public int miettesPrechauffees = 130;   // confettis du blackjack : 3 salves x 5 couleurs x 8, toutes en l'air ensemble
     Manette manette;
     Partie session;      // la partie choisie dans le hub (Partie.Obtenir au Start) : vraie partie ou entraînement
-    bool Entrainement => session != null && session.Entrainement;
+    static bool Entrainement => false;   // mode entraînement supprimé (tutoriel en bande : TutoBande.cs)
     float Lent => Entrainement ? Mathf.Max(0.1f, entrainement.facteurDistribution) : 1f;
     float DelaiEntreCartes => delaiEntreCartes * Lent;
     float DelaiCroupier => delaiCroupier * Lent;
@@ -305,7 +297,6 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         UtiliserPartie(Partie.Obtenir());
         if (Entrainement)
         {
-            Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
             if (EnChapitres) Tutoriel.PlacerObjectif(entrainement.ancreObjectif, entrainement.positionObjectif, entrainement.tailleObjectif);
         }
         CreerRappelValeurs();
@@ -1344,7 +1335,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         // Chaque texte n'est réécrit que si sa valeur a changé (avant : 4 chaînes neuves et 4 mises en page par image)
         if (texteChronoPartie != null)
         {
-            int sec = s is GameSession g ? (g.TempsEcoule ? -2 : Mathf.CeilToInt(g.TempsRestant)) : -1;   // -1 : entraînement
+            int sec = s is GameSession g ? (g.TempsEcoule ? -2 : Mathf.CeilToInt(g.TempsRestant)) : 0;
             if (sec != secAffichee)
             {
                 secAffichee = sec;
@@ -1353,22 +1344,17 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
                     texteChronoPartie.text = "<size=70%>DERNIÈRE MAIN</size>";   // chrono écoulé, la main se termine
                     texteChronoPartie.color = new Color(1f, 0.25f, 0.25f);
                 }
-                else if (sec >= 0)
+                else
                 {
                     texteChronoPartie.text = $"{sec / 60}:{sec % 60:00}";
                     texteChronoPartie.color = sec <= 15 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.91f, 0.85f);
-                }
-                else
-                {
-                    texteChronoPartie.text = "<size=70%>TEMPS ILLIMITÉ</size>";   // entraînement
-                    texteChronoPartie.color = new Color(0.37f, 0.89f, 1f);
                 }
             }
         }
         if (texteSolde != null && s.Jetons != jetonsAffiches)
         {
             jetonsAffiches = s.Jetons;
-            texteSolde.text = s.Entrainement ? $"{s.Jetons} jetons <size=60%>(fictifs)</size>" : $"{s.Jetons} jetons";
+            texteSolde.text = $"{s.Jetons} jetons";
             texteSolde.color = s.Jetons < 0 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.80f, 0.30f);
         }
         int mult = s == session ? Multiplicateur : s.Multiplicateur;
