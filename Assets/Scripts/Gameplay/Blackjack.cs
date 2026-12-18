@@ -31,7 +31,9 @@ using UnityEngine.UI;
 //   ambiance et bandeau communs (AmbianceEntrainement). Tutoriel pas à pas pour débutant (BlackjackTutoriel.cs) :
 //   les règles avant la 1re mise, la 1re main guidée, puis chaque mécanique quand elle arrive ; "B3 !" au bon moment
 //   de la 1re attaque. Coupable : entrainement.tutoriel. ◄ sur l'écran de mise = revoir les règles.
-//   B2 sur l'écran de mise = retour à la salle.
+//   Le tutoriel est découpé en CHAPITRES au choix (menu à l'entrée de la scène, voir BlackjackTutoriel.cs) :
+//   chacun n'active que ses mécaniques. B2 sur l'écran de mise = retour au menu des chapitres (sans tutoriel :
+//   retour à la salle) ; B2 dans le menu = retour à la salle.
 // Colère (HumeurGomme) : elle monte avec le temps et les cartes, explose au dernier palier.
 // Carte effacée : elle NE COMPTE PLUS (retirée du total, joueur comme croupier ; les As restants sont recalculés).
 // Elle reste sur la table, vierge et grisée ; le total reste visible et descend en s'animant ("-7").
@@ -47,7 +49,7 @@ using UnityEngine.UI;
 // Fin du chrono pendant une main : la main se termine (GameSession.RetenirFin), puis la partie.
 public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement : BlackjackTutoriel.cs
 {
-    enum Etat { Titre, Commandes, Mise, Pari, Distribution, Joueur, Croupier, Resultat }
+    enum Etat { Titre, Commandes, Chapitres, Mise, Pari, Distribution, Joueur, Croupier, Resultat }
     public enum Speciale { Aucune, Doree, Gomme, Miroir }
 
     [Header("Références 3D (remplies par Tools > Construire la scène Blackjack)")]
@@ -57,6 +59,8 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     public TMP_Text totalJoueur;
     public TMP_Text totalCroupier;
     public GommeBlackjack gomme;        // le personnage dans la marge droite (muette)
+    [Tooltip("Décor de la gomme (halo, ombre) : caché avec elle dans les chapitres sans gomme")]
+    public GameObject[] decorGomme;
     public Croupier croupier;           // derrière la table, face au joueur : il annonce par gestes
     public HumeurGomme humeur;          // sa colère (sur le même objet)
     public PileJetons pileMise;         // devant le joueur
@@ -117,6 +121,8 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         [Range(0f, 1f)] public float facteurChanceAttaque = 0.5f;   // chance d'attaque par carte multipliée par ça
         public float facteurDistribution = 1.6f;            // cartes et croupier plus lents
         public string aideAttaque = "B3 !";
+        [Tooltip("Cadre d'objectif des chapitres : marge gauche, sous le panneau AVANTAGES")]
+        public Vector2 ancreObjectif = new Vector2(0f, 0.5f), positionObjectif = new Vector2(14f, -200f), tailleObjectif = new Vector2(360f, 170f);
         [Tooltip("Où mettre le bandeau ENTRAÎNEMENT commun : marge droite, sous les barres du haut")]
         public Vector2 ancreBandeau = new Vector2(1f, 1f), positionBandeau = new Vector2(-12f, -134f);
     }
@@ -297,13 +303,19 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     {
         // Le mode a été choisi dans le hub : l'entraînement s'il est actif, sinon la vraie partie (créée si besoin)
         UtiliserPartie(Partie.Obtenir());
-        if (Entrainement) Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
+        if (Entrainement)
+        {
+            Tutoriel.PlacerBandeau(entrainement.ancreBandeau, entrainement.positionBandeau);
+            if (EnChapitres) Tutoriel.PlacerObjectif(entrainement.ancreObjectif, entrainement.positionObjectif, entrainement.tailleObjectif);
+        }
         CreerRappelValeurs();
         manette = new Manette(axeHorizontal, axeVertical, zoneMorteJoystick);
         if (pileMise != null) pileMise.unite = valeurJeton;   // 1 jeton dessiné = 1 jeton poussé
         if (cameraJeu == null && Camera.main != null) cameraJeu = Camera.main.transform;
         if (cameraJeu != null) positionCamera = cameraJeu.position;
         if (humeur == null && gomme != null) humeur = gomme.GetComponent<HumeurGomme>();
+        // Scène construite avant le champ decorGomme : on retrouve le décor par son nom (générateur)
+        if (decorGomme == null || decorGomme.Length == 0) decorGomme = new[] { GameObject.Find("Halo gomme"), GameObject.Find("Ombre gomme") };
         materielEclair = new Material(Shader.Find("Sprites/Default"));
         CreerReserves();
         if (texteGain != null) texteGain.gameObject.SetActive(false);
@@ -358,12 +370,12 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             case Etat.Mise: UpdateMise(pas); break;
             case Etat.Pari: UpdatePari(pas); break;
             case Etat.Joueur: UpdateJoueur(pas); break;
-            case Etat.Resultat: if (Input.GetButtonDown(boutonCarte)) Rejouer(); break;
+            case Etat.Resultat: if (!chapitreReussi && Input.GetButtonDown(boutonCarte)) Rejouer(); break;   // chapitre réussi : retour au menu
         }
         if (etat != Etat.Joueur && blocChrono != null && blocChrono.activeSelf) blocChrono.SetActive(false);
 
         // Colère : elle monte pendant la main ; au dernier palier, elle explose dès qu'elle peut
-        if (humeur != null)
+        if (humeur != null && AvecGomme)
         {
             humeur.Accumuler(EnMain);
             bool peutExploser = (etat == Etat.Joueur && !occupe) || etat == Etat.Croupier;
@@ -375,7 +387,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         if (session is GameSession) GameSession.RetenirFin(this, mainARegler || GommeOccupee);
         MettreAJourTic();
         // Tutoriel : la colère se voit sur son visage (dès qu'elle monte d'un palier)
-        if (humeur != null && humeur.Palier >= 1 && session.TailleGomme > 0f) TutoColere();
+        if (humeur != null && AvecGomme && humeur.Palier >= 1 && session.TailleGomme > 0f) TutoColere();
 
         MettreAJourPiles();
         MettreAJourAvantages();
@@ -388,7 +400,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     {
         if (aide == null) return;
         int cle = (int)etat | (GommeOccupee ? 1 << 5 : 0) | (Entrainement ? 1 << 6 : 0)
-                  | (etat == Etat.Joueur && PeutProvoquer ? 1 << 8 : 0);
+                  | (etat == Etat.Joueur && PeutProvoquer ? 1 << 8 : 0) | ((chapitre + 1) << 9);
         if (cle == cleAide) return;
         cleAide = cle;
         Ecrire(aide, LigneAide());
@@ -409,6 +421,9 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         LancerFlash(couleurFlashAchat);
         yield return new WaitForSeconds(dureeTitre);
         yield return RetirerResultat();
+
+        // Entraînement avec tutoriel : le menu des chapitres (BlackjackTutoriel.cs)
+        if (EnChapitres) { OuvrirMenuChapitres(); yield break; }
 
         bool premiereVisite = session.PremiereVisite(NomMachine);
         if (premiereVisite && blocCommandes != null && !Entrainement)
@@ -492,18 +507,19 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         TutoMise();   // 1re fois : les règles du blackjack, puis la mise
     }
 
-    bool PariPossible => gomme != null && session.TailleGomme > 0f;
+    bool PariPossible => AvecGomme && session.TailleGomme > 0f;
 
     void UpdateMise(Vector2Int pas)
     {
         // Haut / bas : un jeton glisse du solde vers la mise (ou revient)
+        if (pas.y != 0 && !AvecMise) { Refus(); pas.y = 0; }   // chapitre 1 : mise fixe
         if (pas.y > 0 && miseChoisie + valeurJeton <= miseMax) { miseChoisie += valeurJeton; JetonVole(SommetSolde, SommetMise, CouleurSolde); }
         else if (pas.y < 0 && miseChoisie > 0) { JetonVole(SommetMise, SommetSolde, pileMise != null ? pileMise.CouleurHaut : Color.white); miseChoisie -= valeurJeton; }
         else if (pas.x < 0 && Entrainement) { Recap(); return; }   // ◄ : revoir les règles (le ▼ reprend un jeton)
         miseChoisie = Mathf.Max(0, miseChoisie);
         memoMise = miseChoisie;
 
-        if (Input.GetButtonDown(boutonRester)) { Retour(); return; }
+        if (Input.GetButtonDown(boutonRester)) { if (chapitre >= 0) OuvrirMenuChapitres(); else Retour(); return; }
         if (Input.GetButtonDown(boutonCarte))
         {
             if (miseChoisie <= 0) { Refus(); return; }   // pas de mise : non de la tête
@@ -641,8 +657,9 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         pariSurTable = pariChoisi;
         aDouble = provoqueeCetteMain = bonusProvocationDonne = contreeCetteMain = subieCetteMain = false;
         DebuterMainGuidee();
+        mainsChapitre++;
         prochainTic = Time.time + Random.Range(intervalleTicMin, intervalleTicMax);
-        session.Chauffer(NomMachine);
+        if (AvecSpeciales) session.Chauffer(NomMachine);   // la chauffe n'arrive qu'au chapitre 4
         AfficherRappelPari();
         StartCoroutine(Distribuer());
     }
@@ -682,7 +699,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     // ---------- JOUEUR ----------
 
     float TempsDecision() => Entrainement ? entrainement.tempsDecision
-        : Mathf.Max(tempsDecisionMin, tempsDecisionBase - reductionParCranChaleur * session.Chaleur(NomMachine));
+        : Mathf.Max(tempsDecisionMin, tempsDecisionBase - reductionParCranChaleur * Chaleur);
 
     // Le chrono ne démarre qu'ici : toutes les cartes sont posées
     void DebutDecision()
@@ -696,11 +713,12 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     void UpdateJoueur(Vector2Int pas)
     {
         bool pause = occupe || GommeOccupee;    // chrono figé pendant une attaque (et les animations de spéciales)
-        AfficherChrono(pause);
+        if (AvecChrono) AfficherChrono(pause);
+        else if (blocChrono != null && blocChrono.activeSelf) blocChrono.SetActive(false);   // chapitres 1 à 3 : pas de chrono
         if (pause) return;                      // pendant une attaque, seule la pichenette (B3) compte
 
-        chronoRestant -= Time.deltaTime;
-        if (chronoRestant <= 0f)
+        if (AvecChrono) chronoRestant -= Time.deltaTime;
+        if (AvecChrono && chronoRestant <= 0f)
         {
             // Trop lent : main levée du croupier, buzz, le chrono tremble ; on reste
             Geste(Croupier.Geste.Stop);
@@ -760,8 +778,8 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
 
     // ---------- AVANTAGES PAYANTS ----------
 
-    bool VoirDispo => etat == Etat.Joueur && !occupe && !GommeOccupee && !apercuEnCours && paquet.Count > 0;
-    bool DoublerDispo => etat == Etat.Joueur && !occupe && !GommeOccupee && mainJoueur.Count == 2 && !aDouble;
+    bool VoirDispo => AvecMise && etat == Etat.Joueur && !occupe && !GommeOccupee && !apercuEnCours && paquet.Count > 0;
+    bool DoublerDispo => AvecMise && etat == Etat.Joueur && !occupe && !GommeOccupee && mainJoueur.Count == 2 && !aDouble;
 
     void VoirSuivante()
     {
@@ -769,6 +787,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         Acheter(avantageSuivante, CoutVoirSuivante(misePlacee));
         StartCoroutine(Apercu(paquet[paquet.Count - 1]));
         chronoTotal = chronoRestant = TempsDecision();   // le temps de digérer l'info
+        ProgresChapitre(Progres.Voir);
     }
 
     // Proportionnel à la mise (avant : 3 jetons quelle que soit la mise)
@@ -784,6 +803,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         misePlacee *= 2;
         miseSurTable = misePlacee;
         aDouble = true;
+        ProgresChapitre(Progres.Doubler);
         if (pileMise != null && pileMise.etiquette != null) StartCoroutine(Pulsation(pileMise.etiquette));   // "MISE 20 x2"
         StartCoroutine(TirerJoueur(true));
     }
@@ -878,18 +898,21 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     // sinon elle s'énerve un peu plus
     void ReactionGommeCarte(Carte c)
     {
+        if (!AvecGomme) return;   // chapitres 1 et 2 : pas de gomme
         if (humeur != null && humeur.Furieuse) { LancerAttaque(c, true); return; }
-        float chance = chanceGommeBase + 0.3f * Mathf.Clamp01(misePlacee / (float)Mathf.Max(1, miseMax)) + 0.07f * session.Chaleur(NomMachine)
+        float chance = chanceGommeBase + 0.3f * Mathf.Clamp01(misePlacee / (float)Mathf.Max(1, miseMax)) + 0.07f * Chaleur
                        + session.BonusChanceGomme + (humeur != null ? humeur.BonusChance : 0f);
         chance = Mathf.Min(chance, chanceGommeMax);   // bug B5 : plafond
         if (Entrainement) chance *= entrainement.facteurChanceAttaque;
+        // Chapitre de la gomme : elle attaque à la 1re carte, puis souvent (il faut la contrer pour finir)
+        if (chapitre == ChapGomme) chance = attaquesChapitre == 0 ? 1f : Mathf.Max(chance, 0.6f);
         if (Random.value < chance) LancerAttaque(c, false);
         else if (humeur != null) humeur.CarteTiree();
     }
 
     void LancerAttaque(Carte cibleJoueur, bool explosion)
     {
-        if (gomme == null || gomme.Occupee) return;
+        if (!AvecGomme || gomme.Occupee) return;
         // Rien à effacer qui ne sauverait pas le joueur d'un dépassement : elle n'attaque pas
         if (ChoisirCible(cibleJoueur) == null)
         {
@@ -903,9 +926,12 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         if (Entrainement)
         {
             facteur *= entrainement.facteurAlerteGomme;
-            // 1re attaque : elle se figera au moment de la pichenette, avec "B3 !" (une seule fois)
-            if (session.PremiereVisite("aide.attaque")) gomme.figerPourAide = true;
+            // 1re attaque : elle se figera au moment de la pichenette, avec "B3 !" (une fois au chapitre de la gomme,
+            // ou une fois par entraînement sans chapitres)
+            if (chapitre == ChapGomme ? attaquesChapitre == 0 && TutoPossible : chapitre < 0 && session.PremiereVisite("aide.attaque"))
+                gomme.figerPourAide = true;
         }
+        attaquesChapitre++;
         gomme.Attaquer(
             () =>
             {
@@ -916,6 +942,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             () =>
             {
                 contreeCetteMain = true;   // pari gagné, sauf si elle réussit une autre attaque
+                ProgresChapitre(Progres.Contre);
                 if (humeur != null) humeur.Monter();         // une pichenette l'énerve
                 if (explosion) reexplosionALaCarte = true;   // furieuse : elle réexplosera à la carte suivante
                 if (provoqueeCetteMain && !bonusProvocationDonne && bonusProvocation > 0)
@@ -1057,6 +1084,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     IEnumerator ResoudreSpeciale(Carte c)
     {
         TutoSpeciale(c.speciale);
+        if (c.speciale != Speciale.Aucune && specialesVues.Add(c.speciale)) ProgresChapitre(Progres.Speciale);
         switch (c.speciale)
         {
             case Speciale.Doree:
@@ -1108,6 +1136,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         cachee.cachee = false;
         yield return Retourner(cachee);
         AfficherTotaux();
+        TutoTourCroupier();
         yield return new WaitForSeconds(DelaiCroupier);
 
         bool bjJoueur = EstBlackjack(mainJoueur);
@@ -1119,8 +1148,8 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             yield return new WaitForSeconds(DureeGlisse + dureeRetournement);
             AfficherTotaux();
             yield return ResoudreSpeciale(c);      // carte gomme / miroir valent aussi côté croupier
-            if (humeur != null && humeur.Furieuse && !GommeOccupee) LancerAttaque(null, true);
-            else if (humeur != null) humeur.CarteTiree();
+            if (humeur != null && AvecGomme && humeur.Furieuse && !GommeOccupee) LancerAttaque(null, true);
+            else if (humeur != null && AvecGomme) humeur.CarteTiree();
             while (GommeOccupee) yield return null;
             yield return new WaitForSeconds(DelaiCroupier);
         }
@@ -1157,13 +1186,13 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             if (multiplicateurSurGainNet)
             {
                 // La mise revient telle quelle ; seul le gain net est multiplié (série, roue, carte dorée)
-                int net = session.GainAvecEffets((gainBrut - misePlacee) * session.Multiplicateur);
+                int net = session.GainAvecEffets((gainBrut - misePlacee) * Multiplicateur);
                 if (doree) net *= multiplicateurDoree;
                 gain = misePlacee + net;
             }
             else
             {
-                gain = session.GainAvecEffets(gainBrut * session.Multiplicateur);   // ancien calcul (mise comprise)
+                gain = session.GainAvecEffets(gainBrut * Multiplicateur);   // ancien calcul (mise comprise)
                 if (doree) gain *= multiplicateurDoree;
             }
             session.Encaisser(gain);
@@ -1219,12 +1248,21 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         mainARegler = false;   // main réglée : si le chrono est écoulé, la partie peut se terminer
 
         TutoFinDeMain(gainBrut, blackjack, saute);   // main guidée : pourquoi gagné / perdu ; puis série, dette...
+        if (gainBrut > misePlacee) ProgresChapitre(Progres.Victoire);
+        VerifierChapitre();   // objectif atteint : CHAPITRE TERMINÉ, puis retour au menu
 
         // On attend que le joueur appuie sur B1 (voir Update)
         if (retourAuCasinoApresTour) { yield return new WaitForSeconds(2f); if (session.EnCours) Retour(); }
     }
 
     void Rejouer()
+    {
+        NettoyerTable();
+        EntrerMise();
+    }
+
+    // Les cartes retournent dans la réserve, plus de résultat ni d'animation de total
+    void NettoyerTable()
     {
         foreach (Carte c in cartesSurTable) RendreCarte(c);
         cartesSurTable.Clear();
@@ -1239,7 +1277,6 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         MasquerResultat();
         if (rappelPari != null) rappelPari.gameObject.SetActive(false);
         AfficherTotaux();
-        EntrerMise();
     }
 
     // Mauvaise demande (pas de mise, gomme absente...) : non de la tête + buzz
@@ -1272,14 +1309,19 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         {
             case Etat.Titre: return "";
             case Etat.Commandes: return "B1 : jouer";
-            case Etat.Mise: return Entrainement ? "▲▼ jetons de mise   ·   B1 valider   ·   ◄ revoir les règles   ·   B2 retour à la salle"
-                                                : "▲▼ jetons de mise   ·   B1 valider   ·   B2 quitter";
+            case Etat.Chapitres: return "";
+            case Etat.Mise:
+                string b2 = chapitre >= 0 ? "B2 menu des chapitres" : Entrainement ? "B2 retour à la salle" : "B2 quitter";
+                if (!AvecMise) return $"B1 distribuer <color=#8C8C8C>(mise fixe : {miseChoisie})</color>   ·   ◄ revoir les règles   ·   {b2}";
+                return Entrainement ? $"▲▼ jetons de mise   ·   B1 valider   ·   ◄ revoir les règles   ·   {b2}"
+                                    : $"▲▼ jetons de mise   ·   B1 valider   ·   {b2}";
             case Etat.Pari: return $"◄► pari : tu la CONTRES pendant la main ? x{multiplicateurPari}   <color=#8C8C8C>elle efface = perdu · pas d'attaque = remboursé</color>   ·   B1 valider";
             case Etat.Joueur:
+                if (!AvecGomme) return AvecMise ? "B1 carte   ·   B2 rester   ·   joystick : avantages (à gauche)" : "B1 carte   ·   B2 rester";
                 string b3 = PeutProvoquer ? "B3 provoquer la gomme" : "<color=#8C8C8C>B3 (déjà provoquée)</color>";
                 return $"B1 carte   ·   B2 rester   ·   {b3}   ·   joystick : avantages (à gauche)";
             case Etat.Resultat: return "B1 : rejouer";
-            default: return "<color=#AAAAAA>B3 : pichenette si elle attaque</color>";
+            default: return AvecGomme ? "<color=#AAAAAA>B3 : pichenette si elle attaque</color>" : "";
         }
     }
 
@@ -1329,13 +1371,14 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             texteSolde.text = s.Entrainement ? $"{s.Jetons} jetons <size=60%>(fictifs)</size>" : $"{s.Jetons} jetons";
             texteSolde.color = s.Jetons < 0 ? new Color(1f, 0.25f, 0.25f) : new Color(0.95f, 0.80f, 0.30f);
         }
-        if (texteMultiplicateur != null && s.Multiplicateur != multAffiche)
+        int mult = s == session ? Multiplicateur : s.Multiplicateur;
+        if (texteMultiplicateur != null && mult != multAffiche)
         {
-            multAffiche = s.Multiplicateur;
-            texteMultiplicateur.text = $"x{s.Multiplicateur}";
-            texteMultiplicateur.color = s.Multiplicateur > 1 ? new Color(1f, 0.5f, 0f) : new Color(0.95f, 0.91f, 0.85f);
+            multAffiche = mult;
+            texteMultiplicateur.text = $"x{mult}";
+            texteMultiplicateur.color = mult > 1 ? new Color(1f, 0.5f, 0f) : new Color(0.95f, 0.91f, 0.85f);
         }
-        float chaleur = s.Chaleur(NomMachine);
+        float chaleur = s == session ? Chaleur : s.Chaleur(NomMachine);
         if (jaugeChauffe != null)
         {
             float k = Mathf.Clamp01(chaleur / Mathf.Max(1f, s.chauffeMax));
@@ -1460,7 +1503,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
 
     // ---------- Provocation ----------
 
-    bool PeutProvoquer => gomme != null && session.TailleGomme > 0f && Time.time >= prochaineProvocation
+    bool PeutProvoquer => AvecGomme && session.TailleGomme > 0f && Time.time >= prochaineProvocation
                           && !(uneProvocationParMain && provoqueeCetteMain);
 
     // Petite pichenette hors attaque : elle monte d'un palier. Contrer ensuite une attaque = bonus.
@@ -1524,10 +1567,12 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
             int k = Random.Range(0, i + 1);
             (paquet[i], paquet[k]) = (paquet[k], paquet[i]);
         }
+        ForcerSpecialeChapitre();   // chapitre 4 : une carte spéciale pas encore vue, dès la donne
     }
 
     Speciale TirerSpeciale()
     {
+        if (!AvecSpeciales) return Speciale.Aucune;   // chapitres 1 à 3 : cartes normales
         float r = Random.value;
         if (r < chanceDoree) return Speciale.Doree;
         if (r < chanceDoree + chanceCarteGomme) return Speciale.Gomme;
@@ -1739,6 +1784,7 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
     {
         Ecrire(totalJoueur, TexteTotal(mainJoueur, "TOI"));
         Ecrire(totalCroupier, TexteTotal(mainCroupier, "CROUPIER"));
+        AfficherCalculs();   // chapitres 1 et 2 : valeur de chaque carte et calcul du total
     }
 
     // Blackjack naturel : 2 cartes, aucune effacée, 21

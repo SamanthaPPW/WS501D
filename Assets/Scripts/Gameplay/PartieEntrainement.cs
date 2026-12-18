@@ -73,6 +73,19 @@ public class PartieEntrainement : Partie
     // Jetons fictifs épuisés : on remet la réserve de départ
     public void RechargerJetons() => Jetons = reglages.jetonsFictifs;
 
+    // Début d'un chapitre de tutoriel (Tutoriel.MenuChapitres) : jetons de départ, série à zéro, gomme neuve
+    // et calme, plus d'effet de la roue, machine froide. Les chapitres cochés et les visites sont gardés.
+    public void RepartirAZero(string machine)
+    {
+        Jetons = reglages.jetonsFictifs;
+        Serie = 0;
+        TailleGomme = 1f;
+        GenerationGomme = 0;
+        ColereGomme = 0;
+        SecondesEffet = 0f;
+        if (!string.IsNullOrEmpty(machine)) Refroidir(machine);
+    }
+
     void Update()
     {
         EcoulerEffet(Time.deltaTime);   // les effets de la roue durent aussi en secondes à l'entraînement

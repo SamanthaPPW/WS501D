@@ -5,10 +5,11 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 
-// Scène de la roue mixte (jetons et effets), dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
-// Appelé par le menu "Tools > Construire la scène Roulette" (BuildMiniJeuxScenes).
-// La roue elle-même (parts, anneau doré, pointeur) est créée par Roulette.cs au lancement ; ses cases et leurs tailles
+// Scène de la roulette hybride (rouge / noir / zéro vert + cases dorées de bonus), dans le style du blackjack
+// (lumière tamisée + spot, cadre doré, HUD 1920x1080). Appelé par le menu "Tools > Construire la scène Roulette" (BuildMiniJeuxScenes).
+// La roue elle-même (37 cases, anneau doré, pointeur) est créée par Roulette.cs au lancement ; ses cases et leurs tailles
 // sont dans l'Inspector de l'objet "Roulette" (une régénération remet les valeurs par défaut de Roulette.cs).
+// À droite de la roue : le tapis des paris (ROUGE, NOIR, VERT), dont le cadre du pari choisi s'allume.
 public static class BuildRouletteScene
 {
     const string cheminScene = "Assets/Scenes/Roulette.unity";
@@ -68,6 +69,9 @@ public static class BuildRouletteScene
         Cube("Tablette (bord)", new Vector3(-5.2f, -3.3f, -0.4f), new Vector3(2.4f, 0.12f, 1f), dore * 0.7f);
         Cube("Tablette", new Vector3(-5.2f, -3.23f, -0.4f), new Vector3(2.2f, 0.06f, 0.9f), bordeaux);
         r.pileMise = CreerPileMise(new Vector3(-5.2f, -3.2f, -0.4f));
+
+        // --- Le tapis des paris, à droite de la roue : ROUGE, NOIR, VERT (de haut en bas, comme Gauche / Droite) ---
+        CreerTapis(r, new Vector3(5.3f, 2.7f, -0.4f));
 
         // --- La gomme, posée à droite de la roue, avec sa bulle ---
         r.gomme = CreerGomme(new Vector3(4.6f, -1.6f, -0.6f));
@@ -200,6 +204,25 @@ public static class BuildRouletteScene
         p.etiquette.fontSizeMax = 4f;
         p.etiquette.fontStyle = FontStyles.Bold;
         return p;
+    }
+
+    // Trois cases de pari : un cadre (repeint par Roulette.cs : doré quand le pari est choisi), le fond de sa couleur, le nom et le gain
+    static void CreerTapis(Roulette r, Vector3 haut)
+    {
+        Color[] fonds = { new Color(0.72f, 0.04f, 0.06f), new Color(0.05f, 0.05f, 0.06f), new Color(0.02f, 0.55f, 0.2f) };
+        string[] noms = { "Rouge", "Noir", "Vert" };
+        r.cadresPari = new Renderer[3];
+        r.textesPari = new TMP_Text[3];
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 p = haut + new Vector3(0f, -1.05f * i, 0f);
+            r.cadresPari[i] = Cube("Cadre pari " + noms[i], p + new Vector3(0f, 0f, 0.05f), new Vector3(2.3f, 0.9f, 0.1f), new Color(0.25f, 0.2f, 0.12f)).GetComponent<Renderer>();
+            Cube("Pari " + noms[i], p, new Vector3(2.05f, 0.7f, 0.1f), fonds[i]);
+            TextMeshPro t = Texte("Texte pari " + noms[i], p + new Vector3(0f, 0f, -0.07f), new Vector2(1.9f, 0.65f), noms[i].ToUpper(), creme);
+            t.fontStyle = FontStyles.Bold;
+            t.fontSizeMax = 4f;
+            r.textesPari[i] = t;
+        }
     }
 
     static Gomme CreerGomme(Vector3 position)

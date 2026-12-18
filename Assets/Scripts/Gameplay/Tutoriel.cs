@@ -52,6 +52,35 @@ using UnityEngine.UI;
 //   Tutoriel.PlacerBandeau(ancre, position)  : déplace le bandeau "ENTRAÎNEMENT" s'il cache le HUD du mini-jeu
 //                                              (ancre en 0..1 sur l'écran, position en pixels de 1920x1080).
 //
+// ---- 4. Tutoriel en CHAPITRES au choix (blackjack ; prévu pour la machine à sous et la roue) ---------------
+//
+//   Un mini-jeu découpe son tutoriel en chapitres. Chacun n'active QUE ses mécaniques (et celles des chapitres
+//   d'avant), explique ce qui est nouveau, et se termine sur un petit objectif. Le menu est commun :
+//
+//   static readonly Chapitre[] chapitres =
+//   {
+//       new Chapitre("LES ROULEAUX", "Le levier, les symboles, les gains.", "Gagne 2 fois"),
+//       new Chapitre("LA GOMME", "Elle efface un symbole : contre-la avec B3.", "Contre la gomme une fois"),
+//       new Chapitre("PARTIE LIBRE", "Tout est activé, sans explications."),   // sans objectif : jamais coché
+//   };
+//
+//   if (Tutoriel.ChapitresPossibles)                           // entraînement, tutoriels non coupés
+//       Tutoriel.MenuChapitres("slot", "MACHINE À SOUS", chapitres, LancerChapitre, RetourSalle);
+//
+//   - Le menu : joystick ▲▼ pour choisir, B1 pour lancer, B2 pour revenir (callback "retour", ex. charger la salle).
+//     Les entrées du jeu sont bloquées tant qu'il est ouvert (AttractMode.EntreesBloquees), le jeu n'est pas figé :
+//     mettre le mini-jeu dans un état d'attente qui ne fait rien.
+//   - B1 : les étapes déjà vues du jeu (clés "slot.xxx" de Tutoriel.Etape) sont OUBLIÉES, pour que le chapitre
+//     les remontre s'il est rejoué ; un écran "CHAPITRE n" (titre + objectif) s'ouvre, puis LancerChapitre(index)
+//     est appelé. Au mini-jeu de remettre sa partie à zéro (PartieEntrainement.RepartirAZero) et de n'activer
+//     que les mécaniques du chapitre ; ses Tutoriel.Etape ne doivent se déclencher que dans le bon chapitre.
+//   - Tutoriel.Objectif("Gagne 2 fois : 1 / 2") : petit cadre d'objectif affiché pendant le chapitre (null = masqué).
+//     Tutoriel.PlacerObjectif(ancre, position, taille) s'il cache le HUD du mini-jeu.
+//   - Objectif atteint : Tutoriel.TerminerChapitre("slot", index, chapitres[index]) coche le chapitre (pour toute
+//     la session d'entraînement) et affiche "CHAPITRE TERMINÉ" ; puis "yield return Tutoriel.Attendre();" et
+//     rouvrir le menu (MenuChapitres) : la sélection passe au premier chapitre pas encore terminé.
+//   - Tutoriel.ChapitreFait("slot", index) : le chapitre est-il coché ?
+//
 // L'affichage est construit au premier appel, dans la scène courante (aucune référence à remplir).
 public class Tutoriel : MonoBehaviour
 {
@@ -59,11 +88,15 @@ public class Tutoriel : MonoBehaviour
 
     public static bool EnEntrainement => PartieEntrainement.Instance != null;
     public static Partie PartieEnCours => Partie.Active;
+    // Entraînement avec les tutoriels activés (CasinoCamera > Réglages entraînement) : chapitres possibles
+    public static bool ChapitresPossibles => PartieEntrainement.Instance != null && PartieEntrainement.Instance.reglages.tutoriels;
 
     // Une étape est affichée (le jeu est figé)
     public static bool Ouvert => instance != null && instance.courante != null;
-    // Le jeu doit ignorer ses entrées : étape affichée, ou B1 qui l'a fermée pas encore relâché
-    public static bool BloqueEntrees => instance != null && (instance.courante != null || instance.attendRelache);
+    // Le menu des chapitres est affiché
+    public static bool MenuOuvert => instance != null && instance.menu != null;
+    // Le jeu doit ignorer ses entrées : étape ou menu affiché, ou B1 qui l'a fermé pas encore relâché
+    public static bool BloqueEntrees => instance != null && (instance.courante != null || instance.menu != null || instance.attendRelache);
 
     public static bool Etape(string cle, string titre, string texte, params Picto[] pictos)
     {
@@ -97,9 +130,65 @@ public class Tutoriel : MonoBehaviour
 
     public static void PlacerBandeau(Vector2 ancre, Vector2 position) => AmbianceEntrainement.PlacerBandeau(ancre, position);
 
+    // ---------- Chapitres (section 4 de l'en-tête) ----------
+
+    static string CleChapitre(string jeu, int i) => $"chapitre.{jeu}.{i}";
+
+    public static bool ChapitreFait(string jeu, int i) => PartieEntrainement.Instance != null && PartieEntrainement.Instance.DejaVisite(CleChapitre(jeu, i));
+
+    public static void MenuChapitres(string jeu, string titreJeu, Chapitre[] chapitres, System.Action<int> lancer, System.Action retour)
+    {
+        if (PartieEntrainement.Instance == null || chapitres == null || chapitres.Length == 0) return;
+        Tutoriel t = Obtenir();
+        // Sélection : le premier chapitre (à objectif) pas encore terminé ; tous faits : le dernier
+        int sel = chapitres.Length - 1;
+        for (int i = 0; i < chapitres.Length; i++)
+            if (chapitres[i].AObjectif && !ChapitreFait(jeu, i)) { sel = i; break; }
+        t.OuvrirMenu(new Menu { jeu = jeu, titreJeu = titreJeu, chapitres = chapitres, lancer = lancer, retour = retour, sel = sel });
+    }
+
+    // Objectif atteint : le chapitre est coché pour la session d'entraînement, écran "CHAPITRE TERMINÉ"
+    public static void TerminerChapitre(string jeu, int i, Chapitre c)
+    {
+        PartieEntrainement p = PartieEntrainement.Instance;
+        if (p == null) return;
+        p.PremiereVisite(CleChapitre(jeu, i));
+        Objectif(null);
+        Sons.Jouer(Son.Fanfare);
+        Revoir("CHAPITRE TERMINÉ !",
+               $"<b>{i + 1}. {c?.titre}</b>\n<size=85%>B1 : retour au menu des chapitres.</size>",
+               Picto.Coche, Picto.Texte("BRAVO", new Color(0.49f, 1f, 0.6f)));
+    }
+
+    // Petit cadre d'objectif (pendant un chapitre) ; null ou vide = masqué
+    public static void Objectif(string texte)
+    {
+        if (string.IsNullOrEmpty(texte)) { if (instance != null) instance.blocObjectif.SetActive(false); return; }
+        Tutoriel t = Obtenir();
+        t.txtObjectif.text = texte;
+        t.blocObjectif.SetActive(t.menu == null);
+    }
+
+    // Déplace le cadre d'objectif (ancre en 0..1 sur l'écran, position et taille en pixels de 1920x1080)
+    public static void PlacerObjectif(Vector2 ancre, Vector2 position, Vector2 taille)
+    {
+        Tutoriel t = Obtenir();
+        RectTransform rt = t.blocObjectif.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = ancre;
+        rt.anchoredPosition = position;
+        rt.sizeDelta = taille;
+        for (int i = 0; i < rt.childCount; i++)
+        {
+            RectTransform c = (RectTransform)rt.GetChild(i);
+            c.sizeDelta = taille - (c.name == "Fond" ? new Vector2(10f, 10f) : c.name == "Texte" ? new Vector2(30f, 20f) : Vector2.zero);
+        }
+    }
+
     // ---------- Réglages d'affichage (l'objet est créé en jeu : valeurs par défaut) ----------
 
     public string bouton = "P1_B1";
+    public string boutonRetour = "P1_B2";
+    public string axeVertical = "P1_Vertical";
     public float delaiAvantB1 = 0.45f;       // évite de fermer l'étape avec un appui déjà en cours
     public int ordreCanvas = 800;            // sous l'attract mode (900), au-dessus du jeu
     public Color couleurCadre = new Color(0.37f, 0.89f, 1f);
@@ -107,17 +196,32 @@ public class Tutoriel : MonoBehaviour
     public Color couleurTitre = new Color(0.95f, 0.80f, 0.30f);
     public Color couleurTexte = new Color(0.95f, 0.91f, 0.85f);
 
+    public Color couleurSelection = new Color(0.37f, 0.89f, 1f);
+    public Color couleurLigne = new Color(0.12f, 0.15f, 0.22f);
+
     class Donnees { public string titre, texte; public Picto[] pictos; }
+    class Menu
+    {
+        public string jeu, titreJeu;
+        public Chapitre[] chapitres;
+        public System.Action<int> lancer;
+        public System.Action retour;
+        public int sel;
+        public float ouvertA;
+    }
 
     static Tutoriel instance;
     readonly Queue<Donnees> file = new Queue<Donnees>();
     Donnees courante;
-    bool attendRelache, fige;
+    Menu menu;
+    bool attendRelache, fige, joystickRelache = true;
     float ouverteA, echelleAvant = 1f;
 
-    GameObject racine, voile, panneau, blocMessage;
-    TextMeshProUGUI txtTitre, txtTexte, txtMessage;
-    RectTransform rangee, rtB1;
+    GameObject racine, voile, panneau, blocMessage, blocObjectif, panneauMenu;
+    TextMeshProUGUI txtTitre, txtTexte, txtMessage, txtObjectif, txtMenuTitre, txtMenuResume;
+    RectTransform rangee, rtB1, listeMenu;
+    readonly List<Image> fondsLignes = new List<Image>();
+    readonly List<TextMeshProUGUI> textesLignes = new List<TextMeshProUGUI>();
     Coroutine routineMessage;
 
     static Tutoriel Obtenir()
@@ -144,6 +248,7 @@ public class Tutoriel : MonoBehaviour
         if (courante == null)
         {
             if (file.Count > 0) { Ouvrir(file.Dequeue()); return; }
+            if (menu != null) { UpdateMenu(t); return; }
             if (attendRelache && !Input.GetButton(bouton)) attendRelache = false;
             return;
         }
@@ -193,6 +298,121 @@ public class Tutoriel : MonoBehaviour
         if (fige) { Time.timeScale = echelleAvant > 0f ? echelleAvant : 1f; fige = false; }
     }
 
+    // ---------- Menu des chapitres ----------
+
+    void OuvrirMenu(Menu m)
+    {
+        menu = m;
+        m.ouvertA = Time.unscaledTime;
+        joystickRelache = false;   // le joystick déjà poussé à l'ouverture ne compte pas
+        blocObjectif.SetActive(false);
+        ConstruireMenu(m);
+        racine.SetActive(true);
+        voile.SetActive(true);
+        panneauMenu.SetActive(true);
+        RafraichirMenu();
+        Sons.Jouer(Son.Claque);
+    }
+
+    void FermerMenu()
+    {
+        menu = null;
+        panneauMenu.SetActive(false);
+        if (courante == null) voile.SetActive(false);
+    }
+
+    void UpdateMenu(float t)
+    {
+        if (AttractMode.DemoAffichee) return;   // la démonstration passe par-dessus
+        float y = Input.GetAxisRaw(axeVertical);
+        if (Mathf.Abs(y) < 0.5f) joystickRelache = true;
+        else if (joystickRelache)
+        {
+            joystickRelache = false;
+            int n = menu.chapitres.Length;
+            menu.sel = (menu.sel + (y > 0f ? -1 : 1) + n) % n;   // ▲ : chapitre du dessus
+            Sons.Jouer(Son.Clac);
+            RafraichirMenu();
+        }
+        // Pulsation du chapitre choisi
+        if (menu.sel < fondsLignes.Count)
+            fondsLignes[menu.sel].transform.parent.localScale = Vector3.one * (1f + 0.025f * Mathf.Sin(t * 5f));
+
+        if (t - menu.ouvertA < delaiAvantB1) return;   // le B1 / B2 qui a ouvert le menu ne compte pas
+        if (Input.GetButtonDown(bouton))
+        {
+            Menu m = menu;
+            FermerMenu();
+            attendRelache = true;   // le B1 qui lance n'arrive pas au jeu
+            Sons.Jouer(Son.Claque);
+            // Le chapitre remontre ses explications, même déjà vues
+            PartieEntrainement.Instance?.OublierVisites("tuto." + m.jeu + ".");
+            Chapitre c = m.chapitres[m.sel];
+            Revoir($"CHAPITRE {m.sel + 1}", c.AObjectif ? $"<b>{c.titre}</b>\n<color=#F2CC4E>Objectif : {c.objectif}</color>" : $"<b>{c.titre}</b>\n{c.resume}",
+                   Picto.Texte((m.sel + 1).ToString(), couleurTitre));
+            m.lancer?.Invoke(m.sel);
+        }
+        else if (Input.GetButtonDown(boutonRetour))
+        {
+            Menu m = menu;
+            FermerMenu();
+            Sons.Jouer(Son.Clac);
+            m.retour?.Invoke();
+        }
+    }
+
+    void RafraichirMenu()
+    {
+        for (int i = 0; i < fondsLignes.Count; i++)
+        {
+            bool choisi = i == menu.sel;
+            fondsLignes[i].color = choisi ? couleurSelection : couleurLigne;
+            textesLignes[i].color = choisi ? new Color(0.05f, 0.07f, 0.12f) : couleurTexte;
+            fondsLignes[i].transform.parent.localScale = Vector3.one;
+        }
+        Chapitre c = menu.chapitres[menu.sel];
+        txtMenuResume.text = c.resume + (c.AObjectif ? $"\n<color=#F2CC4E>Objectif : {c.objectif}</color>" : "");
+    }
+
+    // Reconstruit les lignes (le nombre de chapitres dépend du jeu)
+    void ConstruireMenu(Menu m)
+    {
+        for (int i = listeMenu.childCount - 1; i >= 0; i--) Destroy(listeMenu.GetChild(i).gameObject);
+        fondsLignes.Clear();
+        textesLignes.Clear();
+        int n = m.chapitres.Length;
+        const float pas = 100f;
+        float hListe = n * pas;
+        RectTransform p = (RectTransform)panneauMenu.transform;
+        p.sizeDelta = new Vector2(1240f, hListe + 420f);
+        for (int i = 0; i < p.childCount; i++)
+            if (p.GetChild(i).name == "Cadre" || p.GetChild(i).name == "Fond")
+                ((RectTransform)p.GetChild(i)).sizeDelta = p.sizeDelta - (p.GetChild(i).name == "Fond" ? new Vector2(12f, 12f) : Vector2.zero);
+        float haut = p.sizeDelta.y / 2f;
+        txtMenuTitre.rectTransform.anchoredPosition = new Vector2(0f, haut - 75f);
+        txtMenuTitre.text = $"{m.titreJeu} : CHOISIS UN CHAPITRE";
+        listeMenu.anchoredPosition = new Vector2(0f, haut - 150f - hListe / 2f);
+        listeMenu.sizeDelta = new Vector2(1120f, hListe);
+        txtMenuResume.rectTransform.anchoredPosition = new Vector2(0f, -haut + 150f);
+        ((RectTransform)p.Find("Commandes")).anchoredPosition = new Vector2(0f, -haut + 50f);
+
+        for (int i = 0; i < n; i++)
+        {
+            Chapitre c = m.chapitres[i];
+            RectTransform l = Ui.Groupe("Chapitre " + (i + 1), listeMenu, new Vector2(0f, hListe / 2f - pas / 2f - i * pas), new Vector2(1100f, pas - 12f));
+            fondsLignes.Add(Ui.Forme("Fond", l, Vector2.zero, l.sizeDelta, couleurLigne, Ui.Arrondi));
+            // Case à cocher (les chapitres sans objectif n'en ont pas)
+            if (c.AObjectif)
+            {
+                RectTransform caseG = Ui.Groupe("Case", l, new Vector2(-490f, 0f), new Vector2(64f, 64f));
+                Picto.DessinerCoche(caseG, 64f, ChapitreFait(m.jeu, i));
+            }
+            TextMeshProUGUI t = Ui.Texte("Titre", l, new Vector2(40f, 0f), new Vector2(940f, pas - 24f), $"{i + 1}.  {c.titre}", 46f, couleurTexte);
+            t.alignment = TextAlignmentOptions.Left;
+            textesLignes.Add(t);
+        }
+    }
+
     void AfficherMessage(string texte, float duree)
     {
         if (routineMessage != null) StopCoroutine(routineMessage);
@@ -227,6 +447,16 @@ public class Tutoriel : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         Transform r = racine.transform;
 
+        // Cadre d'objectif d'un chapitre (sous le voile : il s'assombrit avec le jeu pendant une étape)
+        RectTransform o = Ui.Groupe("Objectif", r, Vector2.zero, new Vector2(700f, 110f));
+        blocObjectif = o.gameObject;
+        Ui.Forme("Cadre", o, Vector2.zero, o.sizeDelta, couleurTitre, Ui.Arrondi);
+        Ui.Forme("Fond", o, Vector2.zero, o.sizeDelta - new Vector2(10f, 10f), couleurFond, Ui.Arrondi);
+        txtObjectif = Ui.Texte("Texte", o, Vector2.zero, o.sizeDelta - new Vector2(30f, 20f), "", 34f, couleurTexte);
+        txtObjectif.fontStyle = FontStyles.Normal;
+        o.anchorMin = o.anchorMax = o.pivot = new Vector2(0.5f, 1f);   // par défaut : en haut, au centre
+        o.anchoredPosition = new Vector2(0f, -90f);
+
         // Voile léger : on voit le jeu figé derrière
         voile = Ui.Plein("Voile", r, new Color(0f, 0f, 0f, 0.45f)).gameObject;
 
@@ -253,9 +483,24 @@ public class Tutoriel : MonoBehaviour
         Ui.Forme("Fond", m, Vector2.zero, m.sizeDelta - new Vector2(10f, 10f), new Color(0.08f, 0.03f, 0.04f, 0.96f), Ui.Arrondi);
         txtMessage = Ui.Texte("Texte", m, Vector2.zero, m.sizeDelta - new Vector2(40f, 20f), "", 50f, Color.white);
 
+        // Menu des chapitres (lignes construites à l'ouverture, selon le jeu)
+        RectTransform mp = Ui.Groupe("Menu chapitres", r, Vector2.zero, new Vector2(1240f, 920f));
+        panneauMenu = mp.gameObject;
+        Ui.Forme("Cadre", mp, Vector2.zero, mp.sizeDelta, couleurCadre, Ui.Arrondi);
+        Ui.Forme("Fond", mp, Vector2.zero, mp.sizeDelta - new Vector2(12f, 12f), couleurFond, Ui.Arrondi);
+        txtMenuTitre = Ui.Texte("Titre", mp, Vector2.zero, new Vector2(1160f, 90f), "", 64f, couleurTitre);
+        listeMenu = Ui.Groupe("Chapitres", mp, Vector2.zero, new Vector2(1120f, 500f));
+        txtMenuResume = Ui.Texte("Résumé", mp, Vector2.zero, new Vector2(1120f, 110f), "", 38f, couleurTexte);
+        txtMenuResume.fontStyle = FontStyles.Normal;
+        TextMeshProUGUI cmd = Ui.Texte("Commandes", mp, Vector2.zero, new Vector2(1160f, 60f),
+            "<color=#5FE3FF>▲▼</color> choisir     ·     <color=#33C04D>B1</color> lancer     ·     <color=#D93333>B2</color> retour à la salle", 36f, couleurTexte);
+        cmd.fontStyle = FontStyles.Normal;
+
         voile.SetActive(false);
         panneau.SetActive(false);
         blocMessage.SetActive(false);
+        blocObjectif.SetActive(false);
+        panneauMenu.SetActive(false);
     }
 
     static void Dessiner(Picto p, RectTransform parent)
@@ -268,7 +513,7 @@ public class Tutoriel : MonoBehaviour
 // Un pictogramme d'étape de tutoriel (formes simples, comme les icônes des commandes du blackjack)
 public struct Picto
 {
-    public enum Sorte { Bouton, Joystick, Carte, Gomme, Jetons, Chrono, Chauffe, Texte }
+    public enum Sorte { Bouton, Joystick, Carte, Gomme, Jetons, Chrono, Chauffe, Texte, Coche }
     public Sorte sorte;
     public string texte;
     public Color fond, encre;
@@ -291,6 +536,7 @@ public struct Picto
     public static Picto Texte(string t) => new Picto { sorte = Sorte.Texte, texte = t, encre = creme };
     public static Picto Texte(string t, Color c) => new Picto { sorte = Sorte.Texte, texte = t, encre = c };
     public static Picto Fleche => Texte("→", cyan);
+    public static Picto Coche => new Picto { sorte = Sorte.Coche };   // case cochée verte (chapitre terminé)
 
     public float Largeur
     {
@@ -344,10 +590,23 @@ public struct Picto
                              Color.Lerp(new Color(0.4f, 0.85f, 0.4f), new Color(1f, 0.15f, 0.1f), i / 4f), null);
                 Ui.Forme("Flamme", g, new Vector2(100f, 40f), new Vector2(26f, 34f), new Color(1f, 0.55f, 0.1f), null, 45f);
                 break;
+            case Sorte.Coche: DessinerCoche(g, 130f, true); break;
             default:
                 Ui.Texte("Texte", g, Vector2.zero, new Vector2(Largeur, 150f), texte, 96f, encre);
                 break;
         }
+    }
+
+    // Case à cocher dessinée (pas de glyphe : la police n'a pas forcément "✓")
+    public static void DessinerCoche(RectTransform g, float d, bool cochee)
+    {
+        Color vert = new Color(0.30f, 0.85f, 0.42f);
+        Ui.Forme("Bord", g, Vector2.zero, Vector2.one * d, cochee ? vert : new Color(0.45f, 0.48f, 0.55f), Ui.Arrondi);
+        Ui.Forme("Dedans", g, Vector2.zero, Vector2.one * d * 0.8f, cochee ? vert : new Color(0.05f, 0.07f, 0.12f), Ui.Arrondi);
+        if (!cochee) return;
+        Color encre = new Color(0.05f, 0.12f, 0.06f);
+        Ui.Forme("Petit trait", g, new Vector2(-d * 0.17f, -d * 0.04f), new Vector2(d * 0.3f, d * 0.12f), encre, null, -45f);
+        Ui.Forme("Grand trait", g, new Vector2(d * 0.12f, d * 0.03f), new Vector2(d * 0.55f, d * 0.12f), encre, null, 45f);
     }
 
     public static void DessinerBouton(RectTransform g, int n, float d)
@@ -429,4 +688,21 @@ public static class Ui
         t.raycastTarget = false;
         return t;
     }
+}
+
+// Un chapitre du tutoriel d'un mini-jeu (voir Tutoriel.MenuChapitres, section 4 de l'en-tête de Tutoriel)
+public class Chapitre
+{
+    public string titre;      // "LE BLACKJACK CLASSIQUE" : la ligne du menu
+    public string resume;     // une phrase sous la liste quand le chapitre est choisi
+    public string objectif;   // "Gagne 2 mains" ; vide = pas d'objectif (partie libre : jamais coché)
+
+    public Chapitre(string titre, string resume, string objectif = null)
+    {
+        this.titre = titre;
+        this.resume = resume;
+        this.objectif = objectif;
+    }
+
+    public bool AObjectif => !string.IsNullOrEmpty(objectif);
 }

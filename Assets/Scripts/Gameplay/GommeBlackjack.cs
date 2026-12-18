@@ -222,7 +222,7 @@ public class GommeBlackjack : MonoBehaviour
         transform.localPosition = positionRepos;
     }
 
-    void AppliquerTaille() => transform.localScale = echelleBase * TailleActuelle;
+    public void AppliquerTaille() => transform.localScale = echelleBase * TailleActuelle;
 
     // Sans partie (écran titre du blackjack, avant le choix) : elle est là, neuve
     static float TailleActuelle => Partie.Active != null ? Partie.Active.TailleGomme : 1f;

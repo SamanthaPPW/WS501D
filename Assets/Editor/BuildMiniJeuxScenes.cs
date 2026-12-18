@@ -88,7 +88,8 @@ public static class BuildMiniJeuxScenes
         b.pileMise = CreerPile("Pile mise", new Vector3(-1.3f, -3.3f, -0.25f), 5, 15, 3, true);
 
         // --- La gomme debout dans la marge droite, au bord de la table (muette : pas de bulle) ---
-        b.gomme = CreerGommePersonnage(out HumeurGomme humeur);
+        // Son décor (halo, ombre) est caché avec elle dans les chapitres du tutoriel sans gomme (BlackjackTutoriel.cs)
+        b.gomme = CreerGommePersonnage(out HumeurGomme humeur, out b.decorGomme);
         b.humeur = humeur;
 
         // --- Interface 1920x1080 ---
@@ -141,7 +142,7 @@ public static class BuildMiniJeuxScenes
     // rire quand elle efface, grimace quand on la contre. Elle est muette : aucune bulle, que des sons.
     // AncrageEcran la place selon le format d'écran.
     // Sprites des créas : remplir GommeBlackjack.sprite + les 4 poses, puis désactiver le MeshRenderer du cube et "Visage".
-    static GommeBlackjack CreerGommePersonnage(out HumeurGomme humeur)
+    static GommeBlackjack CreerGommePersonnage(out HumeurGomme humeur, out GameObject[] decor)
     {
         Color blanc = new Color(0.97f, 0.97f, 0.95f), sombre = new Color(0.12f, 0.05f, 0.06f);
 
@@ -184,6 +185,7 @@ public static class BuildMiniJeuxScenes
         Ancrer(halo.transform, new Vector2(0.915f, 0.27f), 8.3f);   // juste devant le bord de la table, derrière elle
         HaloDoux ombre = Ombre("Ombre gomme", null, Vector3.zero, new Vector2(1.3f, 2.2f));
         Ancrer(ombre.transform, new Vector2(0.885f, 0.2f), 8.3f);
+        decor = new[] { halo.gameObject, ombre.gameObject };
         return g;
     }
 
