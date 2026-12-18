@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 
 // La façade de la créa (Assets/Art/Decors/facade), qui est l'écran du hub. Posée par HabillageArt.
-//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER, PIRES) ; ses flèches réagissent
+//   - Panneau orange de gauche : le choix en cours (MEILLEURS, JOUER) ; ses flèches réagissent
 //     au joystick et s'éteignent en bout de liste.
 //   - Panneau orange en bas à droite : l'action du bouton B1.
 //   - Auvent : le titre CASI-NO! qui pulse et ses ampoules.
@@ -62,7 +62,7 @@ public class FacadeHub : MonoBehaviour
         if (go != null) f.sol = go.GetComponent<Renderer>();
         if (f.sol != null) Palette.Peindre(f.sol, new Color(0.07f, 0.06f, 0.10f));
         // Les classements, décalés vers la droite : ils cachaient une flèche du sélecteur
-        foreach (string nom in new[] { "Meilleurs", "Texte Meilleurs", "Liste Meilleurs", "Pires", "Texte Pires", "Liste Pires" })
+        foreach (string nom in new[] { "Meilleurs", "Texte Meilleurs", "Liste Meilleurs" })
         {
             GameObject c = GameObject.Find("/Hub/" + nom);
             if (c != null) c.transform.position += c.transform.right * 0.3f;
@@ -185,8 +185,8 @@ public class FacadeHub : MonoBehaviour
         foreach (SpriteRenderer l in lueurs) l.color = Avec(Rose, (0.10f + 0.10f * pouls) * alpha);
     }
 
-    static readonly string[] noms = { "MEILLEURS", "JOUER", "PIRES" };
-    static readonly string[] details = { "le classement des champions", "à toi de jouer !", "les plus endettés" };
+    static readonly string[] noms = { "MEILLEURS", "JOUER" };
+    static readonly string[] details = { "le classement des champions", "à toi de jouer !" };
 
     void AfficherChoix()
     {

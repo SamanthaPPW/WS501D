@@ -22,8 +22,8 @@ public class SalleVivante : MonoBehaviour
         foreach (string n in new[] { "Mur fond", "Mur gauche", "Mur droit", "Mur avant gauche", "Mur avant droit", "Dessus porte" }) Peindre(salle, n, mur);
         Peindre(salle, "Sol", new Color(0.16f, 0.04f, 0.08f));
         Peindre(salle, "Plafond", new Color(0.06f, 0.03f, 0.07f));
-        // Panneaux des classements : crème, sans éclairage (l'un était brûlé par le soleil, l'autre dans l'ombre)
-        foreach (string n in new[] { "Meilleurs", "Pires" })
+        // Panneau du classement : crème, sans éclairage (il était brûlé par le soleil)
+        foreach (string n in new[] { "Meilleurs" })
         {
             GameObject c = GameObject.Find("/Hub/" + n);
             if (c == null) continue;

@@ -2,14 +2,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // Caméra du casino.
-// Dehors (le hub) : 3 cubes "Meilleurs", "Jouer", "Pires", gauche/droite pour passer de l'un à l'autre.
+// Dehors (le hub) : 2 cubes "Meilleurs" et "Jouer", gauche/droite pour passer de l'un à l'autre.
 //   JOUER : entre dans la salle ; le 1er mini-jeu lancé démarre la partie chronométrée (GameSession).
 // Dedans (la salle) : 3 machines, gauche/droite pour changer, valider pour lancer le jeu, B2 pour ressortir.
 // Entre les deux, la caméra fait un trajet en passant par la "Vue Porte".
 // À mettre sur la Main Camera de la scène Casino.
 public class CasinoCamera : MonoBehaviour
 {
-    [Header("Hub (de gauche à droite : Meilleurs, Jouer, Pires)")]
+    [Header("Hub (de gauche à droite : Meilleurs, Jouer)")]
     public Transform[] vuesHub;
     public int indexJouer = 1;          // la vue de départ, celle du cube "Jouer"
 

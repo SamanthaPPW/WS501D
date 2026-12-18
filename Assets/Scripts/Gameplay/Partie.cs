@@ -38,7 +38,7 @@ public abstract class Partie : MonoBehaviour
     public int ElementsEffaces { get; private set; }
     public int SerieMax { get; private set; }
     public int MeilleurGain { get; private set; }
-    public int PirePerte { get; private set; }
+    public int PlusGrossePerte { get; private set; }
     int jetonsAvantTour;
     bool tourOuvert;
 
@@ -49,7 +49,7 @@ public abstract class Partie : MonoBehaviour
         tourOuvert = false;
         int net = Jetons - jetonsAvantTour;
         MeilleurGain = Mathf.Max(MeilleurGain, net);
-        PirePerte = Mathf.Max(PirePerte, -net);
+        PlusGrossePerte = Mathf.Max(PlusGrossePerte, -net);
     }
 
     // Des jetons gagnés ou perdus hors d'un tour de jeu (ex. score effacé) : pas comptés dans le tour

@@ -12,8 +12,8 @@ Par Sam, Tristan et Ethan (2026). Fait avec Unity **6000.3.25f1**, build WebGL, 
 - **La roue** : mise, puis arrête-la sur une case de jetons (x2, x3, jackpot x10) ou sur un bonus, qui dure 20 secondes sur toutes les machines.
 - **Blackjack** : approche 21 sans dépasser, pendant que la gomme surveille tes cartes.
 
-Pas assez de jetons ? On joue à crédit, et le solde devient négatif : il y a un classement des meilleurs, et un des pires.
-Le mode **Entraînement** explique les règles pas à pas, sans limite de temps.
+Pas assez de jetons ? On joue à crédit, et le solde devient négatif (une partie endettée n'entre pas au classement des meilleurs).
+À la première arrivée sur chaque jeu, un court tutoriel (la bande « TUTO ») explique les règles ; le chrono est en pause pendant ce temps.
 
 ## Commandes
 

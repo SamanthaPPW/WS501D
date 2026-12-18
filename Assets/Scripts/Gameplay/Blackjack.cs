@@ -1013,14 +1013,14 @@ public partial class Blackjack : MonoBehaviour   // tutoriel de l'entraînement 
         if (pourCroupier != null && Total(mainCroupier) > 21 && TotalSans(mainCroupier, pourCroupier) <= 21) return pourCroupier;
 
         // Joueur : la carte dont la disparition fait le plus baisser son total
-        Carte pire = null;
+        Carte cible = null;
         int baisseMax = int.MinValue, avant = Total(mainJoueur);
         foreach (Carte c in joueur)
         {
             int baisse = avant - TotalSans(mainJoueur, c);
-            if (baisse > baisseMax) { baisseMax = baisse; pire = c; }
+            if (baisse > baisseMax) { baisseMax = baisse; cible = c; }
         }
-        return pire;
+        return cible;
     }
 
     // Croupier : le meilleur total qui lui reste (21 ou moins, le plus haut ; s'il saute quoi qu'il arrive, le plus bas)
