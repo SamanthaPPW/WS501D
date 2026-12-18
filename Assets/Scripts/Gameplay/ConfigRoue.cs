@@ -1,53 +1,83 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Réglages de la roue de la fortune (scène "Roulette"), lus dans Assets/Resources/Roue/roue.json.
-// L'équipe peut modifier ce fichier sans toucher au code : couleurs, tailles des secteurs, bonus, durées.
+// L'équipe peut modifier ce fichier sans toucher au code (voir Assets/Resources/Roue/LISEZMOI.md).
 // Fichier absent ou illisible : les valeurs par défaut ci-dessous sont utilisées (avec un avertissement).
 //
-// Chances et gains :
-//   - chance qu'une couleur sorte = sa taille / total des tailles (la roue s'arrête sur un point tiré au hasard
-//     sur les 360°, donc proportionnel à la taille) ;
-//   - gain (ce que rend 1 jeton misé, mise comprise) = rendement / chance, arrondi au dixième inférieur :
-//     inversement proportionnel à la taille, les petites couleurs rapportent plus. "gain" > 0 dans une couleur
-//     force sa valeur à la main.
-// Bonus : celui de la couleur où la roue s'arrête, n'agit QUE sur la roue (rien sur les autres jeux).
+// La roue : 46 cases de même taille, dans l'ordre de "ordre" (sens horaire, la 1re case commence en haut) :
+// 5 couleurs x 8 cases + 6 cases SPÉCIALES. La chance d'un pari = nombre de ses cases / nombre de cases.
+// Gain (ce que rend 1 jeton misé, mise comprise) = rendement / chance, arrondi au dixième inférieur.
+// Case SPÉCIALE : les mises du tour sont remboursées, puis un effet BONUS ou MALUS est tiré au hasard
+// (listes "bonus" et "malus"). Les effets n'agissent que sur la roue.
 [Serializable]
 public class ConfigRoue
 {
-    public enum Bonus { Aucun, GainDouble, GainTriple, MiseRemboursee, GommeBloquee, JetonsBonus, TempsBonus }
+    public enum Effet
+    {
+        // Bonus
+        GainDouble,      // gain x2 au tour suivant
+        GommeBloquee,    // pas de gomme au tour suivant
+        JetonsOfferts,   // +jetonsBonus jetons tout de suite
+        TempsEnPlus,     // +secondesBonus pour miser au tour suivant
+        // Malus
+        GommeDouble,     // la gomme agit deux fois au tour suivant
+        TempsReduit,     // -secondesMalus pour miser au tour suivant
+        GainMoitie,      // gain /2 au tour suivant
+    }
+
+    public static bool EstBonus(Effet e) => e <= Effet.TempsEnPlus;
 
     [Serializable]
     public class CouleurRoue
     {
         public string nom = "ROUGE";
         public string couleur = "#C8102E";   // hex, comme sur le site
-        public float taille = 30f;           // taille relative du secteur (le total est ramené à 360°)
-        public float gain = 0f;              // 0 = calculé (rendement / chance) ; sinon valeur forcée
-        public string bonus = "Aucun";       // un nom de ConfigRoue.Bonus
 
         [NonSerialized] public Color rgb;
-        [NonSerialized] public Bonus sorteBonus;
+        [NonSerialized] public int cases;
         [NonSerialized] public float chance, gainReel;
     }
 
     public CouleurRoue[] couleurs =
     {
-        new CouleurRoue { nom = "ROUGE",  couleur = "#C8102E", taille = 30f, bonus = "TempsBonus" },
-        new CouleurRoue { nom = "BLEU",   couleur = "#1F5BD6", taille = 22f, bonus = "GommeBloquee" },
-        new CouleurRoue { nom = "VERT",   couleur = "#159447", taille = 18f, bonus = "JetonsBonus" },
-        new CouleurRoue { nom = "JAUNE",  couleur = "#F2C230", taille = 14f, bonus = "MiseRemboursee" },
-        new CouleurRoue { nom = "VIOLET", couleur = "#7B2FBF", taille = 10f, bonus = "GainDouble" },
-        new CouleurRoue { nom = "OR",     couleur = "#FFD86B", taille = 6f,  bonus = "GainTriple" },
+        new CouleurRoue { nom = "ROUGE",  couleur = "#C8102E" },
+        new CouleurRoue { nom = "BLEU",   couleur = "#1F5BD6" },
+        new CouleurRoue { nom = "VERT",   couleur = "#159447" },
+        new CouleurRoue { nom = "JAUNE",  couleur = "#F2C230" },
+        new CouleurRoue { nom = "VIOLET", couleur = "#7B2FBF" },
     };
 
-    [Tooltip("Part des mises rendue en moyenne (0.95 = la maison garde 5 %), sans les bonus")]
+    // La case SPÉCIALE (son visuel : Assets/Art/Roue/speciale.png ; sans image, cette couleur et un losange doré)
+    public CouleurRoue speciale = new CouleurRoue { nom = "SPÉCIALE", couleur = "#1A1414" };
+
+    // Les 46 cases, sens horaire depuis le haut. Jamais deux cases de la même couleur côte à côte.
+    public string[] ordre =
+    {
+        "SPÉCIALE", "BLEU", "ROUGE", "JAUNE", "ROUGE", "VIOLET", "VERT", "VIOLET",
+        "SPÉCIALE", "JAUNE", "BLEU", "ROUGE", "VIOLET", "BLEU", "JAUNE", "VERT",
+        "SPÉCIALE", "VIOLET", "ROUGE", "JAUNE", "VERT", "JAUNE", "BLEU",
+        "SPÉCIALE", "ROUGE", "VERT", "ROUGE", "BLEU", "VERT", "VIOLET", "ROUGE",
+        "SPÉCIALE", "VIOLET", "JAUNE", "BLEU", "JAUNE", "VIOLET", "BLEU", "VERT",
+        "SPÉCIALE", "JAUNE", "VIOLET", "VERT", "ROUGE", "VERT", "BLEU",
+    };
+
+    [Tooltip("Part des mises rendue en moyenne (0.95 = la maison garde 5 %), sans les effets")]
     public float rendement = 0.95f;
+
+    [Header("Case SPÉCIALE : effets tirés au hasard (noms de ConfigRoue.Effet)")]
+    [Range(0f, 1f)] public float chanceBonus = 0.5f;   // sinon un malus
+    public string[] bonus = { "GainDouble", "GommeBloquee", "JetonsOfferts", "TempsEnPlus" };
+    public string[] malus = { "GommeDouble", "TempsReduit", "GainMoitie" };
+    public int jetonsBonus = 10;              // JetonsOfferts
+    public float secondesBonus = 3f;          // TempsEnPlus
+    public float secondesMalus = 3f;          // TempsReduit (jamais moins de 3 s pour miser)
 
     [Header("Mises")]
     public float secondesMise = 7f;           // temps pour miser à chaque tour
     public int[] valeursJeton = { 1, 5, 10, 25 };   // Haut / Bas : valeur d'un appui (cran partagé avec les autres jeux)
-    public int miseMaxParTour = 200;          // total misé (toutes couleurs) par tour, au plus
+    public int miseMaxParTour = 200;          // total misé (toutes cases) par tour, au plus
 
     [Header("Roue")]
     public float vitesseTour = 140f;          // degrés par seconde quand elle tourne en continu
@@ -56,12 +86,21 @@ public class ConfigRoue
     public float dureeZoom = 0.7f;            // passage de la vue MISE à la vue ROUE (et retour)
     public float dureeResultat = 2.2f;        // résultat affiché avant de revenir à la vue MISE
 
+    [Header("Image de la roue (Assets/Art/Roue/roue.png, cases blanches)")]
+    public float decalageImage = 0f;          // degrés : tourne l'image si ses cases ne commencent pas en haut
+    [Range(0f, 1f)] public float rayonCasesInterieur = 0.24f;   // en fraction du rayon de l'image : début des cases
+    [Range(0f, 1f)] public float rayonCasesExterieur = 0.93f;   // fin des cases (au-delà : le bord de l'image)
+
     [Header("Gomme")]
     [Range(0f, 1f)] public float chanceGomme = 0.65f;   // par tour avec une mise (plus la colère, le niveau du site)
 
-    [Header("Bonus")]
-    public int jetonsBonus = 10;              // JetonsBonus : jetons offerts (si tu avais misé)
-    public float secondesBonus = 3f;          // TempsBonus : secondes de mise en plus au tour suivant
+    // ---------- Calculé au chargement ----------
+
+    [NonSerialized] public int[] cases;       // pour chaque case : index de couleur, ou couleurs.Length (SPÉCIALE)
+    [NonSerialized] public Effet[] effetsBonus, effetsMalus;
+    public int NbCases => cases.Length;
+    public int Speciale => couleurs.Length;   // index de la SPÉCIALE (dans les mises, le banc, les cases)
+    public CouleurRoue Pari(int i) => i < couleurs.Length ? couleurs[i] : speciale;
 
     // ---------- Chargement ----------
 
@@ -82,56 +121,123 @@ public class ConfigRoue
             }
             else Debug.LogWarning("ConfigRoue : Resources/Roue/roue.json absent, valeurs par défaut.");
             if (c == null || c.couleurs == null || c.couleurs.Length < 2) c = new ConfigRoue();
-            c.Preparer();
+            if (!c.Preparer())
+            {
+                c = new ConfigRoue();
+                c.Preparer();
+            }
             return active = c;
         }
     }
 
-    void Preparer()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Oublier() => active = null;
+
+    bool Preparer()
     {
-        float total = 0f;
-        foreach (CouleurRoue k in couleurs) total += Mathf.Max(0.1f, k.taille);
-        foreach (CouleurRoue k in couleurs)
+        if (speciale == null) speciale = new CouleurRoue { nom = "SPÉCIALE", couleur = "#1A1414" };
+        foreach (CouleurRoue k in couleurs) Lire(k);
+        Lire(speciale);
+
+        // L'ordre des cases (noms → index)
+        if (ordre == null || ordre.Length < couleurs.Length + 1) { Debug.LogWarning("ConfigRoue : « ordre » trop court."); return false; }
+        cases = new int[ordre.Length];
+        for (int i = 0; i < ordre.Length; i++)
         {
-            if (!ColorUtility.TryParseHtmlString(k.couleur, out k.rgb)) k.rgb = Color.gray;
-            if (!Enum.TryParse(k.bonus, true, out k.sorteBonus)) { Debug.LogWarning("ConfigRoue : bonus inconnu « " + k.bonus + " »"); k.sorteBonus = Bonus.Aucun; }
-            k.chance = Mathf.Max(0.1f, k.taille) / total;
-            k.gainReel = k.gain > 0f ? k.gain : Mathf.Max(1.1f, Mathf.Floor(rendement / k.chance * 10f) / 10f);
+            int idx = Index(ordre[i]);
+            if (idx < 0) { Debug.LogWarning($"ConfigRoue : case {i + 1} « {ordre[i]} » inconnue, ordre par défaut."); return false; }
+            cases[i] = idx;
+            if (idx == Speciale) speciale.cases++;
+            else couleurs[idx].cases++;
         }
+        for (int i = 0; i < cases.Length; i++)
+            if (cases[i] == cases[(i + 1) % cases.Length] && cases[i] != Speciale)
+                Debug.LogWarning($"ConfigRoue : cases {i + 1} et {(i + 1) % cases.Length + 1} de la même couleur ({ordre[i]}).");
+
+        // Chances et gains (inversement proportionnels au nombre de cases)
+        for (int i = 0; i <= couleurs.Length; i++)
+        {
+            CouleurRoue k = Pari(i);
+            k.chance = k.cases / (float)cases.Length;
+            k.gainReel = k.cases == 0 ? 0f : Mathf.Max(1.1f, Mathf.Floor(rendement / k.chance * 10f + 0.001f) / 10f);
+            if (k.cases == 0) Debug.LogWarning($"ConfigRoue : « {k.nom} » n'a aucune case sur la roue.");
+        }
+
+        effetsBonus = Effets(bonus, true);
+        effetsMalus = Effets(malus, false);
         if (valeursJeton == null || valeursJeton.Length == 0) valeursJeton = new[] { 5 };
         dureeRalentiMax = Mathf.Max(dureeRalentiMin, dureeRalentiMax);
+        return true;
+    }
+
+    static void Lire(CouleurRoue k)
+    {
+        if (!ColorUtility.TryParseHtmlString(k.couleur, out k.rgb)) k.rgb = Color.gray;
+        k.cases = 0;
+    }
+
+    int Index(string nom)
+    {
+        if (string.Equals(nom, speciale.nom, StringComparison.OrdinalIgnoreCase) || string.Equals(nom, "SPECIALE", StringComparison.OrdinalIgnoreCase))
+            return Speciale;
+        for (int i = 0; i < couleurs.Length; i++)
+            if (string.Equals(nom, couleurs[i].nom, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    static Effet[] Effets(string[] noms, bool bonus)
+    {
+        List<Effet> l = new List<Effet>();
+        if (noms != null)
+            foreach (string n in noms)
+            {
+                if (!Enum.TryParse(n, true, out Effet e)) { Debug.LogWarning("ConfigRoue : effet inconnu « " + n + " »"); continue; }
+                if (EstBonus(e) != bonus) Debug.LogWarning($"ConfigRoue : « {n} » est rangé dans les {(bonus ? "bonus" : "malus")}.");
+                l.Add(e);
+            }
+        return l.ToArray();
+    }
+
+    // Tire l'effet d'une case SPÉCIALE (bonus ou malus)
+    public Effet Tirer()
+    {
+        bool b = effetsMalus.Length == 0 || (effetsBonus.Length > 0 && UnityEngine.Random.value < chanceBonus);
+        Effet[] l = b ? effetsBonus : effetsMalus;
+        return l.Length > 0 ? l[UnityEngine.Random.Range(0, l.Length)] : Effet.JetonsOfferts;
     }
 
     // ---------- Textes ----------
 
-    public static string NomBonus(Bonus b)
+    public static string NomEffet(Effet e)
     {
-        switch (b)
+        switch (e)
         {
-            case Bonus.GainDouble: return "GAIN x2";
-            case Bonus.GainTriple: return "GAIN x3";
-            case Bonus.MiseRemboursee: return "MISES REMBOURSÉES";
-            case Bonus.GommeBloquee: return "GOMME BLOQUÉE";
-            case Bonus.JetonsBonus: return "JETONS OFFERTS";
-            case Bonus.TempsBonus: return "+ DE TEMPS";
+            case Effet.GainDouble: return "GAIN x2";
+            case Effet.GommeBloquee: return "GOMME BLOQUÉE";
+            case Effet.JetonsOfferts: return "JETONS OFFERTS";
+            case Effet.TempsEnPlus: return "+ DE TEMPS";
+            case Effet.GommeDouble: return "GOMME x2";
+            case Effet.TempsReduit: return "- DE TEMPS";
+            case Effet.GainMoitie: return "GAIN ÷2";
             default: return "";
         }
     }
 
-    public string DetailBonus(Bonus b)
+    public string DetailEffet(Effet e)
     {
-        switch (b)
+        switch (e)
         {
-            case Bonus.GainDouble: return "ton gain sur cette couleur x2";
-            case Bonus.GainTriple: return "ton gain sur cette couleur x3";
-            case Bonus.MiseRemboursee: return "tes mises perdues sont rendues";
-            case Bonus.GommeBloquee: return "pas de gomme au tour suivant";
-            case Bonus.JetonsBonus: return $"+{jetonsBonus} jetons si tu as misé";
-            case Bonus.TempsBonus: return $"+{secondesBonus:0} s pour miser au tour suivant";
+            case Effet.GainDouble: return "tes gains x2 au tour suivant";
+            case Effet.GommeBloquee: return "pas de gomme au tour suivant";
+            case Effet.JetonsOfferts: return $"+{jetonsBonus} jetons offerts";
+            case Effet.TempsEnPlus: return $"+{secondesBonus:0} s pour miser au tour suivant";
+            case Effet.GommeDouble: return "la gomme agit deux fois au tour suivant";
+            case Effet.TempsReduit: return $"-{secondesMalus:0} s pour miser au tour suivant";
+            case Effet.GainMoitie: return "tes gains ÷2 au tour suivant";
             default: return "";
         }
     }
 
-    // "x3,1" (virgule à la française ; pas de culture fr-FR, absente du build WebGL)
+    // "x5,4" (virgule à la française ; pas de culture fr-FR, absente du build WebGL)
     public static string TexteGain(float g) => "x" + g.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 }

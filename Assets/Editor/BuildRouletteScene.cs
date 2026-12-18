@@ -7,11 +7,11 @@ using TMPro;
 
 // Scène de la roue de la fortune, dans le style du blackjack (lumière tamisée + spot, cadre doré, HUD 1920x1080).
 // Appelé par le menu "Tools > Construire la scène Roulette" (BuildMiniJeuxScenes).
-// La roue elle-même (secteurs, bord, repère à droite) est créée par Roulette.cs au lancement, d'après
-// Assets/Resources/Roue/roue.json (couleurs, tailles, gains, bonus : voir ConfigRoue.cs).
+// La roue elle-même (46 cases en un seul mesh, cases SPÉCIALES, flèche à droite) est créée par Roulette.cs au
+// lancement, d'après Assets/Resources/Roue/roue.json (couleurs, ordre des cases, effets : voir ConfigRoue.cs).
 // Deux vues : la caméra est portée par "Rig caméra", que Roulette.cs déplace de "Vue mise" (le banc au premier plan,
 // la roue derrière) à "Vue roue" (zoom sur la roue) et retour.
-// Le banc a 6 places (une par couleur) : un panneau à la couleur (gain, bonus) et la pile de jetons misés devant.
+// Le banc a 6 places (5 couleurs + SPÉCIALE) : un panneau à la couleur (nom, gain) et la pile de jetons misés devant.
 public static class BuildRouletteScene
 {
     const string cheminScene = "Assets/Scenes/Roulette.unity";
