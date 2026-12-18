@@ -4,7 +4,8 @@ using UnityEngine.UI;
 
 // QR code du site du jeu (Assets/Art/UI/qrcode.png, voir Assets/Art/LISEZMOI.md) :
 //   - sur la façade du hub, en bas à droite, au-dessus du panneau B1 ; il s'efface avec la façade quand la caméra
-//     entre dans la salle, et se cache quand un classement est vu de près ;
+//     entre dans la salle. Il ne bouge pas quand le classement s'affiche dans le panneau de la façade ;
+//     sans façade, il se cache quand le classement est vu de près ;
 //   - en plus petit sous le score, sur l'écran de fin (le grand est alors caché).
 // Posé dans la scène Casino par BuildCasinoScene (texte et tailles réglables dans l'Inspector) ; s'il n'y est pas,
 // HabillageArt le crée avec les valeurs par défaut. Sans l'image, rien ne s'affiche.
@@ -82,7 +83,7 @@ public class QrCodeHub : MonoBehaviour
         bool saisie = Anatidae.HighscoreManager.IsHighscoreInputScreenShown;
         GameSession g = GameSession.Instance;
         bool fin = groupeFin != null && g != null && g.EcranFin && !saisie;
-        bool surHub = !fin && !saisie && cam != null && (hub == null || !hub.ClassementDePres);
+        bool surHub = !fin && !saisie && cam != null && (hub == null || !hub.ClassementDePres || hub.SelecteurSurFacade);
         Montrer(groupeHub, surHub ? FacadeHub.Opacite(cam) : 0f);
         Montrer(groupeFin, fin ? 1f : 0f);
 

@@ -19,22 +19,29 @@ public class PanneauClassement : MonoBehaviour
     // État du chargement, partagé avec le sélecteur de la façade
     public static bool Chargement { get; private set; } = true;
     public static bool Indisponible { get; private set; }
-    static bool demande;
+    static int sceneDemandee = -1;
 
     float prochaineMiseAJour;
 
-    // Lance la lecture du classement une seule fois par scène (plusieurs lecteurs : le cube, la façade)
+    // Lance la lecture du classement une seule fois par chargement de scène (plusieurs lecteurs : le cube, la façade)
     public static void Charger(MonoBehaviour hote)
     {
-        if (demande) return;
-        demande = true;
+        int scene = hote.gameObject.scene.handle;
+        if (sceneDemandee == scene) return;
+        sceneDemandee = scene;
         hote.StartCoroutine(RoutineCharger());
     }
 
     static IEnumerator RoutineCharger()
     {
         Chargement = true;
-        yield return HighscoreManager.FetchHighscores();
+        if (HighscoreManager.HasFetchedHighscores) yield return HighscoreManager.FetchHighscores();   // relecture
+        else
+        {
+            // 1re lecture : le HighscoreManager de la scène la fait déjà (Start) ; on l'attend au lieu d'en lancer une 2e
+            float limite = Time.realtimeSinceStartup + 6f;
+            while (!HighscoreManager.HasFetchedHighscores && Time.realtimeSinceStartup < limite) yield return null;
+        }
         Indisponible = !HighscoreManager.HasFetchedHighscores;
         Chargement = false;
     }
@@ -45,8 +52,6 @@ public class PanneauClassement : MonoBehaviour
         Charger(this);
         Afficher();
     }
-
-    void OnDestroy() => demande = false;   // la scène suivante relira le classement
 
     // Le classement change après une saisie de nom (SetHighscore relit la borne)
     void Update()

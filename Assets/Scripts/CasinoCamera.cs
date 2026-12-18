@@ -34,7 +34,10 @@ public class CasinoCamera : MonoBehaviour
     public int DernierePoussee { get; private set; }        // -1 gauche, +1 droite
     public float HeurePoussee { get; private set; } = -10f;  // Time.unscaledTime
 
-    public bool ClassementDePres { get; private set; }       // B1 sur un classement : vu de plus près
+    public bool ClassementDePres { get; private set; }       // B1 sur un classement : affiché (de près, ou dans le panneau de la façade)
+    // Posé par FacadeHub : le sélecteur est dessiné sur la façade, la caméra ne bouge plus entre les choix du hub
+    // (sinon elle pivotait vers le cube du classement, qui passait devant la façade)
+    public bool SelecteurSurFacade { get; set; }
     Transform vueProche;
 
     // Où on se trouve
@@ -129,7 +132,7 @@ public class CasinoCamera : MonoBehaviour
                 ClassementDePres = false;
                 indexHub = cible;
                 Sons.Jouer(Son.Clac);
-                LancerTrajet(dureeHub, vuesHub[indexHub]);
+                if (!SelecteurSurFacade) LancerTrajet(dureeHub, vuesHub[indexHub]);
             }
             else Sons.Jouer(Son.Refus);
             return;
@@ -144,8 +147,10 @@ public class CasinoCamera : MonoBehaviour
         }
         else if (EstClassement(indexHub) && (valider || (retour && ClassementDePres)))
         {
-            // B1 : on s'approche du classement ; B1 ou B2 : on recule
+            // B1 : on s'approche du classement ; B1 ou B2 : on recule.
+            // Avec la façade : le panneau jaune bascule entre l'option et le classement (FacadeHub), sans bouger.
             ClassementDePres = !ClassementDePres;
+            if (SelecteurSurFacade) { Sons.Jouer(Son.Clac); return; }
             Transform vue = vuesHub[indexHub];
             if (vueProche == null) vueProche = new GameObject("Vue de près").transform;
             vueProche.SetPositionAndRotation(vue.position + vue.forward * 0.7f + vue.right * 0.35f, vue.rotation);
@@ -156,7 +161,7 @@ public class CasinoCamera : MonoBehaviour
         {
             // Sur un panneau classement : retour au cube "Jouer"
             indexHub = indexJouer;
-            LancerTrajet(dureeHub, vuesHub[indexHub]);
+            if (!SelecteurSurFacade) LancerTrajet(dureeHub, vuesHub[indexHub]);
         }
     }
 
